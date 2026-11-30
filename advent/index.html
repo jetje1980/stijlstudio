@@ -232,7 +232,7 @@ textarea{min-height:90px;font-family:var(--f-hand);font-size:24px;line-height:1.
 .santapost{border-color:var(--bordeaux);background:linear-gradient(#fffaf1,#f7ecda);animation:wiebel 4s ease-in-out infinite}
 .santapost .sp-env svg{width:64px;display:block}.sp-tekst b{font-size:17px}
 @keyframes wiebel{0%,86%,100%{transform:rotate(0)}90%{transform:rotate(-1.5deg)}94%{transform:rotate(1.5deg)}}
-.kerstboom{max-width:440px;margin:0 auto 14px;padding:14px 12px 12px;background:radial-gradient(ellipse at 50% 30%,#1d2a22,#0f1512);color:#f6efe2;border-radius:4px;text-align:center;box-shadow:0 14px 26px -16px rgba(0,0,0,.7)}
+.kerstboom{max-width:520px;margin:0 auto 14px;padding:14px 12px 12px;background:radial-gradient(ellipse at 50% 30%,#1d2a22,#0f1512);color:#f6efe2;border-radius:4px;text-align:center;box-shadow:0 14px 26px -16px rgba(0,0,0,.7)}
 .kerstboom{position:relative;overflow:hidden}
 .kerstboom>*{position:relative}
 .kerstboom .kb-stralen{position:absolute;left:50%;top:38%;width:180%;aspect-ratio:1;translate:-50% -50%;background:repeating-conic-gradient(from 0deg,rgba(255,217,138,.16) 0 6deg,transparent 6deg 18deg);border-radius:50%;mask:radial-gradient(circle,#000 20%,transparent 65%);-webkit-mask:radial-gradient(circle,#000 20%,transparent 65%);animation:draai 26s linear infinite;pointer-events:none}
@@ -252,7 +252,7 @@ textarea{min-height:90px;font-family:var(--f-hand);font-size:24px;line-height:1.
 .kb-uitleg b{color:#ffd98a;font-weight:600}
 .kb-kop{display:grid;gap:2px}.kb-kop .kapitaal{color:#d8bd7e;font-size:12px}.kb-kop b{font-size:26px;font-weight:400}
 .kb-tijd{font-variant-numeric:tabular-nums;color:#e9d6ae;font-size:15px}
-.boomsvg{width:min(260px,70%);display:block;margin:4px auto 0;overflow:visible}
+.boomsvg{width:min(440px,96%);display:block;margin:6px auto 0;overflow:visible}
 .boomgloed{opacity:.15;transition:opacity 1.2s}.boomsvg.vol .boomgloed{opacity:1}
 .kb-lampje{fill:#3b3a33;transition:fill .3s}
 .kb-slinger.aan .kb-lampje{fill:var(--kl);filter:drop-shadow(0 0 3px var(--kl));animation:twinkel 2.6s ease-in-out infinite;animation-delay:calc(var(--k)*-.37s)}
@@ -262,8 +262,10 @@ textarea{min-height:90px;font-family:var(--f-hand);font-size:24px;line-height:1.
 @keyframes aangaan{from{fill:#3b3a33;r:1}to{}}
 .piek{fill:#5b5442;transition:fill .8s}.boomsvg.vol .piek{fill:#ffd98a;filter:drop-shadow(0 0 6px #ffd98a)}
 .kb-wie{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:6px 0 10px}
-.kb-lid{display:grid;justify-items:center;gap:2px;opacity:.45;filter:grayscale(1);transition:.4s}.kb-lid.aan{opacity:1;filter:none}
-.kb-lid small{font-size:11px;color:#e9d6ae}
+.kb-wie{gap:4px 14px!important}
+.kb-lid{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#7d7766;display:inline-flex;align-items:center;gap:5px;transition:color .4s}
+.kb-lid::before{content:"";width:6px;height:6px;border-radius:50%;background:#3b3a33}
+.kb-lid.aan{color:#f1dfb5}.kb-lid.aan::before{background:#ffd98a;box-shadow:0 0 6px #ffd98a}
 .kb-knop{position:relative;overflow:hidden;width:min(320px,100%);touch-action:none;user-select:none;-webkit-user-select:none;background:#9b2230;border-color:#9b2230}
 .kb-knop .kb-vul{position:absolute;inset:0;background:linear-gradient(90deg,#ffd98a,#ffb36b);transform-origin:left;transform:scaleX(var(--p,0))}
 .kb-knop .kb-label{position:relative}.kb-knop[disabled]{opacity:.55;background:#3b3a33;border-color:#3b3a33}
@@ -619,6 +621,11 @@ html.zweeds .label .naam{font-family:var(--f-titel);font-size:22px}
 html.zweeds .label .kaartje{background:var(--creme)!important;box-shadow:0 1px 0 rgba(0,0,0,.08),0 6px 14px -8px rgba(40,30,20,.35)}
 html.zweeds .label .kaartje::before{box-shadow:0 0 0 1.5px var(--zacht)}
 html.zweeds .touw::before{background:var(--zacht);height:1px}
+.label .kaartje.sober{padding:14px 6px 8px;max-width:110px;background:#fffaf1!important;border:1px solid #d9cfbd;box-shadow:none!important}
+.label .kaartje.sober::before{top:5px;width:6px;height:6px;margin-left:-3px}
+.label .kaartje.sober .naam{font-family:var(--f-titel);font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--inkt)}
+.label:has(.sober){transform:none!important}
+.label:has(.sober) .draad{height:10px}
 html.zweeds .pop .hoofd{background:var(--goud-licht)!important;color:var(--inkt)}
 
 /* het huis */
@@ -957,7 +964,7 @@ function tekenLogin(){
     :`<p>${ONLINE?"Tik op je naam. Dan ben je in je eigen huisje.":"Elke dag vanaf 1 december een raampje open, en elke dag komt er iets in je mand."}</p>`}
     <div class="touw" id="touw" ${ONLINE&&!HUIS?"hidden":""}><div class="mensen">
       ${S.leden.map((l,i)=>`<button class="label" data-id="${l.id}"><span class="draad"></span>
-        <span class="kaartje" style="background:${LABELKLEUR[i%LABELKLEUR.length]}">${pop(l,34)}<span class="naam">${esc(l.naam)}</span>${l.beheer&&!ONLINE?'<small>beheerder</small>':'<small>&nbsp;</small>'}</span></button>`).join("")}
+        ${ONLINE?`<span class="kaartje sober"><span class="naam">${esc(l.naam)}</span></span>`:`<span class="kaartje" style="background:${LABELKLEUR[i%LABELKLEUR.length]}">${pop(l,34)}<span class="naam">${esc(l.naam)}</span>${l.beheer?'<small>beheerder</small>':'<small>&nbsp;</small>'}</span>`}</button>`).join("")}
     </div></div>
     ${kiesLid&&ONLINE&&!metCode?`<div class="pin" id="linkuitleg">
       <h3>Hoi ${esc(kiesLid.naam)}</h3>
@@ -1163,7 +1170,7 @@ function boomHtml(){
       <b class="hand">${alle?"Hij brandt. Iedereen was er.":mij?"Jouw lichtjes branden.":"Houd vast. Zet jouw lichtjes aan."}</b>
       ${open||alle?"":`<span class="kb-tijd" id="boomtijd"></span>`}</div>
     ${boomSvg()}
-    <div class="kb-wie">${S.leden.map(l=>`<span class="kb-lid ${boomAan(l.id)?"aan":""}">${pop(l,22)}<small>${esc(l.naam)}</small></span>`).join("")}</div>
+    <div class="kb-wie">${S.leden.map(l=>`<span class="kb-lid ${boomAan(l.id)?"aan":""}">${esc(l.naam)}</span>`).join("")}</div>
     ${!mij?`<button type="button" class="knop kb-knop" id="boomknop"><span class="kb-vul"></span><span class="kb-label">Houd vast voor jouw lichtjes</span></button>`:""}
     <p class="uitleg kb-uitleg">${alle?"Zes slingers. Eén boom. Klaar voor december.":`${n} van ${S.leden.length} branden. Nog niet: <b>${esc(mist.join(", "))}</b>.`}</p>
     ${alle?`<button type="button" class="knop licht kb-muziek" id="boommuziek">▶ Muziek</button>`:""}
