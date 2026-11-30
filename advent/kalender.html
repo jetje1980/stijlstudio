@@ -481,6 +481,8 @@ td:hover>.pb-plus,.pb-plus:focus{color:var(--bordeaux);border-color:var(--goud)}
 .bewerkkop{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .bewerkkop .sluit{position:static;border:0;background:none;font-size:30px;line-height:1;color:var(--zacht);padding:0 4px}
 body.bewerkt{overflow:hidden}
+.linkvak{background:#fff;border:1px dashed var(--goud);padding:10px;font-size:14px;overflow-wrap:anywhere;user-select:all}
+.terugnaarhuis{justify-self:start;font-size:15px}
 .formrij{display:flex;gap:8px;flex-wrap:wrap}
 .formrij input{flex:1;min-width:140px}
 
@@ -652,7 +654,7 @@ function vanDocs(docs){
   for(const col of LIJSTEN) st[col].sort((a,b)=>(a.volgorde??a.t??0)-(b.volgorde??b.t??0));
   return st;
 }
-const zonderPinJson = d => JSON.stringify(d.col==="leden" ? {...d.data, pin:undefined} : d.data);
+const zonderPinJson = d => JSON.stringify(d.col==="leden" ? {...d.data, pin:undefined, linksleutel:undefined} : d.data);
 async function api(actie, extra={}){
   const r=await fetch(API,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({actie,token:TOKEN,...extra})});
   const j=await r.json().catch(()=>({fout:"Geen verbinding met de server."}));
@@ -676,7 +678,7 @@ async function sync(){
     const res=await api("schrijf",{upserts,deletes});
     for(const d of upserts) SNAP.set(d.col+"/"+d.id, zonderPinJson(d));
     for(const d of deletes) SNAP.delete(d.col+"/"+d.id);
-    S.leden.forEach(l=>{ if("pin" in l) l.pin=undefined; });
+    S.leden.forEach(l=>{ if("pin" in l) l.pin=undefined; if("linksleutel" in l) l.linksleutel=undefined; });
     if(res.geweigerd && res.geweigerd.length) melding("Een deel mocht niet worden opgeslagen.");
     else if(scherm==="beheer") melding("Opgeslagen ✓ voor iedereen");
   }catch(e){
@@ -747,9 +749,10 @@ function tekenLogin(){
   <section class="login">
     ${ONLINE?"":'<span class="demo">Voorstel · klikbare demo</span>'}
     <h1>Family <em>Crazy</em> Adventskalender</h1>
+    ${ik&&!GAST?`<button class="knop terugnaarhuis" id="naarmijn">🏡 Naar mijn huisje, ${esc(ik.naam)}</button>`:""}
     ${(()=>{ const vd=ONLINE?VANDAAG:(vandaagDag()||0), n=aftellen();
       return `${huisDicht(vd)}<p class="startregel hand">${vd?`Vandaag gaat raampje ${vd} open.`:n===1?"Morgen gaat het eerste raampje open.":`Nog ${n} nachtjes tot het eerste raampje.`}</p>`; })()}
-    <p>Elke dag vanaf 1 december een raampje open, en elke dag komt er iets in je mand. Wie ben jij? Kies je label, pincode erin. Pincode vergeten? Jammer.</p>
+    <p>Elke dag vanaf 1 december een raampje open, en elke dag komt er iets in je mand. ${ik?"":"Open de link die je hebt gekregen, of kies je label en typ je code."}</p>
     <p class="uitleg" style="margin-top:-8px">Nieuwsgierig maar niet van de familie? <a href="#gast" id="naargast">Kijk mee in de rondleiding</a>.</p>
     <div class="touw" id="touw"><div class="mensen">
       ${S.leden.map((l,i)=>`<button class="label" data-id="${l.id}"><span class="draad"></span>
@@ -764,6 +767,7 @@ function tekenLogin(){
     </form>`:""}
     ${ONLINE&&LEEG?`<div class="pin"><h3>Nieuwe kalender</h3><p class="uitleg">De database is nog leeg. Zet de voorbeeldkalender erin; daarna pas je in het beheer de namen, pincodes en inhoud aan.</p><button class="knop" id="init">Voorbeeldkalender klaarzetten</button></div>`:""}
   </section>`;
+  if($("#naarmijn")) $("#naarmijn").onclick=()=>{ scherm="kalender"; teken(); window.scrollTo(0,0); };
   if($("#naargast")) $("#naargast").onclick=e=>{ e.preventDefault(); history.replaceState(null,"","#gast"); startGast(); };
   if($("#init")) $("#init").onclick=async()=>{ try{ await api("init",{docs:[...naarDocs(voorbeeld()).values()]}); await haalLeden(); melding("Klaar! Log in als Griëtte met 0000 en verander je pincode."); tekenLogin(); }catch(e){ melding(e.message); } };
   $$(".label").forEach(b=>b.onclick=()=>{ kiesLid=S.leden.find(l=>l.id===b.dataset.id); tekenLogin(); $("#pinform").scrollIntoView({behavior:"smooth",block:"center"}); $("#pinveld").focus({preventScroll:true}); });
@@ -821,7 +825,7 @@ function tekenKalender(){
       ${ik.beheer?`<button class="knop" id="naarBeheer">Beheer${S.post.filter(p=>p.status==="nieuw").length?` · ${S.post.filter(p=>p.status==="nieuw").length} post`:""}</button>`:''}
       ${spotifyEmbed(S.muziek)?`<button class="knop licht" id="huismuziek">🎵 Muziek</button>`:""}
       ${ONLINE&&!VOORBEELD?`<button class="knop licht" id="bel" aria-label="Meldingen">🔔 Meldingen</button>`:""}
-      ${VOORBEELD||GAST?"":`<button class="knop licht" id="uit">Uitloggen</button>`}</div>
+      ${VOORBEELD||GAST?"":`<button class="knop licht" id="home" aria-label="Naar het startscherm">🏠 Home</button><button class="knop licht" id="uit">Uitloggen</button>`}</div>
   </header>
   ${VOORBEELD?`<div class="meekijk"><span>👀 Zo ziet <b>${esc(ik.naam)}</b> het. Je kunt alles proberen; er wordt niets opgeslagen.</span><button class="knop" id="stopvb">Terug naar beheer</button></div>`:""}
   ${GAST?`<div class="meekijk"><span>👋 Rondleiding. Dit gezin is verzonnen en er wordt niets bewaard. Tik op een raampje, of schuif met de tijdreis.</span><button class="knop licht" id="gastopnieuw">Opnieuw</button></div>`:""}
@@ -846,6 +850,7 @@ function tekenKalender(){
   if($("#stopvb")) $("#stopvb").onclick=stopVoorbeeld;
   if($("#gastopnieuw")) $("#gastopnieuw").onclick=()=>{ startGast(); window.scrollTo(0,0); };
   if($("#bel")) $("#bel").onclick=openMeldingen;
+  if($("#home")) $("#home").onclick=()=>{ scherm="login"; kiesLid=null; teken(); window.scrollTo(0,0); };
   if($("#huismuziek")) $("#huismuziek").onclick=()=>{ const v=venster("Muziek in het huisje", `<p>De kerstplaylist van het huis speelt onderin, ook als je raampjes openmaakt.</p><p class="uitleg">${SPOTIFY_UITLEG}</p><div class="balk"><button class="knop" id="speelhuis">▶ Aanzetten</button></div>`);
     $("#speelhuis").onclick=()=>{ muziekBalk(S.muziek,"Kerstmuziek van het huis"); v.lag.remove(); melding("Druk op ▶ in de balk onderin"); }; };
   if($("#uit")) $("#uit").onclick=async()=>{ ik=null; scherm="login";
@@ -858,6 +863,32 @@ function tekenKalender(){
   $("#bus").onclick=()=>brievenbus("posten");
   $("#tijd").oninput=e=>{ demoDag=+e.target.value; tekenKalender(); $("#tijd").focus(); };
   $$(".raam").forEach(b=>b.onclick=()=>openDag(+b.dataset.dag));
+}
+
+/* ===== Persoonlijke link: adventscalender.app/#lauren-<sleutel>. Geen code nodig; de server bewaart alleen een hash van de sleutel. ===== */
+const slugNaam = n => String(n||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"").slice(0,20) || "ik";
+const LINKVORM = /^#([a-z0-9]+)-([A-Za-z0-9]{20,64})$/;
+function nieuweSleutel(){ const t="ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789", r=crypto.getRandomValues(new Uint8Array(22)); return [...r].map(x=>t[x%t.length]).join(""); }
+function maakLink(l){
+  if(!ONLINE){ melding("Persoonlijke links werken alleen in de echte versie."); return; }
+  if(!confirm(`Nieuwe link voor ${l.naam} maken? Een eerdere link van ${l.naam} werkt dan niet meer.`)) return;
+  const sleutel=nieuweSleutel(); l.linksleutel=sleutel; bewaar();
+  const link=`${location.origin}${location.pathname}#${slugNaam(l.naam)}-${sleutel}`;
+  const tekst=`Hoi ${l.naam}! Dit is jouw eigen adventskalender 🎄 Elke dag een raampje.\n${link}\nTik erop en je bent binnen. Bewaar dit berichtje, de link is alleen voor jou.`;
+  const v=venster(`Link voor ${esc(l.naam)}`, `<p>Tik op de link en ${esc(l.naam)} is meteen binnen, zonder code. Daarna blijft ${esc(l.naam)} ingelogd.</p>
+    <p class="linkvak">${esc(link)}</p>
+    <div class="balk"><a class="knop" href="https://wa.me/?text=${encodeURIComponent(tekst)}" target="_blank" rel="noopener">Stuur via WhatsApp</a><button class="knop licht" type="button" id="kopieerlink">Kopieer link</button></div>
+    <p class="uitleg">Deze link zie je maar één keer: bewaar hem niet hier, stuur hem meteen. Kwijt? Maak een nieuwe. Stuur hem alleen privé, niet in een groepsapp.</p>`);
+  $("#kopieerlink").onclick=async()=>{ try{ await navigator.clipboard.writeText(link); melding("Link gekopieerd"); }catch(e){ melding(link); } };
+}
+async function linkLogin(sleutel, slug){
+  try{
+    const j=await api("linklogin",{sleutel});
+    TOKEN=j.token; try{ localStorage.setItem("familycrazy-token",TOKEN); }catch(e){}
+    await haalLeden(); await haalAlles(); scherm="kalender";
+    history.replaceState(null,"",location.pathname+"#"+slug);   // de sleutel niet in de adresbalk laten staan
+  }catch(e){ history.replaceState(null,"",location.pathname); melding(e.message); try{ await haalLeden(); }catch(_){} }
+  teken();
 }
 
 /* ===== Meekijken als iemand anders (alleen beheer, niets wordt opgeslagen) ===== */
@@ -1604,7 +1635,7 @@ function tekenBeheer(){
           <label class="lidfoto" title="Foto kiezen">${pop(l,34)}<input type="file" accept="image/*" data-foto="${i}" hidden></label>
           <label>Naam<input type="text" id="naam-${l.id}" value="${esc(l.naam)}" data-i="${i}" data-v="naam" autocomplete="off"></label>
           <label>Pincode<input type="text" id="pin-${l.id}" value="${esc(l.pin)}" placeholder="${ONLINE?'nieuw?':''}" data-i="${i}" data-v="pin" maxlength="4" inputmode="numeric" autocomplete="off"></label>
-          <div class="lid-acties">${l.id!==ik.id?`<label style="display:flex;gap:6px;align-items:center;font-size:13px;color:var(--inkt)"><input type="checkbox" data-beheer="${i}" ${l.beheer?"checked":""}>beheerder</label>`:'<span class="status">beheerder (jij)</span>'}<label style="display:flex;gap:6px;align-items:center;font-size:13px;color:var(--inkt)"><input type="checkbox" data-fotoopen="${i}" ${l.fotoOpenbaar?"checked":""}>foto op inlogscherm</label>${l.beheer?'':`${l.spelleider?'<span class="status">spelleider</span>':''}<button class="mini-weg" type="button" data-reset="${l.id}">ramen weer dicht</button><button class="mini-weg" type="button" data-lidweg="${l.id}">verwijderen</button>`}</div>
+          <div class="lid-acties"><button class="knop licht" type="button" data-maaklink="${l.id}" style="padding:6px 10px;font-size:12px">🔗 Persoonlijke link</button>${l.id!==ik.id?`<label style="display:flex;gap:6px;align-items:center;font-size:13px;color:var(--inkt)"><input type="checkbox" data-beheer="${i}" ${l.beheer?"checked":""}>beheerder</label>`:'<span class="status">beheerder (jij)</span>'}<label style="display:flex;gap:6px;align-items:center;font-size:13px;color:var(--inkt)"><input type="checkbox" data-fotoopen="${i}" ${l.fotoOpenbaar?"checked":""}>foto op inlogscherm</label>${l.beheer?'':`${l.spelleider?'<span class="status">spelleider</span>':''}<button class="mini-weg" type="button" data-reset="${l.id}">ramen weer dicht</button><button class="mini-weg" type="button" data-lidweg="${l.id}">verwijderen</button>`}</div>
         </div>`).join("")}
         <div class="balk"><button class="knop">Opslaan</button><button class="knop licht" id="erbij" type="button">+ Gezinslid erbij</button></div>
       </form>
@@ -1759,6 +1790,7 @@ function tekenBeheer(){
   $("#leider").onchange=e=>{ S.leden.forEach(l=>l.spelleider = l.id===e.target.value && !l.beheer); bewaar(); melding("Spelleider ingesteld"); };
   $("#soort").onchange=velden; velden();
   $$("[data-alsid]").forEach(b=>b.onclick=()=>startVoorbeeld(b.dataset.alsid));
+  $$("[data-maaklink]").forEach(b=>b.onclick=()=>{ const l=S.leden.find(x=>x.id===b.dataset.maaklink); if(l) maakLink(l); });
   $("#muziekform").onsubmit=e=>{ e.preventDefault(); const l=$("#muzieklink").value.trim();
     if(l && !spotifyEmbed(l)){ melding("Dat is geen Spotify-link. Kopieer hem via Delen → Link kopiëren."); return; }
     S.muziek=l; bewaar(); melding(l?"Muziek ingesteld":"Muziek uitgezet"); };
@@ -1840,5 +1872,6 @@ async function toonDeel(id){
 }
 if(location.hash.startsWith("#deel-")){ toonDeel(location.hash.slice(6)); }
 else if(location.hash==="#gast"){ startGast(); }
+else if(LINKVORM.test(location.hash)){ const [,slug,sleutel]=location.hash.match(LINKVORM); teken(); linkLogin(sleutel, slug); }
 else { teken(); startOnline().then(teken); }
 </script>

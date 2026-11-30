@@ -2,6 +2,7 @@
 // Acties: leden (openbaar: namen voor het inlogscherm), init (eenmalig vullen), login, lees, schrijf,
 // en meldingen: vapid, abonneer, afmelden, meldingenStatus, stuur (beheer) en dagelijks (alleen pg_cron).
 // Pincodes worden gehasht bewaard; wat iemand mag lezen en schrijven wordt hier gecontroleerd.
+// Persoonlijke link (#naam-sleutel): de sleutel wordt alleen gehasht bewaard (linkhash); linklogin ruilt hem om voor een token.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
@@ -43,7 +44,8 @@ async function alles(): Promise<Doc[]> {
   }
   return uit;
 }
-const zonderPin = (l: any) => { const { pin, pinhash, ...rest } = l || {}; return rest; };
+const zonderPin = (l: any) => { const { pin, pinhash, linkhash, linksleutel, ...rest } = l || {}; return rest; };
+const linkHash = (sleutel: string) => hash("link:" + sleutel);
 const KLUIS = "advent-media";
 const ZES_UUR = 60 * 60 * 6;
 
@@ -129,6 +131,15 @@ Deno.serve(async (req) => {
       const inhoud = await docs("inhoud"), abos = await docs("meldingen");
       const n = await stuurMeldingen(abos, (wie) => dagBericht(dag, inhoud.some((r: any) => r.data.dag === dag && r.data.voor === wie)));
       return antw({ ok: true, verstuurd: n });
+    }
+
+    if (b.actie === "linklogin") {
+      const sleutel = String(b.sleutel || "");
+      if (!/^[A-Za-z0-9]{20,64}$/.test(sleutel)) return antw({ fout: "Deze link klopt niet." }, 400);
+      const lh = await linkHash(sleutel);
+      const lid = (await docs("leden")).find((r: any) => r.data.linkhash && r.data.linkhash === lh);
+      if (!lid) return antw({ fout: "Deze link werkt niet (meer). Vraag een nieuwe." }, 401);
+      return antw({ token: await maakToken(String(lid.id)), id: lid.id });
     }
 
     if (b.actie === "login") {
@@ -243,6 +254,8 @@ Deno.serve(async (req) => {
         let data = d.data;
         if (d.col === "leden") {
           data = { ...zonderPin(data), pinhash: d.data.pin ? await pinHash(d.id, String(d.data.pin)) : (oud?.pinhash || await pinHash(d.id, "1234")) };
+          const nieuweLink = d.data.linksleutel && /^[A-Za-z0-9]{20,64}$/.test(String(d.data.linksleutel)) ? await linkHash(String(d.data.linksleutel)) : null;
+          if (nieuweLink || oud?.linkhash) data.linkhash = nieuweLink || oud.linkhash;
         }
         rijen.push({ col: d.col, id: d.id, data, door: ik, bijgewerkt: new Date().toISOString() });
       }
