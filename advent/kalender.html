@@ -498,6 +498,8 @@ body.bewerkt{overflow:hidden}
 .pk-wie{grid-column:1/-1;font-size:11px;color:var(--den);font-weight:600}
 .pk-trello{display:block;font-size:11.5px;line-height:1.25;color:var(--zacht);background:repeating-linear-gradient(135deg,#faf7f0 0 6px,#f3eee3 6px 12px);border:1px dashed var(--goud-licht);padding:3px 5px;margin-bottom:4px;text-decoration:none}
 .bekijkbalk{margin-top:14px;padding-top:12px;border-top:1px dashed var(--goud-licht);flex-wrap:wrap}
+.linkknop{border:0;background:none;padding:0;color:var(--rood);text-decoration:underline;font-size:inherit}
+.bk-als{padding:6px 10px!important;font-size:12px!important}
 .formrij{display:flex;gap:8px;flex-wrap:wrap}
 .formrij input{flex:1;min-width:140px}
 
@@ -1537,6 +1539,49 @@ function planbordKnoppen(){
   });
 }
 
+/* ===== Beheer: bij een gekozen filmpje meteen een passende tekst en een passend spelletje ===== */
+const VOORSTEL = {
+  "film:intro":{t:["Welkom. 26 dagen, elke dag een raampje.","Dag 1. Nog 25.","Het begint. Niemand ontkomt."],spel:"kras",mini:"cadeau"},
+  "film:groningen":{t:["Groningen. Kerstkermis. Reuzenrad op eigen risico.","Groningen roept. Jas aan, sjaal om."],spel:"warmkoud",mini:"reuzenrad"},
+  "film:rendiervous":{t:["Rendier-vous bij de kachel. Rudolf komt niet meer.","Warme voeten, koude neus. Kachel aan."],spel:"lintje",mini:"briefje"},
+  "film:gluhckwens":{t:["Glühwein voor de groten. Chocomel voor de rest.","Proost. Onder de 18: chocomel. Klaar."],spel:"kras",mini:"cadeau"},
+  "film:piekfijn":{t:["Piek in de boom. De langste mag.","De boom staat. Nog."],spel:"sneeuw",mini:"lantaarn"},
+  "film:mandatory":{t:["Je mand loopt vol. Ruilen kan niet.","Iedereen krijgt er één. Klachten bij de Sint."],spel:"wasmand",mini:"cadeau"},
+  "film:sleeperig":{t:["Nog één nacht. Ogen dicht. Hij kijkt.","Slapen. Nu. Echt."],spel:"kras",mini:"slee"},
+  "film:hulstnodig":{t:["Samen inpakken. Plakband is op.","Inpakken. Wie het mooist inpakt, mag afwassen."],spel:"schudden",mini:"cadeau"},
+  "film:kerstraak":{t:["Er is post. Geen rekening. Dit keer.","Kijk in de brievenbus. Nu."],spel:"deurtje",mini:"briefje"},
+  "film:navidad":{t:["Crazy Christmas Games. Verliezen mag. Afwassen moet."],spel:"deurtje",mini:"cadeau"},
+  "film:jarig":{t:["Jarig. Geen weg terug.","Taart. Nu. Zingen mag vals."],spel:"lintje",mini:"cadeau"},
+  "film:lampjes":{t:["Er doet één lampje het niet. Welke? Zoek maar.","Lichtjes aan. Rekening later."],spel:"zaklamp",mini:"lantaarn"},
+  "film:drienachten":{t:["Nog drie nachten. Tellen helpt niet."],spel:"kras",mini:"slee"},
+  "film:sneeuwpret":{t:["Buiten is het koud. Binnen is het beter.","Jas aan. Even naar buiten. Dan chocomel."],spel:"sneeuw",mini:"lantaarn"},
+  "film:kerstdorp":{t:["Iedereen kent iedereen. Helaas.","Kerstdorp. Iedereen zwaait. Jij ook."],spel:"warmkoud",mini:"deurtje"},
+  "film:haardcore":{t:["Sokken uit. Of niet. Kachel aan.","Vanavond: kachel, deken, niks."],spel:"lintje",mini:"cadeau"},
+  "film:pakket":{t:["Alles moet ingepakt. Ook wat je niet wilt geven.","Er ligt iets. Niet schudden. Wel schudden."],spel:"schudden",mini:"cadeau"},
+  "film:slaapzacht":{t:["Wie het eerst wakker is, wint.","Uitslapen mag. Vandaag niet."],spel:"kras",mini:"slee"},
+  "film:elfie":{t:["Er woont hier iemand. Ze zien alles.","Klop maar. Er doet iemand open. Misschien."],spel:"deurtje",mini:"deurtje"},
+  "film:lichtzinnig":{t:["Avondwandeling. Jas aan. Geen discussie.","Lampje mee. Wij lopen voorop."],spel:"zaklamp",mini:"lantaarn"},
+  "stop:slee":{t:["Het sleetje komt. Geen remmen."],spel:"lintje",mini:"slee"},
+  "stop:waslijn":{t:["Er hangt iets aan de lijn. Voor jou."],spel:"waslijn",mini:"waslijn"},
+  "stop:welkom":{t:["Voeten vegen. Dan pas binnen."],spel:"deurtje",mini:"deurtje"},
+  "stop:voetstapjes":{t:["Voetstappen in het meel. Volg ze."],spel:"sneeuw",mini:"bezem"},
+  "stop:kerstkamer":{t:["Chocomel vanavond. De slagroom is op. We weten wie."],spel:"laatjes",mini:"kastje"},
+  "stop:mandje":{t:["Kijk in het mandje bij de kachel. Niet ín de kachel."],spel:"wasmand",mini:"cadeau"},
+  "stop:sneeuwtuin":{t:["Jas aan. Wandelen. Niet zeuren."],spel:"sneeuw",mini:"lantaarn"},
+  "stop:schilderijtjes":{t:["Eén lijstje hangt scheef. Laat maar zo."],spel:"puzzel",mini:"foto"},
+  "stop:kastje":{t:["Bovenste laatje. Nooit het onderste."],spel:"laatjes",mini:"kastje"},
+  "stop:groningen":{t:["Kermis. Overleefd. Allemaal."],spel:"warmkoud",mini:"reuzenrad"},
+  "stop:kringloop":{t:["Kringloop. Alles moet weg. Behalve wij."],spel:"kras",mini:"kaartje"},
+  "stop:wensen":{t:["De wensen zijn binnen. De Sint zucht."],spel:"deurtje",mini:"briefje"},
+  "stop:sinterklaas":{t:["Sinterklaas. Eindelijk."],spel:"lintje",mini:"lootje"}
+};
+function voorstelTekst(fk, voor, i){
+  const v=VOORSTEL[fk]; if(!v) return null;
+  const namen = !voor || voor==="alle" ? [] : (Array.isArray(voor)?voor:[voor]).map(id=>lid(id).naam);
+  const aanhef = namen.length ? (namen.length===1 ? namen[0] : namen.slice(0,-1).join(", ")+" en "+namen[namen.length-1]) + ". " : "";
+  return aanhef + v.t[i % v.t.length];
+}
+
 /* ===== Beheer: een raampje bekijken zoals het kind het ziet, en vandaar aanpassen of spelen ===== */
 function bekijkItem(it){
   V = venster(`${it.dag} december · voor ${esc(voorNaam(it))}`);
@@ -1544,14 +1589,14 @@ function bekijkItem(it){
   const wie = it.voor==="alle" ? (S.leden.find(l=>!l.beheer)||S.leden[0]).id : Array.isArray(it.voor) ? it.voor[0] : it.voor;
   const balk = document.createElement("div"); balk.className="balk bekijkbalk";
   balk.innerHTML = `<button type="button" class="knop" id="bk-aanpas">✏️ Aanpassen</button>
-    <button type="button" class="knop licht" id="bk-speel">👀 Speel als ${esc(lid(wie).naam)}</button>
+    ${(it.voor==="alle" ? S.leden.map(l=>l.id) : Array.isArray(it.voor) ? it.voor : [it.voor]).map(id=>`<button type="button" class="knop licht bk-als" data-als="${id}">👀 ${esc(lid(id).naam)}</button>`).join("")}
     <button type="button" class="knop licht" id="bk-weg" style="color:var(--rood)">Weghalen</button>
     ${it.door==="concept"?`<span class="uitleg" style="flex-basis:100%">Concept: gemaakt op basis van Trello. Pas gerust aan.</span>`:""}`;
   V.podium.appendChild(balk);
   balk.querySelector("#bk-aanpas").onclick=()=>{ V.lag.remove(); bewerkId=it.id; beheerDag=it.dag; bewerkOpen=true; tekenBeheer(); };
   balk.querySelector("#bk-weg").onclick=()=>{ if(!confirm("Weghalen? Dit kun je niet terugzetten.")) return; S.inhoud=S.inhoud.filter(x=>x.id!==it.id); bewaar(); V.lag.remove(); tekenBeheer(); melding("Weggehaald"); };
-  balk.querySelector("#bk-speel").onclick=()=>{ V.lag.remove(); startVoorbeeld(wie);
-    S.geopend[wie]=(S.geopend[wie]||[]).filter(d=>d!==it.dag); demoDag=Math.max(demoDag||1, it.dag); SPEELITEM=it; teken(); openDag(it.dag); };
+  balk.querySelectorAll("[data-als]").forEach(k=>k.onclick=()=>{ const w=k.dataset.als; V.lag.remove(); startVoorbeeld(w);
+    S.geopend[w]=(S.geopend[w]||[]).filter(d=>d!==it.dag); demoDag=Math.max(demoDag||1, it.dag); SPEELITEM=it; teken(); openDag(it.dag); });
 }
 
 /* ===== Beheer: alle filmpjes met plaatje, en kijken zonder het formulier kwijt te raken ===== */
@@ -1843,7 +1888,8 @@ function tekenBeheer(){
         <label id="veld-antwoord">Antwoord of code<input type="text" id="antwoord" placeholder="bijv. WASMIDDEL of 0712"></label>
         <label id="veld-hints">Hints, één per regel<textarea id="hints" rows="3" placeholder="Het klotst.&#10;Het ruikt fris."></textarea></label>
       </div>
-      <label>Tekst of briefje<textarea id="tekst" placeholder="Schrijf hier je briefje, aanwijzing of wat de bon waard is…"></textarea></label>
+      <label>Tekst of briefje<textarea id="tekst" placeholder="Schrijf hier je briefje, aanwijzing of wat de bon waard is… (kies je een filmpje, dan zet ik er een tekst neer)"></textarea></label>
+      <p class="uitleg" id="voorstelregel" hidden style="margin:-4px 0 0">✨ Tekst en spelletje passen bij het filmpje. <button type="button" class="linkknop" id="anderetekst">Andere tekst</button></p>
       <div id="veld-uitje" class="rij" hidden>
         <label>Wanneer<input type="text" id="wanneer" placeholder="bijv. zaterdagmiddag"></label>
         <label>Waar<input type="text" id="waar" placeholder="bijv. Groningen"></label>
@@ -1952,7 +1998,15 @@ function tekenBeheer(){
     $("#soort").value="uitje"; $("#spel").value="kras"; $("#mini").value="kaartje"; $("#tekst").value=`${e.titel}. Wie gaat er mee?`; $("#wanneer").value=e.datum; $("#waar").value=e.waar; velden(); }
   const markeerFilm=()=>{ const v=$("#filmpje").value; $$("#filmkiezer .filmtegel").forEach(t=>t.classList.toggle("gekozen",t.dataset.fk===v));
     const f=FILMLIJST().find(x=>x.fk===v); $("#filmgekozen").textContent = f?`: ${f.titel} (${f.soort.toLowerCase()})`:v==="eigen"?": eigen foto's":": geen"; };
-  $$("#filmkiezer .kies").forEach(b=>b.onclick=()=>{ $("#filmpje").value=b.parentElement.dataset.fk; $("#filmpje").onchange&&$("#filmpje").onchange(); markeerFilm(); });
+  let autoTekst=null, voorstelI=0;
+  const doeVoorstel=(volgende)=>{ const fk=$("#filmpje").value, v=VOORSTEL[fk]; if(!v) return;
+    const huidig=$("#tekst").value.trim(), mag = volgende || !huidig || huidig===autoTekst;
+    if(volgende) voorstelI++;
+    if(mag){ autoTekst=voorstelTekst(fk, leesVoor(), voorstelI); $("#tekst").value=autoTekst; if(v.spel) $("#spel").value=v.spel; if(v.mini) $("#mini").value=v.mini; velden(); }
+    $("#voorstelregel").hidden=false; };
+  $$("#filmkiezer .kies").forEach(b=>b.onclick=()=>{ $("#filmpje").value=b.parentElement.dataset.fk; $("#filmpje").onchange&&$("#filmpje").onchange(); markeerFilm(); voorstelI=0; doeVoorstel(false); });
+  $("#anderetekst").onclick=()=>doeVoorstel(true);
+  $$("#voor input").forEach(c=>c.addEventListener("change",()=>{ if(autoTekst && $("#tekst").value.trim()===autoTekst) doeVoorstel(false); }));
   markeerFilm();
   $$("[data-kijk]").forEach(b=>b.onclick=()=>kijkFilm(b.dataset.kijk,b.dataset.titel,b.dataset.soort));
   $$("#filmpaneel .kies").forEach(b=>b.onclick=()=>{ const k=b.parentElement.querySelector(".kijk"); kijkFilm(k.dataset.kijk,k.dataset.titel,k.dataset.soort); });
