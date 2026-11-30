@@ -182,6 +182,18 @@ Deno.serve(async (req) => {
     if (!mijRij) return antw({ fout: "Dit gezinslid bestaat niet meer." }, 401);
     const mij = mijRij.data, beheer = !!mij.beheer && !viaHuis, leider = beheer || !!mij.spelleider, dag = vandaag();
 
+    if (b.actie === "beheer") {   // beheerder die via het huis binnenkwam: met het beheerwachtwoord naar beheer
+      if (!mij.beheer) return antw({ fout: "Alleen voor beheerders." }, 403);
+      const m = mislukt.get("~beheer");
+      if (m && m.n >= 5 && m.tot > Date.now()) return antw({ fout: "Te vaak fout. Probeer het over een minuut opnieuw." }, 429);
+      const goed = await geheim("beheer_hash");
+      if (!goed || (await hash("beheer:" + String(b.wachtwoord || "").trim().toLowerCase())) !== goed) {
+        mislukt.set("~beheer", { n: (m?.n || 0) + 1, tot: Date.now() + 60000 });
+        return antw({ fout: "Dat wachtwoord klopt niet." }, 401);
+      }
+      mislukt.delete("~beheer");
+      return antw({ token: await maakToken(ik) });
+    }
     if (b.actie === "abonneer") {
       const sub = b.sub || {};
       const geldig = typeof sub.endpoint === "string" && sub.endpoint.startsWith("https://") && sub.endpoint.length < 1000 && typeof sub.keys?.p256dh === "string" && typeof sub.keys?.auth === "string";

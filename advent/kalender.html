@@ -1008,7 +1008,8 @@ function tekenKalender(){
       <button class="knop" id="mand">Mijn mand (${mijnMand().length})</button>
       ${bonnen.length?`<button class="knop licht" id="bonnen">Mijn bonnen (${bonnen.length})</button>`:""}
       ${spelleider()?`<button class="knop licht" id="games">Games</button>`:""}
-      ${ik.beheer?`<button class="knop" id="naarBeheer">Beheer${S.post.filter(p=>p.status==="nieuw").length?` · ${S.post.filter(p=>p.status==="nieuw").length} post`:""}</button>`:''}
+      ${ONLINE&&VIAHUIS&&ik.beheer&&!VOORBEELD?`<button class="knop" id="beheerslot">🔑 Beheer</button>`:""}
+      ${ik.beheer&&!VIAHUIS?`<button class="knop" id="naarBeheer">Beheer${S.post.filter(p=>p.status==="nieuw").length?` · ${S.post.filter(p=>p.status==="nieuw").length} post`:""}</button>`:''}
       ${ONLINE&&!VOORBEELD?`<button class="knop licht" id="bel" aria-label="Meldingen">🔔 Meldingen</button>`:""}
       ${VOORBEELD||GAST?"":`<button class="knop licht" id="home" aria-label="Naar het startscherm">🏠 Home</button><button class="knop licht" id="uit">Uitloggen</button>`}</div>
   </header>
@@ -1043,6 +1044,15 @@ function tekenKalender(){
     if(ONLINE){ TOKEN=null; try{ localStorage.removeItem("familycrazy-token"); }catch(e){} try{ await haalLeden(); }catch(e){} }
     teken(); };
   if($("#naarBeheer")) $("#naarBeheer").onclick=()=>{ scherm="beheer"; teken(); };
+  if($("#beheerslot")) $("#beheerslot").onclick=()=>{
+    const v=venster("Beheer",`<form id="bhform" class="pin" style="margin:0"><p class="uitleg">Het beheerwachtwoord. Daarna blijf je beheerder op deze telefoon.</p>
+      <input id="bhveld" type="password" autocomplete="current-password" aria-label="Beheerwachtwoord" placeholder="Wachtwoord"><p class="fout" id="bhfout"></p><button class="knop">Naar beheer</button></form>`);
+    $("#bhveld").focus();
+    $("#bhform").onsubmit=async e=>{ e.preventDefault();
+      try{ const j=await api("beheer",{wachtwoord:$("#bhveld").value}); TOKEN=j.token; try{ localStorage.setItem("familycrazy-token",TOKEN); }catch(_){}
+        await haalAlles(); v.lag.remove(); scherm="beheer"; teken(); window.scrollTo(0,0); melding("Je bent beheerder"); }
+      catch(err){ $("#bhfout").textContent=err.message; } };
+  };
   if($("#bonnen")) $("#bonnen").onclick=toonBonnen;
   $("#mand").onclick=toonMand;
   if($("#games")) $("#games").onclick=()=>{ const v=venster("Crazy Christmas Games", gamesHtml(gamesItem())); gamesKnoppen(v.podium); };
