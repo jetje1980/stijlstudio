@@ -576,6 +576,20 @@ body.bewerkt{overflow:hidden}
 .bewerkbaar{outline:1px dashed var(--goud-licht);outline-offset:4px;border-radius:2px;cursor:text}
 .bewerkbaar:focus{outline:2px solid var(--rood);background:#fff}
 .bewerkhint{font-size:12px;margin:6px 0 0}
+.reactie{display:grid;gap:6px;justify-items:center;margin-top:4px;padding-top:10px;border-top:1px dashed #d9cfbd}
+.ra-vraag{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--zacht)}
+.ra-knoppen{display:flex;gap:8px}
+.ra-knoppen button{font-size:24px;line-height:1;width:44px;height:44px;border-radius:50%;border:1px solid #e3dccd;background:#fffaf1;cursor:pointer;filter:grayscale(.6);opacity:.75;transition:.2s}
+.ra-knoppen button.gekozen{filter:none;opacity:1;border-color:var(--bordeaux);box-shadow:0 0 0 2px rgba(155,34,48,.15);background:#fff}
+.ra-anderen{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.ra-ander{font-size:12px;background:#f4ecdd;border-radius:12px;padding:3px 9px}
+.mr{overflow:visible}.mr-emoji{position:absolute;right:-5px;top:-7px;font-size:11px;font-style:normal;line-height:1;filter:drop-shadow(0 1px 1px rgba(0,0,0,.4))}
+.reeks{display:flex;align-items:center;gap:12px;max-width:440px;margin:0 auto 12px;padding:10px 14px;background:#fffaf1;border:1px solid #e3d6bd;border-radius:3px}
+.reeks.wacht{border-color:var(--bordeaux)}
+.rk-vlam{font-size:28px;animation:flakker 2.2s ease-in-out infinite}.reeks.wacht .rk-vlam{filter:grayscale(1);opacity:.5;animation:none}
+@keyframes flakker{0%,100%{transform:scale(1) rotate(0)}50%{transform:scale(1.1) rotate(-4deg)}}
+.rk-tekst{display:grid;gap:1px;flex:1;min-width:0}.rk-tekst b{font-family:var(--f-titel);font-size:16px}.rk-tekst span{font-size:13px;color:var(--zacht)}
+.rk-sterren{font-size:16px;letter-spacing:2px}
 .verhaal-stippen{display:flex;gap:4px;margin:0 0 10px}
 .verhaal-stippen button{flex:1;height:3px;border:0;padding:0;border-radius:2px;background:#d9cfbd;cursor:pointer}
 .verhaal-stippen button.gezien{background:var(--goud)}.verhaal-stippen button.nu{background:var(--bordeaux)}
@@ -1049,7 +1063,7 @@ function tekenKalender(){
   </header>
   ${VOORBEELD?`<div class="meekijk"><span>👀 Zo ziet <b>${esc(ik.naam)}</b> het. Je kunt alles proberen; er wordt niets opgeslagen.</span><button class="knop" id="stopvb">Terug naar beheer</button></div>`:""}
   ${GAST?`<div class="meekijk"><span>👋 Rondleiding. Dit gezin is verzonnen en er wordt niets bewaard. Tik op een raampje, of schuif met de tijdreis.</span><button class="knop licht" id="gastopnieuw">Opnieuw</button></div>`:""}
-  ${mededelingenHtml()}${homeBlokkenHtml()}${boomHtml()}
+  ${mededelingenHtml()}${homeBlokkenHtml()}${boomHtml()}${reeksHtml()}
   <div class="tijd" ${ONLINE&&!ik.beheer&&!VOORBEELD?"hidden":""}><span class="demo">${VOORBEELD?"Tijdreis (alleen in het voorbeeld)":ONLINE?"Voorproefje (alleen jij)":"Tijdreis"}</span>
     <label for="tijd" style="display:contents"><span>Doe alsof het <b>${demoDag} december</b> is</span></label>
     <input type="range" id="tijd" min="1" max="26" value="${demoDag}">
@@ -1129,7 +1143,8 @@ function anderenHtml(){
   const andere=S.leden.filter(l=>l.id!==ik.id); if(!andere.length) return "";
   return `<section class="anderen"><h3 class="kapitaal">Kijk bij de anderen</h3><div class="anderlijst">${andere.map(l=>`<div class="ander"><div class="ander-kop">${pop(l,24)}<span class="anaam">${esc(l.naam)}</span><span class="atel">${(S.geopend[l.id]||[]).length} open</span></div>
     <div class="minigrid">${Array.from({length:26},(_,i)=>i+1).map(d=>{ const o=geopendDoor(l.id,d)&&d<=(demoDag||0);
-      return `<button type="button" class="mr ${o?"open":""}" ${o?`data-ander="${l.id}|${d}" style="background-image:url(kamers/${kamerVoor(l.id,d)}.jpg)"`:"disabled"} aria-label="${d} december bij ${esc(l.naam)}${o?", open":""}"><span>${d}</span></button>`; }).join("")}</div></div>`).join("")}</div></section>`;
+      const em=o?S.inhoud.filter(x=>x.dag===d&&!x.home&&isVoor(x,l.id)).map(x=>((S.reacties[x.id]||{})[l.id]||{}).emoji).find(Boolean):null;
+      return `<button type="button" class="mr ${o?"open":""}" ${o?`data-ander="${l.id}|${d}" style="background-image:url(kamers/${kamerVoor(l.id,d)}.jpg)"`:"disabled"} aria-label="${d} december bij ${esc(l.naam)}${o?", open":""}${em?", reageerde "+em:""}"><span>${d}</span>${em?`<i class="mr-emoji">${em}</i>`:""}</button>`; }).join("")}</div></div>`).join("")}</div></section>`;
 }
 function bekijkAnder(id,d){
   const l=lid(id), lijst=S.inhoud.filter(x=>x.dag===d && !x.home && isVoor(x,id));
@@ -1338,7 +1353,7 @@ function openDag(dag){
   (SPEL[spelVan(dag)]||SPEL.kras)(dag);
 }
 function markeer(dag){ (S.geopend[ik.id] ||= []); if(!geopend(dag)) S.geopend[ik.id].push(dag); bewaar(); }
-function klaar(dag,wacht){ if(HOMESPEL){ const it=HOMESPEL; HOMESPEL=null; setTimeout(()=>{ onthul(dag,true,[it]); SPEELITEM=null; }, wacht??350); return; } markeer(dag); setTimeout(()=>onthul(dag,true), wacht??350); }
+function klaar(dag,wacht){ if(!HOMESPEL) setTimeout(vierReeks,0); if(HOMESPEL){ const it=HOMESPEL; HOMESPEL=null; setTimeout(()=>{ onthul(dag,true,[it]); SPEELITEM=null; }, wacht??350); return; } markeer(dag); setTimeout(()=>onthul(dag,true), wacht??350); }
 const SPEL = {
   kras: d=>krassen(d,"goud"), sneeuw: d=>krassen(d,"sneeuw"),
   lintje: uitpakken, waslijn, wasmand, deurtje, laatjes,
@@ -1648,10 +1663,45 @@ function onthul(dag,nieuw,lijst){
         ${it.tekst?`<div class="tekst">${esc(it.tekst)}</div>`:""}
         ${it.link&&spotifyEmbed(it.link)?muziekKaart(it):it.link?`<a href="${esc(it.link)}" target="_blank" rel="noopener">Open ${it.soort==="liedje"?"het liedje":it.soort==="video"?"het filmpje":"de link"} ↗</a>`:""}
         ${it.beeld?`<img src="${esc(it.beeld)}" alt="">`:""}
-      </div>`;})()+'</div>').join("") : `<p class="uitleg">Nog leeg. Griëtte is bezig. Niet opjagen.</p>`}
+      </div>`;})()+reactieHtml(it)+'</div>').join("") : `<p class="uitleg">Nog leeg. Griëtte is bezig. Niet opjagen.</p>`}
     </div>`;
-  startbeelden(p); spotifyKnoppen(p); laadMedia(p); maakVerhaal(p); startFilms(p); bonKnoppen(p); uitjeKnoppen(p); gamesKnoppen(p); lootjeKnoppen(p, ()=>onthul(dag,false));
+  startbeelden(p); spotifyKnoppen(p); laadMedia(p); reactieKnoppen(p); maakVerhaal(p); startFilms(p); bonKnoppen(p); uitjeKnoppen(p); gamesKnoppen(p); lootjeKnoppen(p, ()=>onthul(dag,false));
   if(dag===25 && KERSTDINER){ const d=document.createElement("div"); d.style.marginTop="18px"; d.innerHTML=dinerHtml(); p.appendChild(d); dinerKnoppen(d, ()=>onthul(dag,false)); }
+}
+
+/* ===== Reacties: wat deed dit met je? De anderen zien het bij 'Kijk bij de anderen' ===== */
+const EMOJI=["😂","🔥","🥲","❤️","🤯"];
+function reactieHtml(it){
+  if(!ik||!it||!it.id) return "";
+  const r=S.reacties[it.id]||{}, mijn=(r[ik.id]||{}).emoji;
+  const anderen=Object.entries(r).filter(([l,v])=>v&&v.emoji&&l!==ik.id&&lid(l)).map(([l,v])=>`<span class="ra-ander">${v.emoji} ${esc(lid(l).naam)}</span>`).join("");
+  return `<div class="reactie" data-reactie="${it.id}"><span class="ra-vraag">Wat deed dit met je?</span>
+    <div class="ra-knoppen">${EMOJI.map(e=>`<button type="button" data-emoji="${e}" class="${e===mijn?"gekozen":""}" aria-label="Reageer met ${e}" aria-pressed="${e===mijn}">${e}</button>`).join("")}</div>
+    ${anderen?`<div class="ra-anderen">${anderen}</div>`:""}</div>`;
+}
+function reactieKnoppen(root){
+  root.querySelectorAll("[data-reactie]").forEach(w=>w.querySelectorAll("[data-emoji]").forEach(b=>b.onclick=()=>{
+    const id=w.dataset.reactie, e=b.dataset.emoji, r=(S.reacties[id] ||= {}), oud=r[ik.id]||{};
+    r[ik.id]={...oud, emoji: oud.emoji===e ? null : e}; bewaar();
+    w.querySelectorAll("[data-emoji]").forEach(x=>{ const aan=x.dataset.emoji===r[ik.id].emoji; x.classList.toggle("gekozen",aan); x.setAttribute("aria-pressed",aan); });
+    try{ b.animate([{transform:"scale(1)"},{transform:"scale(1.6) rotate(-8deg)"},{transform:"scale(1)"}],{duration:380,easing:"ease-out"}); navigator.vibrate&&navigator.vibrate(12); }catch(_){}
+  }));
+}
+/* ===== Streak: het huis onthoudt wie er elke dag was ===== */
+const MIJLPALEN=[[7,"Een week. Geen dag gemist."],[14,"Twee weken. Het huis kent je."],[21,"Drie weken. Je bent niet meer weg te slaan."]];
+function reeks(){ const vd=demoDag||0; let n=0; for(let d=vd; d>=1; d--){ if(geopend(d)) n++; else if(d===vd) continue; else break; } return n; }
+function reeksHtml(){
+  if(GAST||!(demoDag>=1)) return "";
+  const n=reeks(), sterren=MIJLPALEN.filter(([m])=>n>=m).length, volgende=MIJLPALEN.find(([m])=>n<m), vandaagOpen=geopend(demoDag);
+  const zin = n===0 ? "Het huis onthoudt wie er elke dag komt. Begin vandaag."
+    : !vandaagOpen ? `Nog niet open vandaag. Je ${n} ${n===1?"dag":"dagen"} op rij wachten op je.`
+    : volgende ? `Nog ${volgende[0]-n} ${volgende[0]-n===1?"dag":"dagen"} tot je ${sterren?"volgende ":""}ster.` : "Alle sterren. Het huis is trots.";
+  return `<div class="reeks ${vandaagOpen?"":"wacht"}"><span class="rk-vlam">🔥</span><span class="rk-tekst"><b>${n} ${n===1?"dag":"dagen"} op rij</b><span>${zin}</span></span>${sterren?`<span class="rk-sterren" title="${sterren} ${sterren===1?"ster":"sterren"}">${"⭐".repeat(sterren)}</span>`:""}</div>`;
+}
+function vierReeks(){
+  const n=reeks(), m=MIJLPALEN.find(([x])=>x===n); if(!m||GAST||VOORBEELD) return;
+  const sl=`familycrazy-ster-${ik.id}-${m[0]}`; try{ if(localStorage.getItem(sl)) return; localStorage.setItem(sl,"1"); }catch(e){}
+  setTimeout(()=>{ melding(`⭐ ${m[0]} dagen op rij. ${m[1]}`); try{ navigator.vibrate&&navigator.vibrate([20,40,20,40,80]); }catch(_){} }, 1600);
 }
 
 /* ===== Een raampje als verhaal: één ding tegelijk, met bolletjes en vegen ===== */
