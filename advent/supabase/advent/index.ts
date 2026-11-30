@@ -135,6 +135,24 @@ Deno.serve(async (req) => {
       return antw({ ok: true, verstuurd: n });
     }
 
+    if (b.actie === "huis") {
+      const m = mislukt.get("~huis");
+      if (m && m.n >= 8 && m.tot > Date.now()) return antw({ fout: "Te vaak fout. Probeer het over een minuut opnieuw." }, 429);
+      const goed = await geheim("huis_hash");
+      if (!goed || (await hash("huis:" + String(b.wachtwoord || "").trim().toLowerCase())) !== goed) {
+        mislukt.set("~huis", { n: (m?.n || 0) + 1, tot: Date.now() + 60000 });
+        return antw({ fout: "Dat is niet het wachtwoord van het huis." }, 401);
+      }
+      mislukt.delete("~huis");
+      return antw({ huistoken: await maakToken("~huis") });
+    }
+    if (b.actie === "kies") {   // met de huissleutel op je naam tikken: geen beheerrechten
+      if ((await leesToken(b.huistoken)) !== "~huis") return antw({ fout: "Log eerst in op het huis." }, 401);
+      const lid = (await docs("leden")).find((r: any) => r.id === String(b.id || ""));
+      if (!lid) return antw({ fout: "Dit gezinslid bestaat niet." }, 404);
+      return antw({ token: await maakToken(String(lid.id) + "~h"), id: lid.id });
+    }
+
     if (b.actie === "linklogin") {
       const sleutel = String(b.sleutel || "");
       if (!/^[A-Za-z0-9]{20,64}$/.test(sleutel)) return antw({ fout: "Deze link klopt niet." }, 400);
@@ -156,12 +174,13 @@ Deno.serve(async (req) => {
       return antw({ token: await maakToken(String(b.id)) });
     }
 
-    const ik = await leesToken(b.token);
-    if (!ik) return antw({ fout: "Je bent uitgelogd. Log opnieuw in." }, 401);
+    const ruw = await leesToken(b.token);
+    const viaHuis = !!ruw && ruw.endsWith("~h"), ik = ruw ? ruw.replace(/~h$/, "") : null;
+    if (!ik || ik.startsWith("~")) return antw({ fout: "Je bent uitgelogd. Log opnieuw in." }, 401);
     const alle = await alles();
     const mijRij = alle.find((d) => d.col === "leden" && d.id === ik);
     if (!mijRij) return antw({ fout: "Dit gezinslid bestaat niet meer." }, 401);
-    const mij = mijRij.data, beheer = !!mij.beheer, leider = beheer || !!mij.spelleider, dag = vandaag();
+    const mij = mijRij.data, beheer = !!mij.beheer && !viaHuis, leider = beheer || !!mij.spelleider, dag = vandaag();
 
     if (b.actie === "abonneer") {
       const sub = b.sub || {};
@@ -196,12 +215,13 @@ Deno.serve(async (req) => {
       const uit = alle.filter((d) => {
         if (d.col === "meldingen") return false;   // meldadressen gaan nooit naar de app
         if (beheer) return true;
-        if (d.col === "inhoud") return isVoor(d.data.voor, ik) && d.data.dag <= dag;
+        if (d.col === "inhoud") return d.data.dag <= dag;   // eigen én andermans raampjes, maar nooit toekomstige dagen
+        if (d.col === "mededeling") return (d.data.voor === "alle" || isVoor(d.data.voor, ik)) && (d.data.dag || 0) <= dag;
         if (d.col === "trello") return false;   // cadeaulijstjes uit Trello: alleen voor beheerders
         if (d.col === "post") return d.data.van === ik;
         return true;
       }).map((d) => d.col === "leden" ? { ...d, data: zonderPin(d.data) } : d);
-      return antw({ docs: uit, vandaag: dag, ik });
+      return antw({ docs: uit, vandaag: dag, ik, viaHuis });
     }
 
     if (b.actie === "uploadUrl") {
@@ -215,7 +235,7 @@ Deno.serve(async (req) => {
 
     if (b.actie === "media") {
       // alleen bestanden van items die deze persoon mag zien
-      const mag = new Set(alle.filter((d) => d.col === "inhoud" && d.data.media?.pad && (beheer || (isVoor(d.data.voor, ik) && d.data.dag <= dag))).map((d) => d.data.media.pad));
+      const mag = new Set(alle.filter((d) => d.col === "inhoud" && d.data.media?.pad && (beheer || d.data.dag <= dag)).map((d) => d.data.media.pad));
       const paden = ((b.paden || []) as string[]).filter((x) => mag.has(x)).slice(0, 50);
       if (!paden.length) return antw({ urls: {} });
       const { data, error } = await sb.storage.from(KLUIS).createSignedUrls(paden, ZES_UUR);
@@ -241,6 +261,8 @@ Deno.serve(async (req) => {
           case "scores": case "gespeeld": return leider;
           case "inhoud": return leider && n.soort === "games" && (!oud || oud.soort === "games");
           case "trello": return false;
+          case "boom": return d.id === ik && typeof n.aan === "boolean";
+          case "mededeling": return false;
           default: return false;
         }
       };
