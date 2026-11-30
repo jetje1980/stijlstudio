@@ -500,6 +500,9 @@ body.bewerkt{overflow:hidden}
 .bekijkbalk{margin-top:14px;padding-top:12px;border-top:1px dashed var(--goud-licht);flex-wrap:wrap}
 .linkknop{border:0;background:none;padding:0;color:var(--rood);text-decoration:underline;font-size:inherit}
 .bk-als{padding:6px 10px!important;font-size:12px!important}
+.bewerkbaar{outline:1px dashed var(--goud-licht);outline-offset:4px;border-radius:2px;cursor:text}
+.bewerkbaar:focus{outline:2px solid var(--rood);background:#fff}
+.bewerkhint{font-size:12px;margin:6px 0 0}
 .formrij{display:flex;gap:8px;flex-wrap:wrap}
 .formrij input{flex:1;min-width:140px}
 
@@ -797,6 +800,7 @@ document.addEventListener("visibilitychange",()=>{
 });
 
 let uitjeVoorstel=null, agendaRegio="alle", beheerTab="planning", bewerkOpen=false;
+let metCode=false;
 let ik=null, kiesLid=null, scherm="login", beheerDag=1, filmTimer=null, bewerkId=null, beheerWie="alle", voorKeuze=null;
 function vandaagDag(){ const nu=new Date(); return nu.getMonth()===11 ? Math.min(nu.getDate(),26) : 0; }
 let demoDag = vandaagDag() || 8;
@@ -845,13 +849,19 @@ function tekenLogin(){
     ${ik&&!GAST?`<button class="knop terugnaarhuis" id="naarmijn">🏡 Naar mijn huisje, ${esc(ik.naam)}</button>`:""}
     ${(()=>{ const vd=ONLINE?VANDAAG:(vandaagDag()||0), n=aftellen();
       return `${huisDicht(vd)}<p class="startregel hand">${vd?`Vandaag gaat raampje ${vd} open.`:n===1?"Morgen gaat het eerste raampje open.":`Nog ${n} nachtjes tot het eerste raampje.`}</p>`; })()}
-    <p>Elke dag vanaf 1 december een raampje open, en elke dag komt er iets in je mand. ${ik?"":"Open de link die je hebt gekregen, of kies je label en typ je code."}</p>
+    <p>Elke dag vanaf 1 december een raampje open, en elke dag komt er iets in je mand. ${ik?"":"Open de link die je hebt gekregen, dan ben je meteen binnen."}</p>
     <p class="uitleg" style="margin-top:-8px">Nieuwsgierig maar niet van de familie? <a href="#gast" id="naargast">Kijk mee in de rondleiding</a>.</p>
     <div class="touw" id="touw"><div class="mensen">
       ${S.leden.map((l,i)=>`<button class="label" data-id="${l.id}"><span class="draad"></span>
         <span class="kaartje" style="background:${LABELKLEUR[i%LABELKLEUR.length]}">${pop(l,34)}<span class="naam">${esc(l.naam)}</span>${l.beheer?'<small>beheerder</small>':'<small>&nbsp;</small>'}</span></button>`).join("")}
     </div></div>
-    ${kiesLid?`<form class="pin" id="pinform">
+    ${kiesLid&&ONLINE&&!metCode?`<div class="pin" id="linkuitleg">
+      <h3>Hoi ${esc(kiesLid.naam)}</h3>
+      <p>Open de link die je hebt gekregen, dan ben je meteen binnen. Daarna blijf je ingelogd.</p>
+      <p class="uitleg">Link kwijt? Vraag Griëtte of Duurt om een nieuwe.</p>
+      <button type="button" class="linkknop" id="ikhebcode">Ik heb een code</button>
+    </div>`:""}
+    ${kiesLid&&(!ONLINE||metCode)?`<form class="pin" id="pinform">
       <h3>Hoi ${esc(kiesLid.naam)}</h3>
       <input id="pinveld" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="Pincode">
       <p class="fout" id="fout"></p>
@@ -863,7 +873,9 @@ function tekenLogin(){
   if($("#naarmijn")) $("#naarmijn").onclick=()=>{ scherm="kalender"; teken(); window.scrollTo(0,0); };
   if($("#naargast")) $("#naargast").onclick=e=>{ e.preventDefault(); history.replaceState(null,"","#gast"); startGast(); };
   if($("#init")) $("#init").onclick=async()=>{ try{ await api("init",{docs:[...naarDocs(voorbeeld()).values()]}); await haalLeden(); melding("Klaar! Log in als Griëtte met 0000 en verander je pincode."); tekenLogin(); }catch(e){ melding(e.message); } };
-  $$(".label").forEach(b=>b.onclick=()=>{ kiesLid=S.leden.find(l=>l.id===b.dataset.id); tekenLogin(); $("#pinform").scrollIntoView({behavior:"smooth",block:"center"}); $("#pinveld").focus({preventScroll:true}); });
+  $$(".label").forEach(b=>b.onclick=()=>{ kiesLid=S.leden.find(l=>l.id===b.dataset.id); metCode=false; tekenLogin();
+    const vak=$("#pinform")||$("#linkuitleg"); vak.scrollIntoView({behavior:"smooth",block:"center"}); if($("#pinveld")) $("#pinveld").focus({preventScroll:true}); });
+  if($("#ikhebcode")) $("#ikhebcode").onclick=()=>{ metCode=true; tekenLogin(); $("#pinveld").focus(); };
   $$("#starthuis .raam").forEach(b=>b.onclick=()=>{ melding("Eerst even zeggen wie je bent."); $("#touw").scrollIntoView({behavior:"smooth",block:"center"}); });
   const f=$("#pinform");
   if(f) f.onsubmit=e=>{ e.preventDefault();
@@ -1594,6 +1606,15 @@ function bekijkItem(it){
     ${it.door==="concept"?`<span class="uitleg" style="flex-basis:100%">Concept: gemaakt op basis van Trello. Pas gerust aan.</span>`:""}`;
   V.podium.appendChild(balk);
   const sb=V.podium.querySelector(".startbeeld"); if(sb) sb.click();   /* filmpje meteen laten lopen */
+  /* de tekst is meteen aan te passen: tik erop, typ, klaar (bewaart bij wegtikken) */
+  const tekstEl = V.podium.querySelector(".items .tekst, .items .bon-tekst, .items .titel2");
+  if(tekstEl){
+    try{ tekstEl.contentEditable="plaintext-only"; }catch(e){} if(tekstEl.contentEditable!=="plaintext-only") tekstEl.contentEditable="true";
+    tekstEl.classList.add("bewerkbaar"); tekstEl.setAttribute("aria-label","Tekst, tik om aan te passen");
+    const hint=document.createElement("p"); hint.className="uitleg bewerkhint"; hint.textContent="Tik op de tekst om hem meteen aan te passen."; tekstEl.after(hint);
+    tekstEl.addEventListener("blur",()=>{ const nieuw=tekstEl.innerText.replace(/\n{3,}/g,"\n\n").trim(); const x=S.inhoud.find(y=>y.id===it.id);
+      if(x && nieuw && nieuw!==(x.tekst||"").trim()){ x.tekst=nieuw; x.door=ik.naam; x.wanneerBewerkt=new Date().toLocaleString("nl-NL",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}); bewaar(); hint.textContent="Opgeslagen ✓"; } });
+  }
   balk.querySelector("#bk-aanpas").onclick=()=>{ V.lag.remove(); bewerkId=it.id; beheerDag=it.dag; bewerkOpen=true; tekenBeheer(); };
   balk.querySelector("#bk-weg").onclick=()=>{ if(!confirm("Weghalen? Dit kun je niet terugzetten.")) return; S.inhoud=S.inhoud.filter(x=>x.id!==it.id); bewaar(); V.lag.remove(); tekenBeheer(); melding("Weggehaald"); };
   balk.querySelectorAll("[data-als]").forEach(k=>k.onclick=()=>{ const w=k.dataset.als; V.lag.remove(); startVoorbeeld(w);
