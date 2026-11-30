@@ -917,15 +917,19 @@ async function haalAlles(){
   demoDag = ik && ik.beheer ? (demoDag || VANDAAG || 1) : VANDAAG;
 }
 async function haalLeden(){
-  const j=await api("leden");
+  const j=await api("leden", HUIS?{huistoken:HUIS}:{});
   ONLINE=true; VANDAAG=j.vandaag; LEEG=j.leeg;
-  S=vanDocs([]); S.leden=j.leden.sort((a,b)=>a.volgorde-b.volgorde);
+  S=vanDocs([]); S.leden=j.leden.sort((a,b)=>a.volgorde-b.volgorde); if(j.boom) S.boom=j.boom;
 }
 async function startOnline(){
-  try{ await haalLeden(); }catch(e){ ONLINE=false; return; }   /* geen server bereikbaar: dan is dit de demo */
   try{ TOKEN=localStorage.getItem("familycrazy-token"); HUIS=localStorage.getItem("familycrazy-huis"); }catch(e){}
+  try{ await haalLeden(); }catch(e){ ONLINE=false; return; }   /* geen server bereikbaar: dan is dit de demo */
   if(TOKEN){ try{ await haalAlles(); if(ik) scherm="kalender"; }catch(e){ TOKEN=null; } }
 }
+/* app weggeklikt of telefoon op slot: wat nog moet worden opgeslagen, gaat meteen */
+const nuOpslaan=()=>{ if(syncTimer){ clearTimeout(syncTimer); sync(); } };
+window.addEventListener("pagehide", nuOpslaan);
+document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="hidden") nuOpslaan(); });
 document.addEventListener("visibilitychange",()=>{
   if(document.visibilityState!=="visible" || VOORBEELD || GAST || !ONLINE || !TOKEN || bezigSync || syncTimer || document.querySelector(".scherm")) return;
   haalAlles().then(teken).catch(()=>{});
@@ -1009,7 +1013,7 @@ function tekenLogin(){
   if($("#boomtijd")){ clearInterval(boomKlok); const tik=()=>{ const r=BOOM_START-Date.now(); if(r<=0){ clearInterval(boomKlok); if(scherm==="login") tekenLogin(); return; }
       const u=Math.floor(r/36e5), m=Math.floor(r/6e4)%60, sec=Math.floor(r/1e3)%60; $("#boomtijd")&&($("#boomtijd").textContent=`nog ${u?u+" uur ":""}${m} min ${String(sec).padStart(2,"0")} s`); }; tik(); boomKlok=setInterval(tik,1000); }
   if($("#huisform")) $("#huisform").onsubmit=async e=>{ e.preventDefault();
-    try{ const j=await api("huis",{wachtwoord:$("#huisveld").value}); HUIS=j.huistoken; try{ localStorage.setItem("familycrazy-huis",HUIS); }catch(_){} tekenLogin(); }
+    try{ const j=await api("huis",{wachtwoord:$("#huisveld").value}); HUIS=j.huistoken; try{ localStorage.setItem("familycrazy-huis",HUIS); }catch(_){} try{ await haalLeden(); }catch(_){} tekenLogin(); }
     catch(err){ $("#huisfout").textContent=err.message; } };
   if($("#init")) $("#init").onclick=async()=>{ try{ await api("init",{docs:[...naarDocs(voorbeeld()).values()]}); await haalLeden(); melding("Klaar! Log in als Griëtte met 0000 en verander je pincode."); tekenLogin(); }catch(e){ melding(e.message); } };
   $$(".label").forEach(b=>b.onclick=async()=>{
@@ -1202,13 +1206,22 @@ function boomHtml(){
   </section>`;
 }
 let boomKlok=null, boomAudio=null, boomNr=0;
+async function bewaarLampje(pogingen){
+  const data={...(S.boom[ik.id]||{}), aan:true};
+  for(let i=0;i<pogingen;i++){
+    try{ const r=await api("schrijf",{upserts:[{col:"boom",id:ik.id,data}],deletes:[]}); if(!(r.geweigerd||[]).length) return true; }catch(e){}
+    await new Promise(z=>setTimeout(z,1500*(i+1)));
+  }
+  S.boom[ik.id]={...data, aan:false}; melding("Je lampje is niet opgeslagen (geen verbinding?). Probeer het nog eens."); if(scherm==="kalender"&&!document.querySelector(".scherm")) tekenKalender(); return false;
+}
 /* muziek als de boom brandt: eerst Oh Christmas Tree, daarna de rest, achter elkaar door */
 const BOOMMUZIEK = ["oh-christmas-tree","coming-home","christmas","christmas-background"].map(n=>`films/muziek/${n}.mp3`);
 function boomSpeler(){ if(!boomAudio){ boomAudio=new Audio(BOOMMUZIEK[0]); boomAudio.preload="auto";
   boomAudio.onended=()=>{ boomNr=(boomNr+1)%BOOMMUZIEK.length; boomAudio.src=BOOMMUZIEK[boomNr]; boomAudio.play().catch(()=>{}); toonBoomKnop(); }; } return boomAudio; }
 function toonBoomKnop(){ const k=$("#boommuziek"); if(k) k.textContent = boomAudio && !boomAudio.paused ? "❚❚ Muziek uit" : "▶ Muziek"; }
-const boomGevierd = () => { try{ return localStorage.getItem("familycrazy-boomvol")==="1"; }catch(e){ return false; } };
-const zetGevierd = () => { try{ localStorage.setItem("familycrazy-boomvol","1"); }catch(e){} };
+const boomGevierd = () => { if(ik&&S.boom&&S.boom[ik.id]&&S.boom[ik.id].gevierd) return true; try{ return localStorage.getItem("familycrazy-boomvol")==="1"; }catch(e){ return false; } };
+const zetGevierd = () => { try{ localStorage.setItem("familycrazy-boomvol","1"); }catch(e){}
+  if(ik&&ONLINE&&!VOORBEELD&&!GAST){ const d={...(S.boom[ik.id]||{aan:false}), gevierd:true}; S.boom[ik.id]=d; api("schrijf",{upserts:[{col:"boom",id:ik.id,data:d}],deletes:[]}).catch(()=>{}); } };
 /* geluid alvast 'ontgrendelen' tijdens jouw eigen vasthouden, zodat het later vanzelf mag spelen (ook op iPhone) */
 function ontgrendelGeluid(){ try{ boomSpeler();
   if(boomAudio.paused){ boomAudio.muted=true; boomAudio.play().then(()=>{ boomAudio.pause(); boomAudio.currentTime=0; boomAudio.muted=false; }).catch(()=>{ boomAudio.muted=false; }); } }catch(e){} }
@@ -1239,15 +1252,15 @@ function homeKnoppen(){
     const sl=document.querySelector(`[data-slinger="${ik.id}"]`); if(sl) sl.style.setProperty("--p",p);
     if(p<1){ raf=requestAnimationFrame(stap); return; }
     k.classList.add("klaar"); k.querySelector(".kb-label").textContent="Aan!"; try{ navigator.vibrate&&navigator.vibrate([20,40,20]); }catch(_){}
-    (S.boom ||= {})[ik.id]={aan:true,t:Date.now()}; speelLichtjes();
-    if(ONLINE&&!VOORBEELD&&!GAST) api("schrijf",{upserts:[{col:"boom",id:ik.id,data:{aan:true,t:Date.now()}}],deletes:[]}).catch(e=>melding("Niet opgeslagen: "+e.message));
+    (S.boom ||= {})[ik.id]={...(S.boom[ik.id]||{}), aan:true, t:Date.now()}; speelLichtjes();
+    if(ONLINE&&!VOORBEELD&&!GAST) bewaarLampje(3);
     setTimeout(()=>{ tekenKalender(); const kb=$("#kerstboom"); kb&&kb.classList.add("net"); },500); };
   k.onpointerdown=e=>{ e.preventDefault(); ontgrendelGeluid(); t0=performance.now(); k.querySelector(".kb-label").textContent="Vasthouden…"; raf=requestAnimationFrame(stap); };
   k.onpointerup=los; k.onpointerleave=los; k.onpointercancel=los;
   k.oncontextmenu=e=>e.preventDefault();
 }
 /* de boom en de anderen verversen terwijl je kijkt */
-setInterval(()=>{ if(!ONLINE||!TOKEN||VOORBEELD||GAST||scherm!=="kalender"||bezigSync||document.querySelector(".scherm")) return;
+setInterval(()=>{ if(!ONLINE||!TOKEN||VOORBEELD||GAST||scherm!=="kalender"||bezigSync||syncTimer||document.querySelector(".scherm")) return;
   const voor=JSON.stringify([S.boom,S.geopend,S.mededeling]);
   haalAlles().then(()=>{ if(JSON.stringify([S.boom,S.geopend,S.mededeling])!==voor && !document.querySelector(".scherm")) tekenKalender(); }).catch(()=>{}); }, 10000);
 

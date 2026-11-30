@@ -99,7 +99,10 @@ Deno.serve(async (req) => {
 
     if (b.actie === "leden") {
       const l = await docs("leden");
-      return antw({ leeg: l.length === 0, vandaag: vandaag(), leden: l.map((r: any) => ({ id: r.id, naam: r.data.naam, beheer: !!r.data.beheer, spelleider: !!r.data.spelleider, foto: r.data.fotoOpenbaar ? (r.data.foto || null) : null, volgorde: r.data.volgorde ?? 0 })) });
+      // met de huissleutel ook de stand van de kerstboom (wie z'n lampjes aan heeft), zodat het startscherm klopt
+      const huis = b.huistoken && (await leesToken(b.huistoken)) === "~huis";
+      const boom = huis ? Object.fromEntries((await docs("boom")).map((r: any) => [r.id, { aan: !!r.data.aan }])) : undefined;
+      return antw({ leeg: l.length === 0, vandaag: vandaag(), boom, leden: l.map((r: any) => ({ id: r.id, naam: r.data.naam, beheer: !!r.data.beheer, spelleider: !!r.data.spelleider, foto: r.data.fotoOpenbaar ? (r.data.foto || null) : null, volgorde: r.data.volgorde ?? 0 })) });
     }
 
     if (b.actie === "init") {
