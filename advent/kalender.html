@@ -445,11 +445,17 @@ textarea{min-height:90px;font-family:var(--f-hand);font-size:24px;line-height:1.
 .ev-datum{font-family:var(--f-hand);font-size:22px;color:var(--rood);line-height:1}
 .event .balk{margin-top:6px;align-items:center}
 .event a{font-size:14px;color:var(--bordeaux)}
-#muziekbalk{position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--bordeaux);padding:6px 8px calc(6px + env(safe-area-inset-bottom));box-shadow:0 -6px 18px rgba(0,0,0,.25)}
-#muziekbalk iframe{display:block;border-radius:10px;max-width:640px;margin:0 auto}
-.mb-kop{display:flex;justify-content:space-between;align-items:center;color:var(--creme);font-size:13px;max-width:640px;margin:0 auto 4px}
-.mb-dicht{border:0;background:none;color:var(--creme);font-size:24px;line-height:1;padding:0 6px}
-body.met-muziek{padding-bottom:120px}
+#muziekknop{position:fixed;right:14px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:60;width:54px;height:54px;border-radius:50%;border:2px solid var(--goud);background:var(--bordeaux);color:#fff;font-size:24px;line-height:1;box-shadow:0 8px 18px rgba(0,0,0,.3);padding:0}
+#muziekknop.speelt{animation:puls 2.4s ease-in-out infinite}
+@keyframes puls{50%{box-shadow:0 0 0 8px rgba(184,146,74,.25),0 8px 18px rgba(0,0,0,.3)}}
+#muziekspeler{position:fixed;right:10px;bottom:calc(78px + env(safe-area-inset-bottom));z-index:60;width:min(340px,calc(100vw - 20px));background:var(--creme);border:2px solid var(--goud);border-radius:14px;padding:8px;box-shadow:0 16px 36px rgba(0,0,0,.35);
+  transform:translateY(0);opacity:1;transition:transform .25s,opacity .25s}
+#muziekspeler:not(.open){transform:translateY(calc(100% + 120px));opacity:0;pointer-events:none}
+#muziekspeler iframe{display:block;border-radius:10px}
+.ms-kop{display:flex;align-items:center;gap:6px;margin-bottom:6px;font-family:var(--f-hand);font-size:20px;color:var(--bordeaux)}
+.ms-kop span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ms-kop button{border:0;background:none;font-size:22px;line-height:1;color:var(--zacht);padding:0 6px}
+.ms-klein{margin:4px 0 0;font-size:11px;color:var(--zacht)}
 .muziekkaart{display:grid;gap:6px;justify-items:start;background:#fff;border:1px dashed var(--goud);padding:10px 12px}
 .beheertabs{position:sticky;top:0;z-index:20;display:flex;gap:6px;overflow-x:auto;padding:8px 2px;margin:6px 0 4px;background:var(--papier,#f4ede0)}
 .beheertabs button{flex:none;border:1px solid var(--goud);background:#fff;border-radius:99px;padding:8px 14px;font-size:15px;color:var(--bordeaux);white-space:nowrap}
@@ -729,7 +735,7 @@ const kort = t => t.length<=44 ? t : t.slice(0,44).replace(/\s+\S*$/,"")+"…";
 const pop = (l,m) => `<span class="pop" style="--m:${m||40}px" title="${esc(l.naam)}"><span class="hoofd">${l.foto?`<img src="${l.foto}" alt="">`:esc((l.naam||"?")[0])}</span><span class="stokje"></span></span>`;
 const ongelezen = () => S.post.filter(p=>p.van===ik.id && p.antwoord && !p.gelezen).length;
 
-function teken(){ scherm==="login" ? tekenLogin() : scherm==="beheer" ? tekenBeheer() : tekenKalender(); }
+function teken(){ scherm==="login" ? tekenLogin() : scherm==="beheer" ? tekenBeheer() : tekenKalender(); muziekKnop(); }
 
 /* ===== Modaal venster ===== */
 function venster(titel, html){
@@ -823,7 +829,6 @@ function tekenKalender(){
       ${bonnen.length?`<button class="knop licht" id="bonnen">Mijn bonnen (${bonnen.length})</button>`:""}
       ${spelleider()?`<button class="knop licht" id="games">Games</button>`:""}
       ${ik.beheer?`<button class="knop" id="naarBeheer">Beheer${S.post.filter(p=>p.status==="nieuw").length?` · ${S.post.filter(p=>p.status==="nieuw").length} post`:""}</button>`:''}
-      ${spotifyEmbed(S.muziek)?`<button class="knop licht" id="huismuziek">🎵 Muziek</button>`:""}
       ${ONLINE&&!VOORBEELD?`<button class="knop licht" id="bel" aria-label="Meldingen">🔔 Meldingen</button>`:""}
       ${VOORBEELD||GAST?"":`<button class="knop licht" id="home" aria-label="Naar het startscherm">🏠 Home</button><button class="knop licht" id="uit">Uitloggen</button>`}</div>
   </header>
@@ -851,8 +856,6 @@ function tekenKalender(){
   if($("#gastopnieuw")) $("#gastopnieuw").onclick=()=>{ startGast(); window.scrollTo(0,0); };
   if($("#bel")) $("#bel").onclick=openMeldingen;
   if($("#home")) $("#home").onclick=()=>{ scherm="login"; kiesLid=null; teken(); window.scrollTo(0,0); };
-  if($("#huismuziek")) $("#huismuziek").onclick=()=>{ const v=venster("Muziek in het huisje", `<p>De kerstplaylist van het huis speelt onderin, ook als je raampjes openmaakt.</p><p class="uitleg">${SPOTIFY_UITLEG}</p><div class="balk"><button class="knop" id="speelhuis">▶ Aanzetten</button></div>`);
-    $("#speelhuis").onclick=()=>{ muziekBalk(S.muziek,"Kerstmuziek van het huis"); v.lag.remove(); melding("Druk op ▶ in de balk onderin"); }; };
   if($("#uit")) $("#uit").onclick=async()=>{ ik=null; scherm="login";
     if(ONLINE){ TOKEN=null; try{ localStorage.removeItem("familycrazy-token"); }catch(e){} try{ await haalLeden(); }catch(e){} }
     teken(); };
@@ -1355,7 +1358,7 @@ function videoHtml(naam, titel, soort){
 function startbeelden(root){
   root.querySelectorAll(".sfeerfilm").forEach(vak=>{
     const v=vak.querySelector("video"), knop=vak.querySelector(".startbeeld"); if(!knop) return;
-    knop.onclick=()=>{ knop.hidden=true; v.controls=true; v.muted=!!document.getElementById("muziekbalk");   /* speelt de playlist van het huis, dan het filmpje zonder eigen geluid */ v.currentTime=0; v.play().catch(()=>{ v.muted=true; v.play(); }); };
+    knop.onclick=()=>{ knop.hidden=true; v.controls=true; v.muted=false; v.currentTime=0; v.play().catch(()=>{ v.muted=true; v.play(); }); };
     v.onended=()=>{ knop.hidden=false; knop.querySelector(".startknop").textContent="↻ Nog een keer"; v.controls=false; };
   });
 }
@@ -1366,21 +1369,34 @@ function spotifyEmbed(link){
   const m=String(link||"").match(/open\.spotify\.com\/(?:intl-[a-z]+\/)?(track|playlist|album|episode|show)\/([A-Za-z0-9]{10,40})/) || String(link||"").match(/^spotify:(track|playlist|album|episode|show):([A-Za-z0-9]{10,40})$/);
   return m ? `https://open.spotify.com/embed/${m[1]}/${m[2]}?utm_source=generator&theme=0` : null;
 }
+function muziekKnop(){   /* het ronde knopje: alleen in het huisje, alleen als er muziek is ingesteld */
+  let k=document.getElementById("muziekknop");
+  const tonen = scherm==="kalender" && !!spotifyEmbed(S.muziek);
+  if(!tonen){ if(k&&!document.getElementById("muziekspeler")) k.remove(); if(k) k.hidden=!document.getElementById("muziekspeler"); return; }
+  if(!k){ k=document.createElement("button"); k.id="muziekknop"; k.type="button"; k.setAttribute("aria-label","Muziek"); k.innerHTML="🎵"; document.body.appendChild(k);
+    k.onclick=()=>{ const sp=document.getElementById("muziekspeler"); if(sp){ sp.classList.toggle("open"); } else muziekBalk(S.muziek,"Kerstmuziek van het huis"); }; }
+  k.hidden=false;
+}
 function muziekBalk(link, titel){
   const src=spotifyEmbed(link); if(!src) return;
-  let b=document.getElementById("muziekbalk");
-  if(!b){ b=document.createElement("div"); b.id="muziekbalk"; document.body.appendChild(b); document.body.classList.add("met-muziek"); }
-  b.innerHTML=`<div class="mb-kop"><span>🎵 ${esc(titel||"Muziek in het huisje")}</span><button type="button" class="mb-dicht" aria-label="Muziek stoppen">×</button></div>
-    <iframe src="${src}" width="100%" height="80" frameborder="0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy" title="Spotify-speler"></iframe>`;
-  b.querySelector(".mb-dicht").onclick=()=>{ b.remove(); document.body.classList.remove("met-muziek"); };
+  let sp=document.getElementById("muziekspeler");
+  if(!sp){ sp=document.createElement("div"); sp.id="muziekspeler"; document.body.appendChild(sp); }
+  sp.innerHTML=`<div class="ms-kop"><span>${esc(titel||"Muziek")}</span><button type="button" class="ms-min" aria-label="Inklappen, muziek speelt door">⌄</button><button type="button" class="ms-uit" aria-label="Muziek uit">×</button></div>
+    <iframe src="${src}" width="100%" height="152" frameborder="0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy" title="Spotify-speler"></iframe>
+    <p class="ms-klein">Via Spotify (plaatst cookies). Zonder account: 30 seconden per nummer.</p>`;
+  sp.classList.add("open");
+  sp.querySelector(".ms-min").onclick=()=>sp.classList.remove("open");
+  sp.querySelector(".ms-uit").onclick=()=>{ sp.remove(); const k=document.getElementById("muziekknop"); if(k){ k.classList.remove("speelt"); muziekKnop(); } };
+  let k=document.getElementById("muziekknop");
+  if(!k){ k=document.createElement("button"); k.id="muziekknop"; k.type="button"; k.innerHTML="🎵"; document.body.appendChild(k); k.onclick=()=>{ const s2=document.getElementById("muziekspeler"); if(s2) s2.classList.toggle("open"); }; }
+  k.hidden=false; k.classList.add("speelt");
 }
 const SPOTIFY_UITLEG = "Speelt af via Spotify. Spotify kan daarbij cookies plaatsen. Zonder Spotify-account hoor je een stukje van 30 seconden.";
 function muziekKaart(it){
   return `<div class="muziekkaart"><span class="kop2">🎵 ${it.soort==="liedje"?"Liedje van vandaag":"Muziek erbij"}</span>
-    <button type="button" class="knop" data-spotify="${esc(it.link)}" data-titel="${esc(kort((it.tekst||"Liedje").split("\n")[0]))}">▶ Speel af in het huisje</button>
-    <span class="uitleg" style="font-size:12px">${SPOTIFY_UITLEG}</span></div>`;
+    <button type="button" class="knop" data-spotify="${esc(it.link)}" data-titel="${esc(kort((it.tekst||"Liedje").split("\n")[0]))}">▶ Speel dit liedje</button></div>`;
 }
-function spotifyKnoppen(root){ root.querySelectorAll("[data-spotify]").forEach(b=>b.onclick=()=>{ muziekBalk(b.dataset.spotify, b.dataset.titel); melding("Druk op ▶ in de balk onderin"); }); }
+function spotifyKnoppen(root){ root.querySelectorAll("[data-spotify]").forEach(b=>b.onclick=()=>{ muziekBalk(b.dataset.spotify, b.dataset.titel); }); }
 
 /* ===== Beheer: het planbord. Dagen onder elkaar, per kolom iedereen of één gezinslid.
    Tik op een kaartje = bewerken, + = toevoegen, vasthouden en slepen = verplaatsen. ===== */
