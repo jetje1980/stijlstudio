@@ -46,6 +46,8 @@ async function alles(): Promise<Doc[]> {
 }
 const zonderPin = (l: any) => { const { pin, pinhash, linkhash, linksleutel, ...rest } = l || {}; return rest; };
 const linkHash = (sleutel: string) => hash("link:" + sleutel);
+// voor = "alle" | "<id>" | ["<id>", "<id>"]
+const isVoor = (v: any, id: string) => v === "alle" || v === id || (Array.isArray(v) && v.includes(id));
 const KLUIS = "advent-media";
 const ZES_UUR = 60 * 60 * 6;
 
@@ -129,7 +131,7 @@ Deno.serve(async (req) => {
       const dag = vandaag();
       if (maand !== 12 || dag < 1) return antw({ ok: true, overgeslagen: true });
       const inhoud = await docs("inhoud"), abos = await docs("meldingen");
-      const n = await stuurMeldingen(abos, (wie) => dagBericht(dag, inhoud.some((r: any) => r.data.dag === dag && r.data.voor === wie)));
+      const n = await stuurMeldingen(abos, (wie) => dagBericht(dag, inhoud.some((r: any) => r.data.dag === dag && r.data.voor !== "alle" && isVoor(r.data.voor, wie))));
       return antw({ ok: true, verstuurd: n });
     }
 
@@ -194,7 +196,8 @@ Deno.serve(async (req) => {
       const uit = alle.filter((d) => {
         if (d.col === "meldingen") return false;   // meldadressen gaan nooit naar de app
         if (beheer) return true;
-        if (d.col === "inhoud") return (d.data.voor === "alle" || d.data.voor === ik) && d.data.dag <= dag;
+        if (d.col === "inhoud") return isVoor(d.data.voor, ik) && d.data.dag <= dag;
+        if (d.col === "trello") return false;   // cadeaulijstjes uit Trello: alleen voor beheerders
         if (d.col === "post") return d.data.van === ik;
         return true;
       }).map((d) => d.col === "leden" ? { ...d, data: zonderPin(d.data) } : d);
@@ -212,7 +215,7 @@ Deno.serve(async (req) => {
 
     if (b.actie === "media") {
       // alleen bestanden van items die deze persoon mag zien
-      const mag = new Set(alle.filter((d) => d.col === "inhoud" && d.data.media?.pad && (beheer || ((d.data.voor === "alle" || d.data.voor === ik) && d.data.dag <= dag))).map((d) => d.data.media.pad));
+      const mag = new Set(alle.filter((d) => d.col === "inhoud" && d.data.media?.pad && (beheer || (isVoor(d.data.voor, ik) && d.data.dag <= dag))).map((d) => d.data.media.pad));
       const paden = ((b.paden || []) as string[]).filter((x) => mag.has(x)).slice(0, 50);
       if (!paden.length) return antw({ urls: {} });
       const { data, error } = await sb.storage.from(KLUIS).createSignedUrls(paden, ZES_UUR);
@@ -237,6 +240,7 @@ Deno.serve(async (req) => {
           case "taken": return !!oud && oud.wie === ik && oud.tekst === n.tekst && oud.wie === n.wie;
           case "scores": case "gespeeld": return leider;
           case "inhoud": return leider && n.soort === "games" && (!oud || oud.soort === "games");
+          case "trello": return false;
           default: return false;
         }
       };

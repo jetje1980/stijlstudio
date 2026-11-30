@@ -491,6 +491,12 @@ td:hover>.pb-plus,.pb-plus:focus{color:var(--bordeaux);border-color:var(--goud)}
 body.bewerkt{overflow:hidden}
 .linkvak{background:#fff;border:1px dashed var(--goud);padding:10px;font-size:14px;overflow-wrap:anywhere;user-select:all}
 .terugnaarhuis{justify-self:start;font-size:15px}
+.voorkeus{border:1px solid var(--goud-licht);padding:8px 10px;display:flex;flex-wrap:wrap;gap:6px 14px;grid-column:1/-1;margin:0}
+.voorkeus legend{font-size:13px;color:var(--zacht);padding:0 4px}
+.voorkeus label{display:flex!important;gap:6px;align-items:center;font-size:15px!important;color:var(--inkt)!important}
+.pk.pk-groep{border-left-color:var(--den)}
+.pk-wie{grid-column:1/-1;font-size:11px;color:var(--den);font-weight:600}
+.pk-trello{display:block;font-size:11.5px;line-height:1.25;color:var(--zacht);background:repeating-linear-gradient(135deg,#faf7f0 0 6px,#f3eee3 6px 12px);border:1px dashed var(--goud-licht);padding:3px 5px;margin-bottom:4px;text-decoration:none}
 .formrij{display:flex;gap:8px;flex-wrap:wrap}
 .formrij input{flex:1;min-width:140px}
 
@@ -729,6 +735,7 @@ function vanDocs(docs){
     else if(col==="ingewisseld") st.ingewisseld[id]=data.op;
     else if(col==="config"&&id==="menu") st.menu=data.tekst||"";
     else if(col==="config"&&id==="muziek") st.muziek=data.link||"";
+    else if(col==="trello") (st.trello ||= []).push({...data,id});
   }
   for(const col of LIJSTEN) st[col].sort((a,b)=>(a.volgorde??a.t??0)-(b.volgorde??b.t??0));
   return st;
@@ -796,7 +803,10 @@ const $$ = s => document.querySelectorAll(s);
 const esc = s => String(s??"").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function melding(t){ const m=$("#melding"); m.textContent=t; m.hidden=false; clearTimeout(melding.t); melding.t=setTimeout(()=>m.hidden=true,2200); }
 const lid = id => S.leden.find(l=>l.id===id) || {naam:"?"};
-const voorMij = dag => S.inhoud.filter(x => x.dag===dag && (x.voor==="alle" || x.voor===ik.id));
+const isVoor = (x,id) => x.voor==="alle" || x.voor===id || (Array.isArray(x.voor) && x.voor.includes(id));
+const persoonlijk = (x,id) => x.voor===id || (Array.isArray(x.voor) && x.voor.includes(id));
+const voorNaam = x => x.voor==="alle" ? "iedereen" : (Array.isArray(x.voor)?x.voor:[x.voor]).map(i=>lid(i).naam).join(" & ");
+const voorMij = dag => S.inhoud.filter(x => x.dag===dag && isVoor(x, ik.id));
 const geopendDoor = (id,dag) => (S.geopend[id]||[]).includes(dag);
 const geopend = dag => geopendDoor(ik.id,dag);
 const hoofd = dag => { const l=voorMij(dag); return l.find(x=>x.voor!=="alle") || l[0] || null; };
@@ -888,7 +898,7 @@ function raam(d,i){
      <span class="nr">${d}</span>${mag&&!open&&heeft?'<span class="stip" title="Er zit iets in"></span>':''}
      <span class="vensterbank"></span></button>`;
 }
-function mijnBonnen(){ return S.inhoud.filter(x=>x.soort==="bon" && (x.voor===ik.id||x.voor==="alle") && geopend(x.dag)); }
+function mijnBonnen(){ return S.inhoud.filter(x=>x.soort==="bon" && isVoor(x,ik.id) && geopend(x.dag)); }
 function tekenKalender(){
   const echt=vandaagDag();
   const al = S.leden.filter(l=>geopendDoor(l.id,demoDag));
@@ -1362,7 +1372,7 @@ function onthul(dag,nieuw){
       if(it.soort==="games") return filmVan(it)+gamesHtml(it);
       if(it.soort==="lootje") return `${filmVan(it)}<div class="item"><div class="tekst">${esc(it.tekst)}</div></div>${lootjeHtml()}`;
       return `<div class="item ${it.soort==="gedicht"?"gedicht":""}">
-        <div class="soort">${SOORTEN[it.soort]}${it.voor==="alle"?'<span class="voorIedereen">voor iedereen</span>':''}</div>
+        <div class="soort">${SOORTEN[it.soort]}${it.voor==="alle"?'<span class="voorIedereen">voor iedereen</span>':Array.isArray(it.voor)&&it.voor.length>1?`<span class="voorIedereen">samen met ${esc(it.voor.filter(i=>i!==ik.id).map(i=>lid(i).naam).join(" & "))}</span>`:''}</div>
         ${filmVan(it)}
         ${!it.clip&&it.frames&&it.frames.length?`<div class="film" data-id="${it.id}"><div class="beeld"><img src="${framesVan(it)[0]||""}" alt="Stopmotion-filmpje"><span class="korrel"></span></div><button class="speel">Pauze</button></div>`:""}
         ${it.tekst?`<div class="tekst">${esc(it.tekst)}</div>`:""}
@@ -1476,7 +1486,8 @@ function spotifyKnoppen(root){ root.querySelectorAll("[data-spotify]").forEach(b
 const SOORTICOON={briefje:"✉️",gedicht:"📜",aanwijzing:"🔎",cadeau:"🎁",bon:"🎟️",uitje:"🚶",liedje:"🎵",foto:"📷",video:"🎬",games:"🎲",lootje:"📝",film:"🎞️",stopmotion:"🎞️"};
 function planKaart(x){
   const fn=filmNaam(x);
-  return `<div class="pk ${x.voor==="alle"?"pk-alle":""}" data-pk="${x.id}" title="${esc((x.tekst||SOORTEN[x.soort]||"").slice(0,140))}">
+  const groep = Array.isArray(x.voor) && x.voor.length>1;
+  return `<div class="pk ${x.voor==="alle"?"pk-alle":""} ${groep?"pk-groep":""}" data-pk="${x.id}" title="${esc((groep?"Voor "+voorNaam(x)+" · ":"")+(x.tekst||SOORTEN[x.soort]||"").slice(0,140))}">${groep?`<span class="pk-wie">👥 ${x.voor.length}</span>`:""}
     ${fn?`<img src="films/${fn}.jpg" alt="">`:`<span class="pk-icoon">${SOORTICOON[x.soort]||"✨"}</span>`}
     <span class="pk-tekst">${fn&&SOORTICOON[x.soort]?SOORTICOON[x.soort]+" ":""}${esc(kort((x.tekst||SOORTEN[x.soort]||"").split("\n")[0]))}</span></div>`;
 }
@@ -1485,7 +1496,7 @@ function planbordHtml(){
   const kol = beheerWie==="alle" ? alle : alle.filter(k=>k.id==="alle"||k.id===beheerWie);
   return `<div class="chips" style="margin-bottom:8px"><button type="button" data-pbwie="alle" aria-pressed="${beheerWie==="alle"}">Iedereen tegelijk</button>${S.leden.map(l=>`<button type="button" data-pbwie="${l.id}" aria-pressed="${beheerWie===l.id}">${esc(l.naam)}</button>`).join("")}</div>
     <div class="planbord-scroll" id="planbord"><table class="planbord ${beheerWie==="alle"?"":"smal"}"><thead><tr><th class="pb-dag">dag</th>${kol.map(k=>`<th><span>${esc(k.naam)}</span>${k.id!=="alle"&&k.id!==ik.id?`<button type="button" class="pb-kijk" data-alsid="${k.id}" title="Bekijk als ${esc(k.naam)}" aria-label="Bekijk als ${esc(k.naam)}">👀</button>`:""}</th>`).join("")}</tr></thead>
-    <tbody>${Array.from({length:26},(_,i)=>i+1).map(d=>`<tr class="${d===vd?"vandaag":""}"><th class="pb-dag">${d}</th>${kol.map(k=>`<td data-cel="${d}|${k.id}">${S.inhoud.filter(x=>x.dag===d&&x.voor===k.id).map(planKaart).join("")}<button type="button" class="pb-plus" data-plus="${d}|${k.id}" aria-label="Iets toevoegen voor ${esc(k.naam)} op ${d} december">+</button></td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+    <tbody>${Array.from({length:26},(_,i)=>i+1).map(d=>`<tr class="${d===vd?"vandaag":""}"><th class="pb-dag">${d}</th>${kol.map(k=>`<td data-cel="${d}|${k.id}">${S.inhoud.filter(x=>x.dag===d&&(k.id==="alle"?x.voor==="alle":persoonlijk(x,k.id))).map(planKaart).join("")}${k.id!=="alle"?(S.trello||[]).filter(t=>t.dag===d&&t.voor===k.id).map(t=>`<a class="pk-trello" href="${esc(t.url||"#")}" target="_blank" rel="noopener" title="Uit Trello · alleen jij ziet dit">🧳 ${esc(t.tekst)}</a>`).join(""):""}<button type="button" class="pb-plus" data-plus="${d}|${k.id}" aria-label="Iets toevoegen voor ${esc(k.naam)} op ${d} december">+</button></td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
 }
 let SLEEPT=false;
 document.addEventListener("touchmove",e=>{ if(SLEEPT) e.preventDefault(); },{passive:false});
@@ -1513,7 +1524,10 @@ function planbordKnoppen(){
       if(SLEEPT&&geest){ SLEEPT=false; geest.remove(); el.classList.remove("sleept"); doel&&doel.classList.remove("doel");
         const it=S.inhoud.find(x=>x.id===el.dataset.pk);
         if(doel&&it){ const [d,v]=doel.dataset.cel.split("|");
-          if(it.dag!==+d||it.voor!==v){ it.dag=+d; it.voor=v; it.door=ik.naam; bewaar(); melding(`Verplaatst naar ${d} december · ${v==="alle"?"iedereen":lid(v).naam}`); } }
+          const bron = (el.closest("[data-cel]")||{dataset:{cel:"|"}}).dataset.cel.split("|")[1];
+          let nv = v;
+          if(Array.isArray(it.voor) && v!=="alle"){ nv=[...new Set(it.voor.map(i=>i===bron?v:i))]; if(nv.length===1) nv=nv[0]; }
+          if(it.dag!==+d || JSON.stringify(it.voor)!==JSON.stringify(nv)){ it.dag=+d; it.voor=nv; it.door=ik.naam; bewaar(); melding(`Verplaatst naar ${d} december · ${voorNaam(it)}`); } }
         doel=null; sx=null; tekenBeheer(); return; }
       if(sx!=null){ const it=S.inhoud.find(x=>x.id===el.dataset.pk); if(it){ bewerkId=it.id; beheerDag=it.dag; bewerkOpen=true; tekenBeheer(); } }
       sx=null; };
@@ -1527,7 +1541,7 @@ const FILMLIJST = () => [
   ...Object.entries(FILMS).map(([k,v])=>({fk:"film:"+k, naam:"film-"+k, titel:v, soort:"Sfeerfilmpje"})),
   ...Object.entries(CLIPS).map(([k,v])=>({fk:"stop:"+k, naam:"stop-"+k, titel:v[0], soort:"Stopmotion"}))];
 function filmGebruik(naam){
-  return S.inhoud.filter(x=>filmNaam(x)===naam).sort((a,b)=>a.dag-b.dag).map(x=>`${x.dag} dec · ${x.voor==="alle"?"iedereen":esc(lid(x.voor).naam)}`);
+  return S.inhoud.filter(x=>filmNaam(x)===naam).sort((a,b)=>a.dag-b.dag).map(x=>`${x.dag} dec · ${esc(voorNaam(x))}`);
 }
 function filmTegel(f, metGebruik){
   const g = metGebruik ? filmGebruik(f.naam) : [];
@@ -1787,7 +1801,8 @@ function tekenBeheer(){
     <form class="paneel ${bewerkId?"bewerken":""}" id="nieuw"><div class="bewerkkop"><h2>${bewerkId?`Raampje ${beheerDag} aanpassen`:`Iets nieuws achter raampje ${beheerDag}`}</h2><button type="button" class="sluit" id="sluitbewerk" aria-label="Sluiten">×</button></div>
       <div class="rij">
         <label>Dag<select id="dagkeuze">${Array.from({length:26},(_,i)=>i+1).map(d=>`<option value="${d}" ${d===beheerDag?"selected":""}>${d} december</option>`).join("")}</select></label>
-        <label>Voor wie<select id="voor"><option value="alle">Iedereen (zelfde bericht)</option>${S.leden.map(l=>`<option value="${l.id}">${esc(l.naam)}</option>`).join("")}</select></label>
+        <fieldset class="voorkeus" id="voor"><legend>Voor wie <span class="uitleg">(één, een paar, of iedereen)</span></legend>
+          <label><input type="checkbox" value="alle">Iedereen</label>${S.leden.map(l=>`<label><input type="checkbox" value="${l.id}">${esc(l.naam)}</label>`).join("")}</fieldset>
         <label>Wat is het<select id="soort">${SOORTKEUZE.map(k=>`<option value="${k}">${SOORTEN[k]}</option>`).join("")}</select></label>
         <label style="display:none">Filmpje erbij<select id="filmpje"><option value="">Geen filmpje</option>
           <optgroup label="Sfeerfilmpjes">${Object.entries(FILMS).map(([k,v])=>`<option value="film:${k}">${v}</option>`).join("")}</optgroup>
@@ -1855,7 +1870,7 @@ function tekenBeheer(){
     bewaar(); tekenBeheer(); melding("Opgeslagen"); };
   $$("[data-lidweg]").forEach(b=>b.onclick=()=>{
     if(b.dataset.zeker!=="ja"){ b.dataset.zeker="ja"; b.textContent="zeker weten? tik nog eens"; return; }
-    const id=b.dataset.lidweg; S.leden=S.leden.filter(l=>l.id!==id); S.geopend[id]=[]; S.inhoud=S.inhoud.filter(x=>x.voor!==id); bewaar(); tekenBeheer(); melding("Gezinslid verwijderd"); });
+    const id=b.dataset.lidweg; S.leden=S.leden.filter(l=>l.id!==id); S.geopend[id]=[]; S.inhoud=S.inhoud.filter(x=>x.voor!==id).map(x=>Array.isArray(x.voor)?{...x,voor:x.voor.filter(i=>i!==id)}:x).filter(x=>!Array.isArray(x.voor)||x.voor.length).map(x=>Array.isArray(x.voor)&&x.voor.length===1?{...x,voor:x.voor[0]}:x); bewaar(); tekenBeheer(); melding("Gezinslid verwijderd"); });
   $$("#gezinform input[type=text]").forEach(inp=>inp.onchange=()=>{ const l=S.leden[+inp.dataset.i]; l[inp.dataset.v]=inp.value.trim()||l[inp.dataset.v]; bewaar(); melding("Opgeslagen"); });
   $$("[data-foto]").forEach(inp=>inp.onchange=async()=>{ const f=inp.files[0]; if(!f) return; S.leden[+inp.dataset.foto].foto=await verklein(f,240); bewaar(); tekenBeheer(); melding("Poppetje gemaakt"); });
   $$("[data-reset]").forEach(b=>b.onclick=()=>{ S.geopend[b.dataset.reset]=[]; bewaar(); melding("Ramen weer dicht"); });
@@ -1868,7 +1883,13 @@ function tekenBeheer(){
     $("#veld-antwoord").hidden=!["raden","kluis"].includes(sp); $("#veld-hints").hidden=!["raden","kluis","schudden","zaklamp"].includes(sp); };
   $("#spel").onchange=velden;
   $("#filmpje").onchange=velden;
-  if(voorKeuze){ $("#voor").value=voorKeuze; voorKeuze=null; }
+  const zetVoor = v => { const lijst = v==="alle"?["alle"]:Array.isArray(v)?v:[v]; $$("#voor input").forEach(c=>c.checked=lijst.includes(c.value)); };
+  const leesVoor = () => { const aan=[...$$("#voor input:checked")].map(c=>c.value);
+    if(!aan.length) return null; if(aan.includes("alle") || aan.length===S.leden.length) return "alle"; return aan.length===1?aan[0]:aan; };
+  $$("#voor input").forEach(c=>c.onchange=()=>{ if(c.value==="alle"&&c.checked) $$("#voor input").forEach(x=>{ if(x!==c) x.checked=false; });
+    if(c.value!=="alle"&&c.checked) $('#voor input[value="alle"]').checked=false; });
+  zetVoor("alle");
+  if(voorKeuze){ zetVoor(voorKeuze); voorKeuze=null; }
   $$("[data-maakuitje]").forEach(b=>b.onclick=()=>{ const i=S.ideeen.find(x=>x.id===b.dataset.maakuitje);
     S.inhoud.push({id:uid(), dag:beheerDag, voor:"alle", soort:"uitje", spel:"kras", mini:"kaartje", tekst:i.tekst}); i.uitje=beheerDag; bewaar(); tekenBeheer(); melding(`Uitje staat achter raampje ${beheerDag}`); });
   $("#menuOpslaan").onclick=()=>{ S.menu=$("#menu").value; bewaar(); tekenBeheer(); melding("Kerstmenu opgeslagen"); };
@@ -1899,7 +1920,7 @@ function tekenBeheer(){
   const oud = bewerkId && S.inhoud.find(x=>x.id===bewerkId);
   if(bewerkId && !oud) bewerkId=null;
   if(oud){  /* het formulier vullen met wat er al staat */
-    $("#voor").value=oud.voor; $("#soort").value=SOORTKEUZE.includes(oud.soort)?oud.soort:"briefje";
+    zetVoor(oud.voor); $("#soort").value=SOORTKEUZE.includes(oud.soort)?oud.soort:"briefje";
     $("#filmpje").value = oud.film?"film:"+oud.film : oud.clip?"stop:"+oud.clip : (oud.frames&&oud.frames.length)?"eigen":""; $("#spel").value=oud.spel||(beheerDag%2?"kras":"lintje"); $("#mini").value=oud.mini||"";
     $("#openbaar").checked=!!oud.openbaar; $("#tekst").value=oud.tekst||""; $("#link").value=oud.link||""; $("#waarde").value=oud.waarde||"";
     $("#wanneer").value=oud.wanneer||""; $("#waar").value=oud.waar||""; $("#keuzes").value=(oud.keuzes||[]).join(", ");
@@ -1923,7 +1944,8 @@ function tekenBeheer(){
   agendaKnoppen();
   $("#nieuw").onsubmit=async e=>{ e.preventDefault();
     beheerDag=+$("#dagkeuze").value;
-    const it={id:oud?oud.id:uid(), dag:beheerDag, voor:$("#voor").value, soort:$("#soort").value, spel:$("#spel").value, mini:$("#mini").value, tekst:$("#tekst").value.trim(), link:$("#link").value.trim()};
+    const voorKeus=leesVoor(); if(!voorKeus){ melding("Vink aan voor wie het is."); return; }
+    const it={id:oud?oud.id:uid(), dag:beheerDag, voor:voorKeus, soort:$("#soort").value, spel:$("#spel").value, mini:$("#mini").value, tekst:$("#tekst").value.trim(), link:$("#link").value.trim()};
     if(it.soort==="bon") it.waarde=$("#waarde").value.trim();
     if(SPELINFO[it.spel]){ const a=$("#antwoord").value.trim(), hs=$("#hints").value.split("\n").map(x=>x.trim()).filter(Boolean);
       if(a && ["raden","kluis"].includes(it.spel)) it.antwoord=a; if(hs.length) it.hints=hs.slice(0,8); }
