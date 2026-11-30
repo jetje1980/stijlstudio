@@ -217,6 +217,23 @@ textarea{min-height:90px;font-family:var(--f-hand);font-size:24px;line-height:1.
 .santapost .sp-env svg{width:64px;display:block}.sp-tekst b{font-size:17px}
 @keyframes wiebel{0%,86%,100%{transform:rotate(0)}90%{transform:rotate(-1.5deg)}94%{transform:rotate(1.5deg)}}
 .kerstboom{max-width:440px;margin:0 auto 14px;padding:14px 12px 12px;background:radial-gradient(ellipse at 50% 30%,#1d2a22,#0f1512);color:#f6efe2;border-radius:4px;text-align:center;box-shadow:0 14px 26px -16px rgba(0,0,0,.7)}
+.kerstboom{position:relative;overflow:hidden}
+.kerstboom>*{position:relative}
+.kerstboom .kb-stralen{position:absolute;left:50%;top:38%;width:180%;aspect-ratio:1;translate:-50% -50%;background:repeating-conic-gradient(from 0deg,rgba(255,217,138,.16) 0 6deg,transparent 6deg 18deg);border-radius:50%;mask:radial-gradient(circle,#000 20%,transparent 65%);-webkit-mask:radial-gradient(circle,#000 20%,transparent 65%);animation:draai 26s linear infinite;pointer-events:none}
+@keyframes draai{to{rotate:360deg}}
+.kb-sterren{position:absolute;inset:0;pointer-events:none}
+.kb-sterren i{position:absolute;left:var(--x);top:var(--y);width:3px;height:3px;border-radius:50%;background:#fff6dc;box-shadow:0 0 6px 2px rgba(255,217,138,.8);animation:fonkel 2.4s ease-in-out infinite;animation-delay:var(--d)}
+@keyframes fonkel{0%,100%{opacity:0;transform:scale(.4)}50%{opacity:1;transform:scale(1.4)}}
+.kerstboom.vol .piek{animation:piek 1.8s ease-in-out infinite;transform-origin:100px 26px}
+@keyframes piek{0%,100%{transform:scale(1)}50%{transform:scale(1.18)}}
+.kerstboom.vol .boomgloed{animation:gloei 2.4s ease-in-out infinite}
+@keyframes gloei{0%,100%{opacity:.75}50%{opacity:1}}
+.kerstboom.feest{animation:flits 1.4s ease-out}
+@keyframes flits{0%{box-shadow:0 0 0 0 rgba(255,217,138,.9)}30%{box-shadow:0 0 60px 18px rgba(255,217,138,.75)}100%{box-shadow:0 14px 26px -16px rgba(0,0,0,.7)}}
+.kerstboom.feest .boomsvg{animation:schok 1.2s ease-out}
+@keyframes schok{0%{transform:scale(.96)}35%{transform:scale(1.06)}100%{transform:scale(1)}}
+.kerstboom .kb-muziek{margin-top:8px;color:#1c1916!important;background:#ffd98a!important;border-color:#ffd98a!important}
+.kb-uitleg b{color:#ffd98a;font-weight:600}
 .kb-kop{display:grid;gap:2px}.kb-kop .kapitaal{color:#d8bd7e;font-size:12px}.kb-kop b{font-size:26px;font-weight:400}
 .kb-tijd{font-variant-numeric:tabular-nums;color:#e9d6ae;font-size:15px}
 .boomsvg{width:min(260px,70%);display:block;margin:4px auto 0;overflow:visible}
@@ -1123,17 +1140,33 @@ function boomSvg(){
 function boomHtml(){
   if(GAST) return "";
   const open = Date.now()>=BOOM_START, mij=boomAan(ik.id), n=S.leden.filter(l=>boomAan(l.id)).length, alle=n===S.leden.length;
-  return `<section class="kerstboom" id="kerstboom">
-    <div class="kb-kop"><span class="kapitaal">${open?"De kerstboom":"Vanavond 21.00"}</span>
-      <b class="hand">${alle?"Hij brandt. Iedereen was er.":open?(mij?"Jouw lichtjes branden.":"Houd vast. Zet jouw lichtjes aan."):"De kerstboom gaat aan."}</b>
-      ${open?"":`<span class="kb-tijd" id="boomtijd"></span>`}</div>
+  const mist=S.leden.filter(l=>!boomAan(l.id)).map(l=>l.id===ik.id?"jij":l.naam);
+  return `<section class="kerstboom ${alle?"vol":""}" id="kerstboom">
+    ${alle?`<div class="kb-stralen"></div><div class="kb-sterren">${Array.from({length:18},(_,i)=>`<i style="--x:${(i*53)%100}%;--y:${(i*37)%92}%;--d:${(i%6)*.4}s"></i>`).join("")}</div>`:""}
+    <div class="kb-kop"><span class="kapitaal">${open||alle?"De kerstboom":"Vanavond 21.00"}</span>
+      <b class="hand">${alle?"Hij brandt. Iedereen was er.":mij?"Jouw lichtjes branden.":"Houd vast. Zet jouw lichtjes aan."}</b>
+      ${open||alle?"":`<span class="kb-tijd" id="boomtijd"></span>`}</div>
     ${boomSvg()}
     <div class="kb-wie">${S.leden.map(l=>`<span class="kb-lid ${boomAan(l.id)?"aan":""}">${pop(l,22)}<small>${esc(l.naam)}</small></span>`).join("")}</div>
-    ${!mij?`<button type="button" class="knop kb-knop" id="boomknop" ${open?"":"disabled"}><span class="kb-vul"></span><span class="kb-label">${open?"Houd vast voor jouw lichtjes":"Om 21.00 kun je hem aanzetten"}</span></button>`:""}
-    <p class="uitleg kb-uitleg">${alle?"Zes slingers. Eén boom. Klaar voor december.":`${n} van ${S.leden.length} slingers branden.`}</p>
+    ${!mij?`<button type="button" class="knop kb-knop" id="boomknop"><span class="kb-vul"></span><span class="kb-label">Houd vast voor jouw lichtjes</span></button>`:""}
+    <p class="uitleg kb-uitleg">${alle?"Zes slingers. Eén boom. Klaar voor december.":`${n} van ${S.leden.length} branden. Nog niet: <b>${esc(mist.join(", "))}</b>.`}</p>
+    ${alle?`<button type="button" class="knop licht kb-muziek" id="boommuziek">▶ Muziek</button>`:""}
   </section>`;
 }
-let boomKlok=null;
+let boomKlok=null, boomAudio=null;
+const boomGevierd = () => { try{ return localStorage.getItem("familycrazy-boomvol")==="1"; }catch(e){ return false; } };
+const zetGevierd = () => { try{ localStorage.setItem("familycrazy-boomvol","1"); }catch(e){} };
+/* geluid alvast 'ontgrendelen' tijdens jouw eigen vasthouden, zodat het later vanzelf mag spelen (ook op iPhone) */
+function ontgrendelGeluid(){ try{ if(!boomAudio){ boomAudio=new Audio("films/boom-muziek.mp3"); boomAudio.preload="auto"; }
+  if(boomAudio.paused){ boomAudio.muted=true; boomAudio.play().then(()=>{ boomAudio.pause(); boomAudio.currentTime=0; boomAudio.muted=false; }).catch(()=>{ boomAudio.muted=false; }); } }catch(e){} }
+/* iedereen is er: de boom straalt, de speeldoos speelt en de playlist klapt open */
+function boomFeest(handmatig){
+  const kb=$("#kerstboom"); if(kb){ kb.classList.remove("feest"); void kb.offsetWidth; kb.classList.add("feest"); kb.scrollIntoView({behavior:"smooth",block:"center"}); }
+  try{ navigator.vibrate&&navigator.vibrate([30,60,30,60,120]); }catch(_){}
+  try{ if(!boomAudio) boomAudio=new Audio("films/boom-muziek.mp3"); boomAudio.muted=false; boomAudio.currentTime=0;
+    boomAudio.play().catch(()=>{ if(!handmatig) melding("Iedereen is er! Tik op ▶ Muziek."); }); }catch(e){}
+  if(S.muziek) setTimeout(()=>muziekBalk(S.muziek, "Kerstplaylist"), 1200);
+}
 function speelLichtjes(){ try{ const ac=new (window.AudioContext||window.webkitAudioContext)(); [784,988,1175,1568].forEach((f,i)=>{ const o=ac.createOscillator(), g=ac.createGain(); o.type="sine"; o.frequency.value=f; g.gain.setValueAtTime(0,ac.currentTime+i*.09); g.gain.linearRampToValueAtTime(.12,ac.currentTime+i*.09+.02); g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+i*.09+.9); o.connect(g).connect(ac.destination); o.start(ac.currentTime+i*.09); o.stop(ac.currentTime+i*.09+1); }); }catch(e){} }
 function homeKnoppen(){
   $$("[data-home]").forEach(b=>b.onclick=()=>{ const it=S.inhoud.find(x=>x.id===b.dataset.home); if(it) openHome(it); });
@@ -1142,7 +1175,10 @@ function homeKnoppen(){
   if($("#boomtijd")){ const tik=()=>{ const r=BOOM_START-Date.now(); if(r<=0){ clearInterval(boomKlok); if(scherm==="kalender"&&!document.querySelector(".scherm")) tekenKalender(); return; }
       const u=Math.floor(r/36e5), m=Math.floor(r/6e4)%60, sec=Math.floor(r/1e3)%60; $("#boomtijd") && ($("#boomtijd").textContent=`nog ${u?u+" uur ":""}${m} min ${String(sec).padStart(2,"0")} s`); };
     tik(); boomKlok=setInterval(tik,1000); }
-  const k=$("#boomknop"); if(!k||k.disabled) return;
+  if($("#boommuziek")) $("#boommuziek").onclick=()=>boomFeest(true);
+  const alleNu = S.leden.length && S.leden.every(l=>boomAan(l.id));
+  if(alleNu && !boomGevierd()){ zetGevierd(); setTimeout(()=>boomFeest(false),400); }
+  const k=$("#boomknop"); if(!k) return;
   let t0=0, raf=0;
   const los=()=>{ cancelAnimationFrame(raf); if(!k.classList.contains("klaar")){ k.style.setProperty("--p",0); k.querySelector(".kb-label").textContent="Houd vast voor jouw lichtjes"; } };
   const stap=()=>{ const p=Math.min(1,(performance.now()-t0)/1400); k.style.setProperty("--p",p);
@@ -1152,14 +1188,14 @@ function homeKnoppen(){
     (S.boom ||= {})[ik.id]={aan:true,t:Date.now()}; speelLichtjes();
     if(ONLINE&&!VOORBEELD&&!GAST) api("schrijf",{upserts:[{col:"boom",id:ik.id,data:{aan:true,t:Date.now()}}],deletes:[]}).catch(e=>melding("Niet opgeslagen: "+e.message));
     setTimeout(()=>{ tekenKalender(); const kb=$("#kerstboom"); kb&&kb.classList.add("net"); },500); };
-  k.onpointerdown=e=>{ e.preventDefault(); t0=performance.now(); k.querySelector(".kb-label").textContent="Vasthouden…"; raf=requestAnimationFrame(stap); };
+  k.onpointerdown=e=>{ e.preventDefault(); ontgrendelGeluid(); t0=performance.now(); k.querySelector(".kb-label").textContent="Vasthouden…"; raf=requestAnimationFrame(stap); };
   k.onpointerup=los; k.onpointerleave=los; k.onpointercancel=los;
   k.oncontextmenu=e=>e.preventDefault();
 }
 /* de boom en de anderen verversen terwijl je kijkt */
 setInterval(()=>{ if(!ONLINE||!TOKEN||VOORBEELD||GAST||scherm!=="kalender"||bezigSync||document.querySelector(".scherm")) return;
   const voor=JSON.stringify([S.boom,S.geopend,S.mededeling]);
-  haalAlles().then(()=>{ if(JSON.stringify([S.boom,S.geopend,S.mededeling])!==voor && !document.querySelector(".scherm")) tekenKalender(); }).catch(()=>{}); }, 20000);
+  haalAlles().then(()=>{ if(JSON.stringify([S.boom,S.geopend,S.mededeling])!==voor && !document.querySelector(".scherm")) tekenKalender(); }).catch(()=>{}); }, 10000);
 
 /* ===== Persoonlijke link: adventscalender.app/#lauren-<sleutel>. Geen code nodig; de server bewaart alleen een hash van de sleutel. ===== */
 const slugNaam = n => String(n||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"").slice(0,20) || "ik";
