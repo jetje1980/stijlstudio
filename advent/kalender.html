@@ -451,6 +451,36 @@ textarea{min-height:90px;font-family:var(--f-hand);font-size:24px;line-height:1.
 .mb-dicht{border:0;background:none;color:var(--creme);font-size:24px;line-height:1;padding:0 6px}
 body.met-muziek{padding-bottom:120px}
 .muziekkaart{display:grid;gap:6px;justify-items:start;background:#fff;border:1px dashed var(--goud);padding:10px 12px}
+.beheertabs{position:sticky;top:0;z-index:20;display:flex;gap:6px;overflow-x:auto;padding:8px 2px;margin:6px 0 4px;background:var(--papier,#f4ede0)}
+.beheertabs button{flex:none;border:1px solid var(--goud);background:#fff;border-radius:99px;padding:8px 14px;font-size:15px;color:var(--bordeaux);white-space:nowrap}
+.beheertabs button[aria-pressed="true"]{background:var(--bordeaux);color:var(--creme);border-color:var(--bordeaux)}
+.beheertabs b{display:inline-block;min-width:20px;padding:0 6px;margin-left:4px;border-radius:99px;background:var(--rood);color:#fff;font-size:12px}
+.planbord-scroll{overflow:auto;max-height:72vh;border:1px solid var(--goud-licht);background:#fff;-webkit-overflow-scrolling:touch}
+.planbord{border-collapse:separate;border-spacing:0;font-size:13px}
+.planbord th,.planbord td{border-bottom:1px dashed var(--goud-licht);border-right:1px dashed var(--goud-licht);vertical-align:top;padding:4px;min-width:128px;width:128px}
+.planbord thead th{position:sticky;top:0;background:var(--creme);z-index:2;font-family:var(--f-hand);font-size:21px;color:var(--bordeaux);text-align:left;white-space:nowrap}
+.planbord .pb-dag{position:sticky;left:0;background:var(--creme);z-index:1;min-width:38px;width:38px;text-align:center;font-family:var(--f-hand);font-size:22px;color:var(--rood)}
+.planbord thead .pb-dag{z-index:3;font-size:14px;color:var(--zacht)}
+.planbord.smal td{width:46vw;min-width:150px;max-width:300px}
+.planbord.smal .pk-tekst{-webkit-line-clamp:3}
+.planbord tr.vandaag .pb-dag{background:var(--rood);color:#fff}
+.planbord tr.vandaag td{background:#fffaf0}
+.planbord td.doel{background:#fff1cf!important;outline:2px dashed var(--rood);outline-offset:-3px}
+.pk{display:grid;grid-template-columns:34px 1fr;gap:6px;align-items:center;background:var(--creme);border-left:3px solid var(--bordeaux);padding:4px;margin-bottom:4px;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.pk.pk-alle{border-left-color:var(--goud)}
+.pk img{width:34px;height:26px;object-fit:cover;display:block}
+.pk-icoon{font-size:19px;text-align:center}
+.pk-tekst{font-size:12px;line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+.pk.sleept{opacity:.3}
+.pk.geest{position:fixed;z-index:100;pointer-events:none;box-shadow:0 12px 26px rgba(0,0,0,.3);transform:rotate(-2deg);background:#fff}
+.pb-plus{width:100%;border:1px dashed var(--goud-licht);background:none;color:var(--goud-licht);font-size:17px;line-height:1;padding:3px;border-radius:4px}
+td:hover>.pb-plus,.pb-plus:focus{color:var(--bordeaux);border-color:var(--goud)}
+.pb-kijk{border:0;background:none;font-size:14px;padding:0 0 0 4px;vertical-align:middle}
+.bewerklaag{position:fixed;inset:0;z-index:50;background:rgba(40,20,10,.5);overflow:auto;padding:14px 8px 90px;-webkit-overflow-scrolling:touch}
+.bewerklaag>form{max-width:660px;margin:0 auto;box-shadow:0 24px 48px rgba(0,0,0,.35)}
+.bewerkkop{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.bewerkkop .sluit{position:static;border:0;background:none;font-size:30px;line-height:1;color:var(--zacht);padding:0 4px}
+body.bewerkt{overflow:hidden}
 .formrij{display:flex;gap:8px;flex-wrap:wrap}
 .formrij input{flex:1;min-width:140px}
 
@@ -675,7 +705,7 @@ document.addEventListener("visibilitychange",()=>{
   haalAlles().then(teken).catch(()=>{});
 });
 
-let uitjeVoorstel=null, agendaRegio="alle";
+let uitjeVoorstel=null, agendaRegio="alle", beheerTab="planning", bewerkOpen=false;
 let ik=null, kiesLid=null, scherm="login", beheerDag=1, filmTimer=null, bewerkId=null, beheerWie="alle", voorKeuze=null;
 function vandaagDag(){ const nu=new Date(); return nu.getMonth()===11 ? Math.min(nu.getDate(),26) : 0; }
 let demoDag = vandaagDag() || 8;
@@ -1321,6 +1351,56 @@ function muziekKaart(it){
 }
 function spotifyKnoppen(root){ root.querySelectorAll("[data-spotify]").forEach(b=>b.onclick=()=>{ muziekBalk(b.dataset.spotify, b.dataset.titel); melding("Druk op ▶ in de balk onderin"); }); }
 
+/* ===== Beheer: het planbord. Dagen onder elkaar, per kolom iedereen of één gezinslid.
+   Tik op een kaartje = bewerken, + = toevoegen, vasthouden en slepen = verplaatsen. ===== */
+const SOORTICOON={briefje:"✉️",gedicht:"📜",aanwijzing:"🔎",cadeau:"🎁",bon:"🎟️",uitje:"🚶",liedje:"🎵",foto:"📷",video:"🎬",games:"🎲",lootje:"📝",film:"🎞️",stopmotion:"🎞️"};
+function planKaart(x){
+  const fn=filmNaam(x);
+  return `<div class="pk ${x.voor==="alle"?"pk-alle":""}" data-pk="${x.id}" title="${esc((x.tekst||SOORTEN[x.soort]||"").slice(0,140))}">
+    ${fn?`<img src="films/${fn}.jpg" alt="">`:`<span class="pk-icoon">${SOORTICOON[x.soort]||"✨"}</span>`}
+    <span class="pk-tekst">${fn&&SOORTICOON[x.soort]?SOORTICOON[x.soort]+" ":""}${esc(kort((x.tekst||SOORTEN[x.soort]||"").split("\n")[0]))}</span></div>`;
+}
+function planbordHtml(){
+  const alle=[{id:"alle",naam:"Iedereen"},...S.leden], vd=ONLINE?VANDAAG:vandaagDag();
+  const kol = beheerWie==="alle" ? alle : alle.filter(k=>k.id==="alle"||k.id===beheerWie);
+  return `<div class="chips" style="margin-bottom:8px"><button type="button" data-pbwie="alle" aria-pressed="${beheerWie==="alle"}">Iedereen tegelijk</button>${S.leden.map(l=>`<button type="button" data-pbwie="${l.id}" aria-pressed="${beheerWie===l.id}">${esc(l.naam)}</button>`).join("")}</div>
+    <div class="planbord-scroll" id="planbord"><table class="planbord ${beheerWie==="alle"?"":"smal"}"><thead><tr><th class="pb-dag">dag</th>${kol.map(k=>`<th><span>${esc(k.naam)}</span>${k.id!=="alle"&&k.id!==ik.id?`<button type="button" class="pb-kijk" data-alsid="${k.id}" title="Bekijk als ${esc(k.naam)}" aria-label="Bekijk als ${esc(k.naam)}">👀</button>`:""}</th>`).join("")}</tr></thead>
+    <tbody>${Array.from({length:26},(_,i)=>i+1).map(d=>`<tr class="${d===vd?"vandaag":""}"><th class="pb-dag">${d}</th>${kol.map(k=>`<td data-cel="${d}|${k.id}">${S.inhoud.filter(x=>x.dag===d&&x.voor===k.id).map(planKaart).join("")}<button type="button" class="pb-plus" data-plus="${d}|${k.id}" aria-label="Iets toevoegen voor ${esc(k.naam)} op ${d} december">+</button></td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+}
+let SLEEPT=false;
+document.addEventListener("touchmove",e=>{ if(SLEEPT) e.preventDefault(); },{passive:false});
+function planbordKnoppen(){
+  $$("[data-pbwie]").forEach(b=>b.onclick=()=>{ beheerWie=b.dataset.pbwie; tekenBeheer(); });
+  $$("[data-plus]").forEach(b=>b.onclick=()=>{ const [d,v]=b.dataset.plus.split("|"); beheerDag=+d; bewerkId=null; voorKeuze=v; bewerkOpen=true; tekenBeheer(); });
+  $$(".pk").forEach(el=>{
+    let sx=null, sy=0, timer=null, geest=null, doel=null;
+    const kies=e=>{ geest.hidden=true; const o=document.elementFromPoint(e.clientX,e.clientY); geest.hidden=false; const c=o&&o.closest("[data-cel]");
+      if(doel!==c){ doel&&doel.classList.remove("doel"); doel=c; doel&&doel.classList.add("doel"); } };
+    const plaats=e=>{ geest.style.left=(e.clientX-geest.offsetWidth/2)+"px"; geest.style.top=(e.clientY-24)+"px"; kies(e);
+      const sc=$("#planbord"), r=sc.getBoundingClientRect();   // automatisch meescrollen aan de randen
+      if(e.clientX>r.right-30) sc.scrollLeft+=12; else if(e.clientX<r.left+60) sc.scrollLeft-=12;
+      if(e.clientY>r.bottom-30) sc.scrollTop+=12; else if(e.clientY<r.top+40) sc.scrollTop-=12; };
+    const begin=e=>{ SLEEPT=true; el.classList.add("sleept"); geest=el.cloneNode(true); geest.className="pk geest"; geest.style.width=el.offsetWidth+"px"; document.body.appendChild(geest); plaats(e);
+      try{ navigator.vibrate&&navigator.vibrate(15); }catch(_){} };
+    el.onpointerdown=e=>{ if(e.button>0) return; sx=e.clientX; sy=e.clientY;
+      if(e.pointerType==="mouse"){ try{ el.setPointerCapture(e.pointerId); }catch(_){} }
+      else timer=setTimeout(()=>{ try{ el.setPointerCapture(e.pointerId); }catch(_){} begin(e); },320); };
+    el.onpointermove=e=>{
+      if(SLEEPT&&geest){ e.preventDefault(); plaats(e); return; }
+      if(sx==null) return; const ver=Math.hypot(e.clientX-sx,e.clientY-sy);
+      if(e.pointerType==="mouse"){ if(ver>6) begin(e); } else if(ver>8){ clearTimeout(timer); sx=null; } };
+    el.onpointerup=e=>{ clearTimeout(timer);
+      if(SLEEPT&&geest){ SLEEPT=false; geest.remove(); el.classList.remove("sleept"); doel&&doel.classList.remove("doel");
+        const it=S.inhoud.find(x=>x.id===el.dataset.pk);
+        if(doel&&it){ const [d,v]=doel.dataset.cel.split("|");
+          if(it.dag!==+d||it.voor!==v){ it.dag=+d; it.voor=v; it.door=ik.naam; bewaar(); melding(`Verplaatst naar ${d} december · ${v==="alle"?"iedereen":lid(v).naam}`); } }
+        doel=null; sx=null; tekenBeheer(); return; }
+      if(sx!=null){ const it=S.inhoud.find(x=>x.id===el.dataset.pk); if(it){ bewerkId=it.id; beheerDag=it.dag; bewerkOpen=true; tekenBeheer(); } }
+      sx=null; };
+    el.onpointercancel=()=>{ clearTimeout(timer); SLEEPT=false; if(geest) geest.remove(); el.classList.remove("sleept"); doel&&doel.classList.remove("doel"); sx=null; };
+  });
+}
+
 /* ===== Beheer: alle filmpjes met plaatje, en kijken zonder het formulier kwijt te raken ===== */
 const filmNaam = x => x.film&&FILMS[x.film] ? "film-"+x.film : x.clip&&CLIPS[x.clip] ? "stop-"+x.clip : null;
 const FILMLIJST = () => [
@@ -1510,8 +1590,14 @@ function tekenBeheer(){
   $("#app").innerHTML=`
   <header class="kop"><div><div class="wie">achter de schermen</div><h1>Beheer</h1></div>
     <div class="balk"><button class="knop" id="terug">Naar het huisje</button></div></header>
+  <nav class="beheertabs" aria-label="Onderdelen van het beheer">${[["planning","🗓 Planning"],["post",`✉️ Post & wensen${S.post.filter(p=>p.status==="nieuw").length?` <b>${S.post.filter(p=>p.status==="nieuw").length}</b>`:""}`],["gezin","👪 Gezin"],["extra","✨ Extra"]].map(([k,v])=>`<button type="button" data-tab-knop="${k}" aria-pressed="${beheerTab===k}">${v}</button>`).join("")}</nav>
   <div class="beheer">
-    <section class="paneel" id="gezin"><h2>Gezinsleden</h2>
+    <section class="paneel" data-tab="planning"><h2>Planbord</h2>
+      <p class="uitleg">Tik op een kaartje om het aan te passen. Houd vast en sleep om het naar een andere dag of persoon te schuiven. Met + zet je iets nieuws in dat vakje. 👀 = zo ziet die persoon het.</p>
+      <div class="balk"><button type="button" class="knop" id="nieuwraam">+ Nieuw raampje</button></div>
+      ${planbordHtml()}
+    </section>
+    <section class="paneel" id="gezin" data-tab="gezin"><h2>Gezinsleden</h2>
       <p class="uitleg">Vul hier de namen en pincodes in${ONLINE?" (een pincode zie je niet terug; vul alleen een nieuwe in als je hem wilt veranderen)":""}. Tik op een poppetje om er een foto van te maken.</p>
       <form id="gezinform" style="display:grid;gap:8px">
         ${S.leden.map((l,i)=>`<div class="lidkaart">
@@ -1523,7 +1609,7 @@ function tekenBeheer(){
         <div class="balk"><button class="knop">Opslaan</button><button class="knop licht" id="erbij" type="button">+ Gezinslid erbij</button></div>
       </form>
     </section>
-    <section class="paneel"><h2>Postvak${S.post.filter(p=>p.status==="nieuw").length?` (${S.post.filter(p=>p.status==="nieuw").length} nieuw)`:""}</h2>
+    <section class="paneel" data-tab="post"><h2>Postvak${S.post.filter(p=>p.status==="nieuw").length?` (${S.post.filter(p=>p.status==="nieuw").length} nieuw)`:""}</h2>
       <div class="postlijst">${post.length?post.map(p=>`<div class="postje">
         <span class="status ${p.status==="nieuw"?"nieuw":""}">${esc(lid(p.van).naam)} · ${POSTSOORT[p.soort]}${p.aan?` → ${esc(lid(p.aan).naam)}`:""} · ${p.status}</span>
         <span class="hand">${esc(p.tekst)}</span>${p.beeld?`<img src="${p.beeld}" alt="" style="max-width:160px">`:""}
@@ -1537,7 +1623,7 @@ function tekenBeheer(){
       ${ingewisseld.length?`<h3 class="kapitaal" style="margin-top:8px">Ingewisselde bonnen</h3>${ingewisseld.map(x=>`<div class="regel"><div><b>${esc(lid(x.wie).naam)}</b> · ${esc(x.it.tekst)} <span class="uitleg">(${esc(x.op)})</span></div></div>`).join("")}`:""}
       
     </section>
-    <section class="paneel"><h2>Kerstdiner 25 december</h2>
+    <section class="paneel" data-tab="post"><h2>Kerstdiner 25 december</h2>
       <label>Kerstmenu, één gang per regel (bijv. "Voorgerecht: tomatensoep")<textarea id="menu">${esc(S.menu)}</textarea></label>
       <div class="balk"><button class="knop klein" id="menuOpslaan" type="button">Menu opslaan</button></div>
       <h3 class="kapitaal">Wensen uit de brievenbus</h3>
@@ -1548,51 +1634,39 @@ function tekenBeheer(){
       <div class="knoppen"><span class="uitleg">Snel kiezen:</span>${["Tafel dekken","Kaarsjes aansteken","Afwassen","Toetje maken","Muziek kiezen","Servetten vouwen"].map(t=>`<button type="button" class="hartje" data-snel="${t}">${t}</button>`).join("")}</div>
       <h3 class="kapitaal">Wie neemt wat mee</h3><div class="diner">${S.diner.map(d=>`<div><b>${esc(d.wie)}</b>: ${esc(d.wat)}</div>`).join("")||'<p class="uitleg">Nog niemand.</p>'}</div>
     </section>
-    <section class="paneel"><h2>Wensen en samen doen</h2>
+    <section class="paneel" data-tab="post"><h2>Wensen en samen doen</h2>
       <p class="uitleg">${S.leden.map(l=>`${esc(l.naam)}: ${S.wensen.filter(w=>w.van===l.id).length} wens${S.wensen.filter(w=>w.van===l.id).length===1?"":"en"}`).join(" · ")}</p>
       <h3 class="kapitaal" style="margin-top:6px">Ideeën uit de brievenbus</h3>
       ${[...S.ideeen].sort((a,b)=>b.stemmen.length-a.stemmen.length).map(i=>`<div class="regel"><div><span class="hand" style="font-size:22px">${esc(i.tekst)}</span> <span class="uitleg">♥ ${i.stemmen.length} · van ${esc(lid(i.van).naam)}</span></div>${i.uitje?`<span class="uitleg">dag ${i.uitje}</span>`:`<button data-maakuitje="${i.id}" style="color:var(--den)">Uitje op dag ${beheerDag}</button>`}</div>`).join("")||'<p class="uitleg">Nog geen ideeën.</p>'}
       <label>Spelleider van de Crazy Christmas Games<select id="leider">${S.leden.map(l=>`<option value="${l.id}" ${l.spelleider?"selected":""}>${esc(l.naam)}</option>`).join("")}</select></label>
     </section>
-    <section class="paneel" id="muziekpaneel"><h2>Muziek in het huisje</h2>
+    <section class="paneel" id="muziekpaneel" data-tab="extra"><h2>Muziek in het huisje</h2>
       <p class="uitleg">Plak een Spotify-link van een playlist, album of nummer (in Spotify: Delen → Link kopiëren). Iedereen krijgt dan een knop 🎵 Muziek en de muziek speelt onderin door terwijl ze raampjes openen. Een Spotify-link bij een raampje (veld Link) wordt daar een knop "Speel af in het huisje".</p>
       <form id="muziekform" class="rij"><label>Spotify-link<input type="url" id="muzieklink" value="${esc(S.muziek||"")}" placeholder="https://open.spotify.com/playlist/…"></label><button class="knop">Opslaan</button></form>
     </section>
-    <section class="paneel" id="meekijkpaneel"><h2>Bekijk als</h2>
+    <section class="paneel" id="meekijkpaneel" data-tab="gezin"><h2>Bekijk als</h2>
       <p class="uitleg">Zie het huisje precies zoals iemand het ziet. Met de tijdreis kijk je ook naar toekomstige dagen. Je kunt raampjes openen en spelletjes spelen; er wordt niets opgeslagen.</p>
       <div class="chips">${S.leden.filter(l=>l.id!==ik.id).map(l=>`<button type="button" data-alsid="${l.id}">${esc(l.naam)}</button>`).join("")}</div>
     </section>
-    <section class="paneel" id="meldpaneel"><h2>Meldingen</h2>
+    <section class="paneel" id="meldpaneel" data-tab="extra"><h2>Meldingen</h2>
       <p class="uitleg">Van 1 t/m 26 december krijgt iedereen die meldingen aan heeft om 07:05 een seintje: "Raampje 5 is open". Zelf iets sturen kan hieronder. Zet er niets geheims in: een melding staat op het vergrendelscherm.</p>
       <p class="uitleg" id="meldstatus">${ONLINE?"Even kijken wie ze aan heeft…":"Meldingen werken alleen in de echte versie."}</p>
       <form id="meldform" class="rij"><label>Aan<select id="meldaan"><option value="alle">Iedereen</option>${S.leden.map(l=>`<option value="${l.id}">${esc(l.naam)}</option>`).join("")}</select></label>
         <label>Tekst<input id="meldtekst" maxlength="140" placeholder="Iedereen naar beneden. Nu."></label>
         <button class="knop" ${ONLINE?"":"disabled"}>Stuur</button></form>
     </section>
-    <section class="paneel" id="filmpaneel"><h2>Alle filmpjes</h2>
+    <section class="paneel" id="filmpaneel" data-tab="extra"><h2>Alle filmpjes</h2>
       <p class="uitleg">Elk filmpje met zijn startbeeld, en op welke dag en voor wie het staat. Tik op ▶ om te kijken.</p>
       <div class="filmgrid">${FILMLIJST().map(f=>filmTegel(f,true)).join("")}</div>
     </section>
-    <section class="paneel" id="agendapaneel"><h2>Agenda december</h2>
+    <section class="paneel" id="agendapaneel" data-tab="extra"><h2>Agenda december</h2>
       <p class="uitleg">Kerstmarkten, diensten en andere uitjes rond Schalkwijk, Groningen en Lissabon. Alleen jij ziet dit. Met "Maak er een uitje van" zet je het meteen klaar in een raampje.</p>
       <div id="agenda">${agendaHtml()}</div>
     </section>
-    <section class="paneel" id="perpersoon"><h2>Per persoon</h2>
-      <p class="uitleg">Kies iemand en zie wat die persoon elke dag krijgt. Tik op een regel om hem aan te passen, of op + om iets voor deze persoon toe te voegen.</p>
-      <div class="chips">${[{id:"alle",naam:"Iedereen"},...S.leden].map(l=>`<button type="button" data-wie="${l.id}" aria-pressed="${beheerWie===l.id}">${esc(l.naam)}</button>`).join("")}</div>
-      <div class="overzicht">${Array.from({length:26},(_,i)=>i+1).map(d=>{
-        const its=S.inhoud.filter(x=>x.dag===d && (beheerWie==="alle" ? x.voor==="alle" : (x.voor==="alle"||x.voor===beheerWie)));
-        return `<div class="ovrij"><span class="ovdag">${d}</span><div class="ovitems">${its.map(x=>`<button type="button" class="ovitem ${x.voor==="alle"&&beheerWie!=="alle"?"alle":"eigen"}" data-ovdag="${d}" data-ovid="${x.id}">${x.openbaar?"🔓 ":""}${filmNaam(x)?`<img class="ovthumb" src="films/${filmNaam(x)}.jpg" alt="">`:""}${x.media?"📷 ":""}${esc(kort((x.tekst||SOORTEN[x.soort]||"").split("\n")[0]))}${x.voor==="alle"&&beheerWie!=="alle"?' <i>· iedereen</i>':''}</button>`).join("")||'<span class="uitleg">nog niets</span>'}</div>
-          <button type="button" class="ovplus" data-plusdag="${d}" aria-label="Iets toevoegen op dag ${d}">+</button></div>`; }).join("")}</div>
-    </section>
-    <section class="paneel"><h2>Kies een dag</h2>
-      <div class="dagkiezer">${Array.from({length:26},(_,i)=>i+1).map(d=>`<button data-d="${d}" class="${d===beheerDag?'aan':''}">${d}${tel(d)?`<span class="n">${tel(d)}</span>`:''}</button>`).join("")}</div>
-    </section>
-    <section class="paneel"><h2>Achter raampje ${beheerDag}</h2>
-      <div class="lijst">${vanDag.length? vanDag.map(x=>`<div class="regel"><div><b>${esc(naam(x.voor))}</b> · ${SOORTEN[x.soort]} · <i>${SPELLEN[x.spel||(beheerDag%2?"kras":"lintje")]}</i>${x.antwoord?` · antwoord: <b>${esc(x.antwoord)}</b>`:""}${x.hints?` · ${x.hints.length} hint${x.hints.length>1?"s":""}`:""}${x.mini?` · miniatuur: ${MINIS[x.mini]}`:""}${filmNaam(x)?` · <span class="lijstfilm"><img class="ovthumb" src="films/${filmNaam(x)}.jpg" alt="">${x.clip?"stopmotion":"sfeerfilmpje"}: <b>${esc(x.clip?CLIPS[x.clip][0]:FILMS[x.film])}</b></span>`:""}${x.kamer?` · ${KAMERS[x.kamer]}`:""}<br><span class="hand" style="font-size:22px">${esc(x.tekst||x.link||"(foto)")}</span>${x.waarde?` <b>${esc(x.waarde)}</b>`:""}${x.door?`<br><span class="bewerkt">laatst aangepast door ${esc(x.door)}${x.wanneerBewerkt?`, ${esc(x.wanneerBewerkt)}`:""}</span>`:""}</div><div style="display:grid;gap:6px;flex:none"><button data-bewerk="${x.id}" style="color:var(--den)">Aanpassen</button><button data-weg="${x.id}">Weghalen</button>${x.openbaar?`<button data-deel="${x.id}" style="color:var(--goud)">Deellink</button>`:""}</div></div>`).join("") : '<p class="uitleg">Nog niets. Voeg hieronder iets toe.</p>'}</div>
-    </section>
-    <form class="paneel ${bewerkId?"bewerken":""}" id="nieuw"><h2>${bewerkId?`Raampje ${beheerDag} aanpassen`:`Iets achter raampje ${beheerDag} stoppen`}</h2>
+    <div class="bewerklaag" id="bewerklaag" ${bewerkOpen?"":"hidden"}>
+    <form class="paneel ${bewerkId?"bewerken":""}" id="nieuw"><div class="bewerkkop"><h2>${bewerkId?`Raampje ${beheerDag} aanpassen`:`Iets nieuws achter raampje ${beheerDag}`}</h2><button type="button" class="sluit" id="sluitbewerk" aria-label="Sluiten">×</button></div>
       <div class="rij">
+        <label>Dag<select id="dagkeuze">${Array.from({length:26},(_,i)=>i+1).map(d=>`<option value="${d}" ${d===beheerDag?"selected":""}>${d} december</option>`).join("")}</select></label>
         <label>Voor wie<select id="voor"><option value="alle">Iedereen (zelfde bericht)</option>${S.leden.map(l=>`<option value="${l.id}">${esc(l.naam)}</option>`).join("")}</select></label>
         <label>Wat is het<select id="soort">${SOORTKEUZE.map(k=>`<option value="${k}">${SOORTEN[k]}</option>`).join("")}</select></label>
         <label style="display:none">Filmpje erbij<select id="filmpje"><option value="">Geen filmpje</option>
@@ -1628,15 +1702,24 @@ function tekenBeheer(){
       <label>Link (Spotify speelt in het huisje; andere links openen apart)<input type="url" id="link" placeholder="https://"></label>
       <label>Eigen foto of video ${ONLINE?"(gaat veilig de kluis in: alleen te zien na inloggen)":"(in de demo alleen foto's)"}<input type="file" id="beeld" accept="image/*,video/*"></label>
       <label class="vinkje"><input type="checkbox" id="openbaar"> <span><b>Openbaar</b>: ook zonder inlog te bekijken via een deellink. Laat uit voor alles wat alleen voor het gezin is.</span></label>
-      <div class="balk"><button class="knop">${bewerkId?"Opslaan":`Stop achter raampje ${beheerDag}`}</button>${bewerkId?'<button class="knop licht" type="button" id="annuleer">Annuleren</button>':""}</div>
-    </form>
-    ${ONLINE?`<section class="paneel"><h2>Opslag</h2><p class="uitleg">Alles wat je hier aanpast, wordt meteen in de database bewaard en is voor het hele gezin te zien.</p></section>`:`<section class="paneel"><h2>Demo</h2><p class="uitleg">Alles staat nu alleen op dit toestel.</p>
+      <div class="balk"><button class="knop">${bewerkId?"Opslaan":"Zet erin"}</button><button class="knop licht" type="button" id="annuleer">Annuleren</button>
+        ${bewerkId?`<button class="knop licht" type="button" id="kopie">Kopie maken</button><button class="knop licht" type="button" data-weg="${bewerkId}" style="color:var(--rood)">Weghalen</button>${(S.inhoud.find(x=>x.id===bewerkId)||{}).openbaar?`<button class="knop licht" type="button" data-deel="${bewerkId}">Deellink</button>`:""}`:""}</div>
+    </form></div>
+    ${ONLINE?`<section class="paneel" data-tab="extra"><h2>Opslag</h2><p class="uitleg">Alles wat je hier aanpast, wordt meteen in de database bewaard en is voor het hele gezin te zien.</p></section>`:`<section class="paneel" data-tab="extra"><h2>Demo</h2><p class="uitleg">Alles staat nu alleen op dit toestel.</p>
       <div class="balk"><button class="knop licht" id="alles" type="button">Demo terugzetten</button></div>
     </section>`}
   </div>`;
-  $("#terug").onclick=()=>{ scherm="kalender"; teken(); };
+  $("#terug").onclick=()=>{ bewerkOpen=false; document.body.classList.remove("bewerkt"); scherm="kalender"; teken(); };
+  $$("[data-tab]").forEach(x=>x.hidden=x.dataset.tab!==beheerTab);
+  $$("[data-tab-knop]").forEach(b=>b.onclick=()=>{ beheerTab=b.dataset.tabKnop; tekenBeheer(); window.scrollTo(0,0); });
+  document.body.classList.toggle("bewerkt", bewerkOpen);
+  $("#nieuwraam").onclick=()=>{ bewerkId=null; bewerkOpen=true; tekenBeheer(); };
+  $("#sluitbewerk").onclick=()=>{ bewerkOpen=false; bewerkId=null; tekenBeheer(); };
+  $("#bewerklaag").onclick=e=>{ if(e.target.id==="bewerklaag"){ bewerkOpen=false; bewerkId=null; tekenBeheer(); } };
+  if($("#kopie")) $("#kopie").onclick=()=>{ const o=S.inhoud.find(x=>x.id===bewerkId); if(!o) return; const k={...o, id:uid()}; S.inhoud.push(k); bewaar(); bewerkId=k.id; tekenBeheer(); melding("Kopie gemaakt. Kies een andere dag of persoon en sla op."); };
+  planbordKnoppen();
   $$("[data-d]").forEach(b=>b.onclick=()=>{ beheerDag=+b.dataset.d; bewerkId=null; tekenBeheer(); });
-  $$("[data-weg]").forEach(b=>b.onclick=()=>{ S.inhoud=S.inhoud.filter(x=>x.id!==b.dataset.weg); bewaar(); tekenBeheer(); melding("Weggehaald"); });
+  $$("[data-weg]").forEach(b=>b.onclick=()=>{ if(!confirm("Weghalen? Dit kun je niet terugzetten.")) return; S.inhoud=S.inhoud.filter(x=>x.id!==b.dataset.weg); bewerkId=null; bewerkOpen=false; bewaar(); tekenBeheer(); melding("Weggehaald"); });
   const postVan = id => S.post.find(p=>p.id===id);
   $$("[data-bezorg]").forEach(b=>b.onclick=()=>{ const p=postVan(b.dataset.bezorg);
     S.inhoud.push({id:uid(), dag:Math.min(26,demoDag+1), voor:p.aan, soort:"briefje", spel:"deurtje", mini:"briefje", tekst:`Van ${lid(p.van).naam}:\n${p.tekst}`});
@@ -1691,7 +1774,7 @@ function tekenBeheer(){
     try{ await navigator.clipboard.writeText(link); melding("Deellink gekopieerd"); }catch(e){ melding(link); }
   });
   $$("[data-bewerk]").forEach(b=>b.onclick=()=>{ bewerkId=b.dataset.bewerk; tekenBeheer(); $("#nieuw").scrollIntoView({behavior:"smooth"}); });
-  if($("#annuleer")) $("#annuleer").onclick=()=>{ bewerkId=null; tekenBeheer(); };
+  if($("#annuleer")) $("#annuleer").onclick=()=>{ bewerkId=null; bewerkOpen=false; tekenBeheer(); };
   const oud = bewerkId && S.inhoud.find(x=>x.id===bewerkId);
   if(bewerkId && !oud) bewerkId=null;
   if(oud){  /* het formulier vullen met wat er al staat */
@@ -1714,10 +1797,11 @@ function tekenBeheer(){
   $$("#filmpaneel .kies").forEach(b=>b.onclick=()=>{ const k=b.parentElement.querySelector(".kijk"); kijkFilm(k.dataset.kijk,k.dataset.titel,k.dataset.soort); });
   const agendaKnoppen=()=>{
     $$("[data-regio]").forEach(b=>b.onclick=()=>{ agendaRegio=b.dataset.regio; $("#agenda").innerHTML=agendaHtml(); agendaKnoppen(); });
-    $$("[data-evuitje]").forEach(b=>b.onclick=()=>{ const e=AGENDA[+b.dataset.evuitje]; uitjeVoorstel=e; beheerDag=Math.max(1,Math.min(26,e.van)); bewerkId=null; tekenBeheer(); $("#nieuw").scrollIntoView({behavior:"smooth"}); melding("Klaargezet als uitje. Kies voor wie en sla op."); });
+    $$("[data-evuitje]").forEach(b=>b.onclick=()=>{ const e=AGENDA[+b.dataset.evuitje]; uitjeVoorstel=e; beheerDag=Math.max(1,Math.min(26,e.van)); bewerkId=null; bewerkOpen=true; tekenBeheer(); melding("Klaargezet als uitje. Kies voor wie en sla op."); });
   };
   agendaKnoppen();
   $("#nieuw").onsubmit=async e=>{ e.preventDefault();
+    beheerDag=+$("#dagkeuze").value;
     const it={id:oud?oud.id:uid(), dag:beheerDag, voor:$("#voor").value, soort:$("#soort").value, spel:$("#spel").value, mini:$("#mini").value, tekst:$("#tekst").value.trim(), link:$("#link").value.trim()};
     if(it.soort==="bon") it.waarde=$("#waarde").value.trim();
     if(SPELINFO[it.spel]){ const a=$("#antwoord").value.trim(), hs=$("#hints").value.split("\n").map(x=>x.trim()).filter(Boolean);
@@ -1737,8 +1821,9 @@ function tekenBeheer(){
     if(oud){ if(!it.media && oud.media) it.media=oud.media; if(!it.beeld && oud.beeld) it.beeld=oud.beeld; if(!it.frames && oud.frames && fk==="eigen") it.frames=oud.frames; }
     if(!it.tekst && !it.link && !it.beeld && !it.media && !it.frames && !it.clip && !it.film){ melding("Schrijf iets, plak een link of kies een foto"); return; }
     it.door=ik.naam; it.wanneerBewerkt=new Date().toLocaleString("nl-NL",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
+    bewerkOpen=false;
     if(oud){ S.inhoud[S.inhoud.indexOf(oud)]=it; bewerkId=null; bewaar(); tekenBeheer(); melding("Opgeslagen"); }
-    else { S.inhoud.push(it); bewaar(); tekenBeheer(); melding(`Achter raampje ${beheerDag} gestopt`); }
+    else { S.inhoud.push(it); bewaar(); tekenBeheer(); melding(`Staat achter raampje ${beheerDag}`); }
   };
 }
 function verklein(f,max=600,q=.8){ return new Promise(ok=>{ const r=new FileReader(); r.onload=()=>{ const im=new Image(); im.onload=()=>{
