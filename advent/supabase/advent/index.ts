@@ -184,6 +184,10 @@ Deno.serve(async (req) => {
     const mijRij = alle.find((d) => d.col === "leden" && d.id === ik);
     if (!mijRij) return antw({ fout: "Dit gezinslid bestaat niet meer." }, 401);
     const mij = mijRij.data, beheer = !!mij.beheer && !viaHuis, leider = beheer || !!mij.spelleider, dag = vandaag();
+    // wat mag ik van een raampje zien? Mijn eigen (ook 'alle') tot en met vandaag; dat van een ander pas als die het zelf heeft geopend
+    const geopendDoor = new Map(alle.filter((d) => d.col === "geopend").map((d) => [d.id, (d.data.dagen || []) as number[]]));
+    const ontvangers = (v: any): string[] => v === "alle" ? [] : Array.isArray(v) ? v : [String(v)];
+    const magZien = (n: any) => !!n && n.dag <= dag && (isVoor(n.voor, ik) || ontvangers(n.voor).some((r) => (geopendDoor.get(r) || []).includes(n.dag)));
 
     if (b.actie === "beheer") {   // beheerder die via het huis binnenkwam: met het beheerwachtwoord naar beheer
       if (!mij.beheer) return antw({ fout: "Alleen voor beheerders." }, 403);
@@ -230,7 +234,7 @@ Deno.serve(async (req) => {
       const uit = alle.filter((d) => {
         if (d.col === "meldingen") return false;   // meldadressen gaan nooit naar de app
         if (beheer) return true;
-        if (d.col === "inhoud") return d.data.dag <= dag;   // eigen én andermans raampjes, maar nooit toekomstige dagen
+        if (d.col === "inhoud") return magZien(d.data);   // eigen raampjes tot vandaag; van een ander pas als die het geopend heeft
         if (d.col === "mededeling") return (d.data.voor === "alle" || isVoor(d.data.voor, ik)) && (d.data.dag || 0) <= dag;
         if (d.col === "trello") return false;   // cadeaulijstjes uit Trello: alleen voor beheerders
         if (d.col === "post") return d.data.van === ik;
@@ -250,7 +254,7 @@ Deno.serve(async (req) => {
 
     if (b.actie === "media") {
       // alleen bestanden van items die deze persoon mag zien
-      const mag = new Set(alle.filter((d) => d.col === "inhoud" && d.data.media?.pad && (beheer || d.data.dag <= dag)).map((d) => d.data.media.pad));
+      const mag = new Set(alle.filter((d) => d.col === "inhoud" && d.data.media?.pad && (beheer || magZien(d.data))).map((d) => d.data.media.pad));
       const paden = ((b.paden || []) as string[]).filter((x) => mag.has(x)).slice(0, 50);
       if (!paden.length) return antw({ urls: {} });
       const { data, error } = await sb.storage.from(KLUIS).createSignedUrls(paden, ZES_UUR);

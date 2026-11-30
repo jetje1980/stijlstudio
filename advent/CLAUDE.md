@@ -15,7 +15,7 @@ Taal in code, commentaar en app: Nederlands, informeel (je/jij). Toon van de inh
 - Persoonsgegevens, foto's en video's van het gezin komen nooit in deze repo; alleen in Supabase (database of kluis `advent-media`).
 - Elke wijziging die gegevens raakt, gaat langs de skill `privacy-bewaker`.
 - Inloggen: één huiswachtwoord per toestel (hash in `advent_geheim`, naam `huis_hash`), daarna op je naam tikken. Via het huis heb je nooit beheerrechten; beheer alleen via de persoonlijke beheerderslink.
-- Gezinsleden zien elkaars raampjes tot en met vandaag (keuze van Griëtte), nooit toekomstige; die controle zit in de serverfunctie, niet alleen in de app.
+- Gezinsleden zien hun eigen raampjes tot en met vandaag. Die van een ander pas als die het zelf heeft geopend (keuze van Griëtte); nooit toekomstige. Die controle zit in de serverfunctie (`magZien`), niet alleen in de app.
 - Geen tracking, geen externe scripts of fonts behalve Google Fonts zonder dat de privacy-bewaker het heeft getoetst.
 - Agents in `.claude/agents/` bereiden voor en controleren; Griëtte beslist.
 - Kerstdiner (menu, taken, wensen, meenemen) staat uit via `KERSTDINER = false` in kalender.html; later terug met een poll.
