@@ -497,6 +497,7 @@ body.bewerkt{overflow:hidden}
 .pk.pk-groep{border-left-color:var(--den)}
 .pk-wie{grid-column:1/-1;font-size:11px;color:var(--den);font-weight:600}
 .pk-trello{display:block;font-size:11.5px;line-height:1.25;color:var(--zacht);background:repeating-linear-gradient(135deg,#faf7f0 0 6px,#f3eee3 6px 12px);border:1px dashed var(--goud-licht);padding:3px 5px;margin-bottom:4px;text-decoration:none}
+.bekijkbalk{margin-top:14px;padding-top:12px;border-top:1px dashed var(--goud-licht);flex-wrap:wrap}
 .formrij{display:flex;gap:8px;flex-wrap:wrap}
 .formrij input{flex:1;min-width:140px}
 
@@ -809,7 +810,8 @@ const voorNaam = x => x.voor==="alle" ? "iedereen" : (Array.isArray(x.voor)?x.vo
 const voorMij = dag => S.inhoud.filter(x => x.dag===dag && isVoor(x, ik.id));
 const geopendDoor = (id,dag) => (S.geopend[id]||[]).includes(dag);
 const geopend = dag => geopendDoor(ik.id,dag);
-const hoofd = dag => { const l=voorMij(dag); return l.find(x=>x.voor!=="alle") || l[0] || null; };
+let SPEELITEM=null;   /* beheer: "speel als" met precies dit raampje */
+const hoofd = dag => { if(SPEELITEM && SPEELITEM.dag===dag) return SPEELITEM; const l=voorMij(dag); return l.find(x=>x.voor!=="alle") || l[0] || null; };
 const miniVan = dag => { const h=hoofd(dag); return h ? (h.mini || h.soort) : "cadeau"; };
 const kamerVan = dag => { const h=hoofd(dag); return (h && h.kamer) || KAMERLIJST[(dag*3)%KAMERLIJST.length]; };
 const spelleider = () => !!(ik && (ik.beheer || ik.spelleider));
@@ -984,7 +986,7 @@ function startVoorbeeld(id){
   ik={...l, beheer:false}; demoDag=demoDag||VANDAAG||1; scherm="kalender"; teken(); window.scrollTo(0,0);
 }
 function stopVoorbeeld(){
-  if(!VOORBEELD) return;
+  if(!VOORBEELD) return; SPEELITEM=null;
   S=JSON.parse(VOORBEELD.S); ik=S.leden.find(x=>x.id===VOORBEELD.wie); demoDag=VOORBEELD.dag; VOORBEELD=null;
   document.querySelectorAll(".scherm").forEach(x=>x.remove()); scherm="beheer"; teken(); window.scrollTo(0,0);
 }
@@ -1355,8 +1357,8 @@ function toonBonnen(){
 }
 
 /* ===== Onthulling ===== */
-function onthul(dag,nieuw){
-  const l=voorMij(dag), p=V.podium, eerste=l[0];
+function onthul(dag,nieuw,lijst){
+  const l=lijst||voorMij(dag), p=V.podium, eerste=l[0];
   const film=l.find(x=>x.film||x.clip||(x.frames&&x.frames.length));
   const kop = eerste ? kort((eerste.tekst||SOORTEN[eerste.soort]).split("\n")[0]) : "Nog even geduld…";
   const sterren = nieuw ? Array.from({length:16},(_,i)=>`<svg class="ster" viewBox="0 0 10 10" style="left:${Math.random()*100}%;animation-delay:${Math.random()*2.5}s"><path d="M5 0v10M0 5h10M1.5 1.5l7 7M8.5 1.5l-7 7" stroke="${["#fff","#d8bd7e","#fff"][i%3]}" stroke-width="1.2"/></svg>`).join("") : "";
@@ -1529,10 +1531,27 @@ function planbordKnoppen(){
           if(Array.isArray(it.voor) && v!=="alle"){ nv=[...new Set(it.voor.map(i=>i===bron?v:i))]; if(nv.length===1) nv=nv[0]; }
           if(it.dag!==+d || JSON.stringify(it.voor)!==JSON.stringify(nv)){ it.dag=+d; it.voor=nv; it.door=ik.naam; bewaar(); melding(`Verplaatst naar ${d} december · ${voorNaam(it)}`); } }
         doel=null; sx=null; tekenBeheer(); return; }
-      if(sx!=null){ const it=S.inhoud.find(x=>x.id===el.dataset.pk); if(it){ bewerkId=it.id; beheerDag=it.dag; bewerkOpen=true; tekenBeheer(); } }
+      if(sx!=null){ const it=S.inhoud.find(x=>x.id===el.dataset.pk); if(it) bekijkItem(it); }
       sx=null; };
     el.onpointercancel=()=>{ clearTimeout(timer); SLEEPT=false; if(geest) geest.remove(); el.classList.remove("sleept"); doel&&doel.classList.remove("doel"); sx=null; };
   });
+}
+
+/* ===== Beheer: een raampje bekijken zoals het kind het ziet, en vandaar aanpassen of spelen ===== */
+function bekijkItem(it){
+  V = venster(`${it.dag} december · voor ${esc(voorNaam(it))}`);
+  onthul(it.dag, false, [it]);
+  const wie = it.voor==="alle" ? (S.leden.find(l=>!l.beheer)||S.leden[0]).id : Array.isArray(it.voor) ? it.voor[0] : it.voor;
+  const balk = document.createElement("div"); balk.className="balk bekijkbalk";
+  balk.innerHTML = `<button type="button" class="knop" id="bk-aanpas">✏️ Aanpassen</button>
+    <button type="button" class="knop licht" id="bk-speel">👀 Speel als ${esc(lid(wie).naam)}</button>
+    <button type="button" class="knop licht" id="bk-weg" style="color:var(--rood)">Weghalen</button>
+    ${it.door==="concept"?`<span class="uitleg" style="flex-basis:100%">Concept: gemaakt op basis van Trello. Pas gerust aan.</span>`:""}`;
+  V.podium.appendChild(balk);
+  balk.querySelector("#bk-aanpas").onclick=()=>{ V.lag.remove(); bewerkId=it.id; beheerDag=it.dag; bewerkOpen=true; tekenBeheer(); };
+  balk.querySelector("#bk-weg").onclick=()=>{ if(!confirm("Weghalen? Dit kun je niet terugzetten.")) return; S.inhoud=S.inhoud.filter(x=>x.id!==it.id); bewaar(); V.lag.remove(); tekenBeheer(); melding("Weggehaald"); };
+  balk.querySelector("#bk-speel").onclick=()=>{ V.lag.remove(); startVoorbeeld(wie);
+    S.geopend[wie]=(S.geopend[wie]||[]).filter(d=>d!==it.dag); demoDag=Math.max(demoDag||1, it.dag); SPEELITEM=it; teken(); openDag(it.dag); };
 }
 
 /* ===== Beheer: alle filmpjes met plaatje, en kijken zonder het formulier kwijt te raken ===== */
