@@ -592,6 +592,16 @@ body.bewerkt{overflow:hidden}
 .bewerkbaar{outline:1px dashed var(--goud-licht);outline-offset:4px;border-radius:2px;cursor:text}
 .bewerkbaar:focus{outline:2px solid var(--rood);background:#fff}
 .bewerkhint{font-size:12px;margin:6px 0 0}
+.verhaal-stippen{display:flex;gap:4px;margin:0 0 10px}
+.verhaal-stippen button{flex:1;height:3px;border:0;padding:0;border-radius:2px;background:#d9cfbd;cursor:pointer}
+.verhaal-stippen button.gezien{background:var(--goud)}.verhaal-stippen button.nu{background:var(--bordeaux)}
+.items.verhaal>.stap{display:none}
+.items.verhaal>.stap.actief{display:grid;gap:10px;animation:stapin .35s ease-out}
+@keyframes stapin{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
+.verhaal-nav{display:flex;gap:8px;align-items:center;margin-top:14px;flex-wrap:wrap}
+.verhaal-nav #vh-verder{flex:1;font-size:15px}
+.verhaal-nav #vh-verder.klaar{background:var(--groen,#2f5a47);border-color:var(--groen,#2f5a47)}
+.verhaal-nav #vh-anderen{flex-basis:100%}
 .formrij{display:flex;gap:8px;flex-wrap:wrap}
 .formrij input{flex:1;min-width:140px}
 
@@ -1631,7 +1641,8 @@ function toonBonnen(){
 
 /* ===== Onthulling ===== */
 function onthul(dag,nieuw,lijst){
-  const l=lijst||voorMij(dag), p=V.podium, eerste=l[0];
+  const rang = x => x.voor===(ik&&ik.id) ? 0 : Array.isArray(x.voor) ? 1 : 2;
+  const l=(lijst||voorMij(dag)).slice().sort((a,b)=>rang(a)-rang(b)), p=V.podium, eerste=l[0];
   const film=l.find(x=>x.film||x.clip||(x.frames&&x.frames.length));
   const kop = eerste ? kort((eerste.tekst||SOORTEN[eerste.soort]).split("\n")[0]) : "Nog even geduld…";
   const sterren = nieuw ? Array.from({length:16},(_,i)=>`<svg class="ster" viewBox="0 0 10 10" style="left:${Math.random()*100}%;animation-delay:${Math.random()*2.5}s"><path d="M5 0v10M0 5h10M1.5 1.5l7 7M8.5 1.5l-7 7" stroke="${["#fff","#d8bd7e","#fff"][i%3]}" stroke-width="1.2"/></svg>`).join("") : "";
@@ -1641,7 +1652,7 @@ function onthul(dag,nieuw,lijst){
       <div class="labelkaart"><span class="lint"></span><svg class="strik" viewBox="0 0 40 20"><path d="M20 8q-14-12-16 0t16 0q14-12 16 0t-16 0" fill="#7c1d26"/><circle cx="20" cy="8" r="3" fill="#5e141c"/></svg><div class="kaart">${esc(kop)}</div></div>
     </div>`;
   p.innerHTML=`${scene}
-    <div class="items">${l.length? l.map(it=>{
+    <div class="items">${l.length? l.map(it=>'<div class="stap">'+(()=>{
       if(it.soort==="bon") return filmVan(it)+bonHtml(it);
       if(it.soort==="uitje") return filmVan(it)+uitjeHtml(it);
       if(it.soort==="games") return filmVan(it)+gamesHtml(it);
@@ -1653,10 +1664,36 @@ function onthul(dag,nieuw,lijst){
         ${it.tekst?`<div class="tekst">${esc(it.tekst)}</div>`:""}
         ${it.link&&spotifyEmbed(it.link)?muziekKaart(it):it.link?`<a href="${esc(it.link)}" target="_blank" rel="noopener">Open ${it.soort==="liedje"?"het liedje":it.soort==="video"?"het filmpje":"de link"} ↗</a>`:""}
         ${it.beeld?`<img src="${esc(it.beeld)}" alt="">`:""}
-      </div>`;}).join("") : `<p class="uitleg">Nog leeg. Griëtte is bezig. Niet opjagen.</p>`}
+      </div>`;})()+'</div>').join("") : `<p class="uitleg">Nog leeg. Griëtte is bezig. Niet opjagen.</p>`}
     </div>`;
-  startbeelden(p); spotifyKnoppen(p); laadMedia(p); startFilms(p); bonKnoppen(p); uitjeKnoppen(p); gamesKnoppen(p); lootjeKnoppen(p, ()=>onthul(dag,false));
+  startbeelden(p); spotifyKnoppen(p); laadMedia(p); maakVerhaal(p); startFilms(p); bonKnoppen(p); uitjeKnoppen(p); gamesKnoppen(p); lootjeKnoppen(p, ()=>onthul(dag,false));
   if(dag===25 && KERSTDINER){ const d=document.createElement("div"); d.style.marginTop="18px"; d.innerHTML=dinerHtml(); p.appendChild(d); dinerKnoppen(d, ()=>onthul(dag,false)); }
+}
+
+/* ===== Een raampje als verhaal: één ding tegelijk, met bolletjes en vegen ===== */
+function maakVerhaal(root){
+  const box=root.querySelector(".items"); if(!box) return;
+  const st=[...box.querySelectorAll(":scope > .stap")]; if(st.length<2) return;
+  box.classList.add("verhaal");
+  const stip=document.createElement("div"); stip.className="verhaal-stippen"; stip.innerHTML=st.map((_,i)=>`<button type="button" aria-label="Deel ${i+1}"></button>`).join(""); box.before(stip);
+  const nav=document.createElement("div"); nav.className="verhaal-nav";
+  nav.innerHTML=`<button type="button" class="knop licht" id="vh-terug" aria-label="Vorige">‹</button><button type="button" class="knop" id="vh-verder"></button>`; box.after(nav);
+  let i=0;
+  const toon=n=>{ i=Math.max(0,Math.min(st.length-1,n));
+    st.forEach((k,j)=>{ k.classList.toggle("actief",j===i); if(j!==i) k.querySelectorAll("video").forEach(v=>v.pause()); });
+    stip.querySelectorAll("button").forEach((b,j)=>{ b.classList.toggle("gezien",j<i); b.classList.toggle("nu",j===i); });
+    const rest=st.length-1-i, v=nav.querySelector("#vh-verder");
+    v.textContent = rest ? `Nog ${rest} ›` : "Klaar ✓"; v.classList.toggle("klaar",!rest);
+    nav.querySelector("#vh-terug").style.visibility = i ? "visible" : "hidden";
+    let x=nav.querySelector("#vh-anderen"); if(!rest && !x && !GAST && !VOORBEELD && S.leden.length>1){ x=document.createElement("button"); x.type="button"; x.id="vh-anderen"; x.className="knop licht"; x.textContent="Kijk wat de anderen kregen";
+      x.onclick=()=>{ const lag=root.closest(".scherm"); if(lag) lag.remove(); teken(); setTimeout(()=>{ const a=document.querySelector(".anderen"); a&&a.scrollIntoView({behavior:"smooth",block:"start"}); },60); }; nav.appendChild(x); }
+    if(rest && x) x.remove(); };
+  nav.querySelector("#vh-verder").onclick=()=>{ if(i<st.length-1) toon(i+1); else { const lag=root.closest(".scherm"); if(lag){ clearInterval(filmTimer); lag.remove(); teken(); } } };
+  nav.querySelector("#vh-terug").onclick=()=>toon(i-1);
+  stip.querySelectorAll("button").forEach((b,j)=>b.onclick=()=>toon(j));
+  let sx=null; box.addEventListener("touchstart",e=>{ sx=e.touches[0].clientX; },{passive:true});
+  box.addEventListener("touchend",e=>{ if(sx==null) return; const dx=e.changedTouches[0].clientX-sx; sx=null; if(Math.abs(dx)>50) toon(i+(dx<0?1:-1)); },{passive:true});
+  toon(0);
 }
 
 /* ===== Kerstdiner: menu, taken, wensen, meenemen ===== */
