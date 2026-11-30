@@ -932,7 +932,7 @@ function tekenLogin(){
     <h1>Family <em>Crazy</em> Adventskalender</h1>
     ${ik&&!GAST?`<button class="knop terugnaarhuis" id="naarmijn">🏡 Naar mijn huisje, ${esc(ik.naam)}</button>`:""}
     ${(()=>{ const vd=ONLINE?VANDAAG:(vandaagDag()||0), n=aftellen();
-      return `${huisDicht(vd)}<p class="startregel hand">${vd?`Vandaag gaat raampje ${vd} open.`:n===1?"Morgen gaat het eerste raampje open.":`Nog ${n} nachtjes tot het eerste raampje.`}</p>`; })()}
+      return `${ONLINE&&!vd&&!GAST?startBoom():huisDicht(vd)}<p class="startregel hand">${vd?`Vandaag gaat raampje ${vd} open.`:n===1?"Morgen gaat het eerste raampje open.":`Nog ${n} nachtjes tot het eerste raampje.`}</p>`; })()}
     ${ONLINE&&!HUIS?`<form class="pin huisslot" id="huisform"><h3>Het huis zit op slot</h3>
       <p class="uitleg">Eén keer het wachtwoord van het huis. Daarna tik je gewoon op je naam.</p>
       <input id="huisveld" type="password" autocomplete="current-password" aria-label="Wachtwoord van het huis" placeholder="Wachtwoord">
@@ -958,6 +958,8 @@ function tekenLogin(){
     ${ONLINE&&LEEG?`<div class="pin"><h3>Nieuwe kalender</h3><p class="uitleg">De database is nog leeg. Zet de voorbeeldkalender erin; daarna pas je in het beheer de namen, pincodes en inhoud aan.</p><button class="knop" id="init">Voorbeeldkalender klaarzetten</button></div>`:""}
   </section>`;
   if($("#naarmijn")) $("#naarmijn").onclick=()=>{ scherm="kalender"; teken(); window.scrollTo(0,0); };
+  if($("#boomtijd")){ clearInterval(boomKlok); const tik=()=>{ const r=BOOM_START-Date.now(); if(r<=0){ clearInterval(boomKlok); if(scherm==="login") tekenLogin(); return; }
+      const u=Math.floor(r/36e5), m=Math.floor(r/6e4)%60, sec=Math.floor(r/1e3)%60; $("#boomtijd")&&($("#boomtijd").textContent=`nog ${u?u+" uur ":""}${m} min ${String(sec).padStart(2,"0")} s`); }; tik(); boomKlok=setInterval(tik,1000); }
   if($("#huisform")) $("#huisform").onsubmit=async e=>{ e.preventDefault();
     try{ const j=await api("huis",{wachtwoord:$("#huisveld").value}); HUIS=j.huistoken; try{ localStorage.setItem("familycrazy-huis",HUIS); }catch(_){} tekenLogin(); }
     catch(err){ $("#huisfout").textContent=err.message; } };
@@ -1067,6 +1069,13 @@ function tekenKalender(){
   $$(".raam").forEach(b=>b.onclick=()=>openDag(+b.dataset.dag));
 }
 
+/* op de startpagina: de boom, nog zonder namen; aanzetten doe je straks op je eigen home */
+function startBoom(){
+  const open=Date.now()>=BOOM_START;
+  return `<section class="kerstboom startboom" id="kerstboom"><div class="kb-kop"><span class="kapitaal">${open?"De kerstboom":"Vanavond 21.00"}</span>
+    <b class="hand">${open?"De boom gaat aan.":"De kerstboom gaat aan."}</b>${open?"":`<span class="kb-tijd" id="boomtijd"></span>`}</div>${boomSvg()}
+    <p class="uitleg kb-uitleg">${HUIS?"Tik hieronder op je naam en zet jouw lichtjes aan.":"Eerst het wachtwoord van het huis. Dan tik je op je naam en zet je jouw lichtjes aan."}</p></section>`;
+}
 /* ===== De home: mededelingen, blokken van vandaag, de kerstboom en de anderen ===== */
 function mededelingenHtml(){
   const m=(S.mededeling||[]).filter(x=>isVoor(x,ik.id) && (x.dag||0)<=(demoDag||0)).slice(-6).reverse(); if(!m.length) return "";
