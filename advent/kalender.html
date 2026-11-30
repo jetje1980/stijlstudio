@@ -258,7 +258,7 @@ textarea{min-height:90px;font-family:var(--f-hand);font-size:24px;line-height:1.
   mask:radial-gradient(circle at 0 50%,transparent 9px,#000 9.5px) left/51% 100% no-repeat,radial-gradient(circle at 100% 50%,transparent 9px,#000 9.5px) right/51% 100% no-repeat}
 .bon::before{content:"";position:absolute;left:12px;right:12px;top:6px;bottom:6px;border:1.5px dashed rgba(124,29,38,.45);pointer-events:none}
 .bon .bon-kop{font-family:var(--f-titel);font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--bordeaux)}
-.bon .bon-tekst{font-family:var(--f-hand);font-size:24px;line-height:1.1}
+.bon .bon-tekst{font-family:var(--f-hand);font-size:24px;line-height:1.1;white-space:pre-line}
 .bon .waarde{font-family:var(--f-hand);font-weight:700;font-size:40px;line-height:1;color:var(--bordeaux)}
 .bon .stempel{justify-self:start;margin-top:6px;border:2px solid var(--rood);color:var(--rood);font-family:var(--f-titel);text-transform:uppercase;letter-spacing:.12em;font-size:12px;padding:3px 10px;transform:rotate(-4deg)}
 .bon .knop{justify-self:start;margin-top:6px;position:relative;z-index:1}
@@ -1866,7 +1866,11 @@ async function toonDeel(id){
   $("#app").innerHTML=`<section class="login"><span class="kop2">Family Crazy Adventskalender</span><div class="vel" style="margin:0 auto" id="deel"><p class="uitleg">Even ophalen…</p></div></section>`;
   try{
     const {item:it, mediaUrl}=await api("openbaar",{id});
-    $("#deel").innerHTML=`<h2>${it.dag} december</h2>${filmVan(it, mediaUrl)}${it.beeld?`<img src="${esc(it.beeld)}" alt="">`:""}<div class="item ${it.soort==="gedicht"?"gedicht":""}"><div class="tekst">${esc(it.tekst||"")}</div></div>`;
+    const lnk = it.link && /^https:\/\//.test(it.link) ? `<a class="knop" href="${esc(it.link)}" target="_blank" rel="noopener">▶ ${/youtu/.test(it.link)?"Bekijk op YouTube":"Open de link"}</a>` : "";
+    const inhoud = it.soort==="bon"
+      ? `<div class="bon"><span class="bon-kop">Bon · ${it.dag} december</span>${it.waarde?`<span class="waarde">${esc(it.waarde)}</span>`:""}<span class="bon-tekst">${esc(it.tekst||"")}</span></div>`
+      : `<div class="item ${it.soort==="gedicht"?"gedicht":""}"><div class="tekst">${esc(it.tekst||"")}</div></div>`;
+    $("#deel").innerHTML=`<h2>${it.dag} december</h2>${filmVan(it, mediaUrl)}${it.beeld?`<img src="${esc(it.beeld)}" alt="">`:""}${inhoud}${lnk?`<div class="balk" style="margin-top:12px">${lnk}</div>`:""}`;
     startbeelden($("#deel"));
   }catch(e){ $("#deel").innerHTML=`<p class="uitleg">Deze link werkt niet (meer). Misschien staat het niet meer op openbaar.</p>`; }
 }
