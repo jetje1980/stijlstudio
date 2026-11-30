@@ -1169,19 +1169,25 @@ function boomHtml(){
     ${alle?`<button type="button" class="knop licht kb-muziek" id="boommuziek">▶ Muziek</button>`:""}
   </section>`;
 }
-let boomKlok=null, boomAudio=null;
+let boomKlok=null, boomAudio=null, boomNr=0;
+/* muziek als de boom brandt: eerst Oh Christmas Tree, daarna de rest, achter elkaar door */
+const BOOMMUZIEK = ["oh-christmas-tree","coming-home","christmas","christmas-background"].map(n=>`films/muziek/${n}.mp3`);
+function boomSpeler(){ if(!boomAudio){ boomAudio=new Audio(BOOMMUZIEK[0]); boomAudio.preload="auto";
+  boomAudio.onended=()=>{ boomNr=(boomNr+1)%BOOMMUZIEK.length; boomAudio.src=BOOMMUZIEK[boomNr]; boomAudio.play().catch(()=>{}); toonBoomKnop(); }; } return boomAudio; }
+function toonBoomKnop(){ const k=$("#boommuziek"); if(k) k.textContent = boomAudio && !boomAudio.paused ? "❚❚ Muziek uit" : "▶ Muziek"; }
 const boomGevierd = () => { try{ return localStorage.getItem("familycrazy-boomvol")==="1"; }catch(e){ return false; } };
 const zetGevierd = () => { try{ localStorage.setItem("familycrazy-boomvol","1"); }catch(e){} };
 /* geluid alvast 'ontgrendelen' tijdens jouw eigen vasthouden, zodat het later vanzelf mag spelen (ook op iPhone) */
-function ontgrendelGeluid(){ try{ if(!boomAudio){ boomAudio=new Audio("films/boom-muziek.mp3"); boomAudio.preload="auto"; }
+function ontgrendelGeluid(){ try{ boomSpeler();
   if(boomAudio.paused){ boomAudio.muted=true; boomAudio.play().then(()=>{ boomAudio.pause(); boomAudio.currentTime=0; boomAudio.muted=false; }).catch(()=>{ boomAudio.muted=false; }); } }catch(e){} }
 /* iedereen is er: de boom straalt, de speeldoos speelt en de playlist klapt open */
 function boomFeest(handmatig){
   const kb=$("#kerstboom"); if(kb){ kb.classList.remove("feest"); void kb.offsetWidth; kb.classList.add("feest"); kb.scrollIntoView({behavior:"smooth",block:"center"}); }
   try{ navigator.vibrate&&navigator.vibrate([30,60,30,60,120]); }catch(_){}
-  try{ if(!boomAudio) boomAudio=new Audio("films/boom-muziek.mp3"); boomAudio.muted=false; boomAudio.currentTime=0;
-    boomAudio.play().catch(()=>{ if(!handmatig) melding("Iedereen is er! Tik op ▶ Muziek."); }); }catch(e){}
-  if(S.muziek) setTimeout(()=>muziekBalk(S.muziek, "Kerstplaylist"), 1200);
+  try{ boomSpeler(); boomAudio.muted=false;
+    if(handmatig && !boomAudio.paused){ boomAudio.pause(); toonBoomKnop(); return; }
+    if(!handmatig){ boomNr=0; boomAudio.src=BOOMMUZIEK[0]; }
+    boomAudio.play().then(toonBoomKnop).catch(()=>{ if(!handmatig) melding("Iedereen is er! Tik op ▶ Muziek."); }); }catch(e){}
 }
 function speelLichtjes(){ try{ const ac=new (window.AudioContext||window.webkitAudioContext)(); [784,988,1175,1568].forEach((f,i)=>{ const o=ac.createOscillator(), g=ac.createGain(); o.type="sine"; o.frequency.value=f; g.gain.setValueAtTime(0,ac.currentTime+i*.09); g.gain.linearRampToValueAtTime(.12,ac.currentTime+i*.09+.02); g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+i*.09+.9); o.connect(g).connect(ac.destination); o.start(ac.currentTime+i*.09); o.stop(ac.currentTime+i*.09+1); }); }catch(e){} }
 function homeKnoppen(){
