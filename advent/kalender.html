@@ -234,6 +234,8 @@ textarea{min-height:90px;font-family:var(--f-hand);font-size:24px;line-height:1.
 @keyframes schok{0%{transform:scale(.96)}35%{transform:scale(1.06)}100%{transform:scale(1)}}
 .kerstboom .kb-muziek{margin-top:8px;color:#1c1916!important;background:#ffd98a!important;border-color:#ffd98a!important}
 .kb-uitleg b{color:#ffd98a;font-weight:600}
+.kb-naarhuis{display:block;margin:10px auto 0;background:none;border:0;color:#d8bd7e;font:inherit;font-size:13px;letter-spacing:.14em;text-transform:uppercase;cursor:pointer;animation:wenk 2s ease-in-out infinite}
+@keyframes wenk{0%,100%{transform:translateY(0)}50%{transform:translateY(4px)}}
 .kb-kop{display:grid;gap:2px}.kb-kop .kapitaal{color:#d8bd7e;font-size:12px}.kb-kop b{font-size:26px;font-weight:400}
 .kb-tijd{font-variant-numeric:tabular-nums;color:#e9d6ae;font-size:15px}
 .boomsvg{width:min(440px,96%);display:block;margin:6px auto 0;overflow:visible}
@@ -1209,6 +1211,7 @@ function boomHtml(){
     ${!mij?`<button type="button" class="knop kb-knop" id="boomknop"><span class="kb-vul"></span><span class="kb-label">Houd vast voor jouw lichtjes</span></button>`:""}
     <p class="uitleg kb-uitleg">${alle?"Zes slingers. Eén boom. Klaar voor december.":`${n} van ${S.leden.length} branden. Nog niet: <b>${esc(mist.join(", "))}</b>.`}</p>
     ${alle?`<button type="button" class="knop licht kb-muziek" id="boommuziek">▶ Muziek</button>`:""}
+    ${mij?`<button type="button" class="kb-naarhuis" id="naarhuisje">↓ Naar je huisje</button>`:""}
   </section>`;
 }
 let boomKlok=null, boomAudio=null, boomNr=0;
@@ -1249,6 +1252,7 @@ function homeKnoppen(){
       const u=Math.floor(r/36e5), m=Math.floor(r/6e4)%60, sec=Math.floor(r/1e3)%60; $("#boomtijd") && ($("#boomtijd").textContent=`nog ${u?u+" uur ":""}${m} min ${String(sec).padStart(2,"0")} s`); };
     tik(); boomKlok=setInterval(tik,1000); }
   if($("#boommuziek")) $("#boommuziek").onclick=()=>boomFeest(true);
+  if($("#naarhuisje")) $("#naarhuisje").onclick=()=>{ const h=document.querySelector(".huis"); h&&h.scrollIntoView({behavior:"smooth",block:"start"}); };
   const alleNu = S.leden.length && S.leden.every(l=>boomAan(l.id));
   if(alleNu && !boomGevierd()){ zetGevierd(); setTimeout(()=>boomFeest(false),400); }
   const k=$("#boomknop"); if(!k) return;
@@ -1260,7 +1264,8 @@ function homeKnoppen(){
     k.classList.add("klaar"); k.querySelector(".kb-label").textContent="Aan!"; try{ navigator.vibrate&&navigator.vibrate([20,40,20]); }catch(_){}
     (S.boom ||= {})[ik.id]={...(S.boom[ik.id]||{}), aan:true, t:Date.now()}; speelLichtjes();
     if(ONLINE&&!VOORBEELD&&!GAST) bewaarLampje(3);
-    setTimeout(()=>{ tekenKalender(); const kb=$("#kerstboom"); kb&&kb.classList.add("net"); },500); };
+    setTimeout(()=>{ tekenKalender(); const kb=$("#kerstboom"); kb&&kb.classList.add("net");
+      setTimeout(()=>{ const h=document.querySelector(".huis"); if(h&&!(S.leden.every(l=>boomAan(l.id)))){ h.scrollIntoView({behavior:"smooth",block:"start"}); melding(VANDAAG?"Dit is jouw huisje. Raampje "+VANDAAG+" wacht.":"Dit is jouw huisje. Morgen gaat raampje 1 open."); } },2200); },500); };
   k.onpointerdown=e=>{ e.preventDefault(); ontgrendelGeluid(); t0=performance.now(); k.querySelector(".kb-label").textContent="Vasthouden…"; raf=requestAnimationFrame(stap); };
   k.onpointerup=los; k.onpointerleave=los; k.onpointercancel=los;
   k.oncontextmenu=e=>e.preventDefault();
@@ -1675,7 +1680,7 @@ function toonBonnen(){
 
 /* ===== Onthulling ===== */
 function onthul(dag,nieuw,lijst){
-  const rang = x => x.voor===(ik&&ik.id) ? 0 : Array.isArray(x.voor) ? 1 : 2;
+  const rang = x => x.voor==="alle" ? 0 : Array.isArray(x.voor) ? 1 : 2;
   const l=(lijst||voorMij(dag)).slice().sort((a,b)=>rang(a)-rang(b)), p=V.podium, eerste=l[0];
   const film=l.find(x=>x.film||x.clip||(x.frames&&x.frames.length));
   const kop = eerste ? kort((eerste.tekst||SOORTEN[eerste.soort]).split("\n")[0]) : "Nog even geduld…";
