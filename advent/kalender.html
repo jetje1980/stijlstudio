@@ -1355,7 +1355,7 @@ function videoHtml(naam, titel, soort){
 function startbeelden(root){
   root.querySelectorAll(".sfeerfilm").forEach(vak=>{
     const v=vak.querySelector("video"), knop=vak.querySelector(".startbeeld"); if(!knop) return;
-    knop.onclick=()=>{ knop.hidden=true; v.controls=true; v.muted=false; v.currentTime=0; v.play().catch(()=>{ v.muted=true; v.play(); }); };
+    knop.onclick=()=>{ knop.hidden=true; v.controls=true; v.muted=!!document.getElementById("muziekbalk");   /* speelt de playlist van het huis, dan het filmpje zonder eigen geluid */ v.currentTime=0; v.play().catch(()=>{ v.muted=true; v.play(); }); };
     v.onended=()=>{ knop.hidden=false; knop.querySelector(".startknop").textContent="↻ Nog een keer"; v.controls=false; };
   });
 }
