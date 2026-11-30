@@ -202,6 +202,16 @@ textarea{min-height:90px;font-family:var(--f-hand);font-size:24px;line-height:1.
 .lantaarn.aan .licht{fill:#ffd977}
 .lantaarn.aan{filter:drop-shadow(0 0 10px rgba(255,210,110,.9))}
 .bus{border:0;background:none;padding:0;width:58px;flex:none;position:relative}
+.busbanner{display:flex;align-items:center;gap:14px;width:min(440px,100%);margin:14px auto 4px;padding:12px 16px;border:1.5px solid var(--bordeaux);border-radius:3px;background:#fffaf1;box-shadow:0 8px 18px -12px rgba(60,20,20,.5);text-align:left;cursor:pointer;color:inherit;font:inherit}
+.busbanner svg{width:46px;flex:none}
+.busbanner .vlag{animation:wapper 3s ease-in-out infinite;transform-origin:47px 20px}
+@keyframes wapper{0%,70%,100%{transform:rotate(0)}80%{transform:rotate(-18deg)}90%{transform:rotate(6deg)}}
+.bb-tekst{display:grid;gap:2px;flex:1;min-width:0}
+.bb-kop{font-family:var(--f-titel);text-transform:uppercase;letter-spacing:.14em;font-size:14px;color:var(--bordeaux)}
+.bb-sub{font-size:15px;line-height:1.3}
+.bb-pijl{font-size:30px;color:var(--bordeaux);line-height:1}
+.ideeen-chips{display:flex;flex-wrap:wrap;gap:6px}
+.ideeen-chips .idee{border:1px dashed var(--goud);background:#fffaf1;border-radius:14px;padding:5px 10px;font-size:13px;cursor:pointer;color:inherit;font-family:inherit}
 .bus .vlag{transform-origin:47px 20px;transition:transform .5s cubic-bezier(.3,1.6,.5,1)}
 .bus.post .vlag{transform:rotate(-80deg)}
 .bus .teller{position:absolute;right:-4px;top:-4px;background:var(--rood);color:#fff;font-size:11px;font-weight:600;min-width:18px;height:18px;border-radius:9px;display:grid;place-items:center;padding:0 4px}
@@ -478,6 +488,9 @@ textarea{min-height:90px;font-family:var(--f-hand);font-size:24px;line-height:1.
 .pk.pk-alle{border-left-color:var(--goud)}
 .pk img{width:34px;height:26px;object-fit:cover;display:block}
 .pk-icoon{font-size:19px;text-align:center}
+.pk-spel{display:block;font-size:10px;letter-spacing:.04em;color:var(--zacht);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pk-spel.slot{color:var(--bordeaux);font-weight:600}
+.bk-spel{flex-basis:100%;font-size:14px;margin:0}
 .pk-tekst{font-size:12px;line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
 .pk.sleept{opacity:.3}
 .pk.geest{position:fixed;z-index:100;pointer-events:none;box-shadow:0 12px 26px rgba(0,0,0,.3);transform:rotate(-2deg);background:#fff}
@@ -624,6 +637,9 @@ const SOORTKEUZE = ["briefje","gedicht","aanwijzing","cadeau","bon","uitje","lie
 const SOORTEN = {gedicht:"Gedichtje", film:"Sfeerfilmpje", uitje:"Uitje samen", games:"Crazy Christmas Games", lootje:"Wensenlijstjes Sinterklaas", briefje:"Lief briefje", liedje:"Liedje", aanwijzing:"Aanwijzing", foto:"Foto", video:"Filmpje", cadeau:"Verrassing", bon:"Bon om in te wisselen", stopmotion:"Kerstclipje"};
 const SPELLEN = {kras:"Goudpapier krassen", lintje:"Lintje lostrekken", waslijn:"Was ophangen aan de waslijn", wasmand:"Graven in de wasmand", sneeuw:"Sneeuw wegvegen, voetstapjes volgen", deurtje:"Aankloppen bij het deurtje", laatjes:"Laatjes van het kastje",
   warmkoud:"Warm of koud: zoek het in het kamertje", raden:"Raad het cadeau (letters)", zaklamp:"Zaklamp in het donker", schudden:"Schud het pakje (hints)", puzzel:"Puzzel: maak de foto heel", kluis:"Kluiscode kraken (speurtocht)"};
+const OPENMAKEN = ["kras","sneeuw","lintje","deurtje","laatjes","waslijn","wasmand"], ONTGRENDEL = ["raden","kluis","schudden","zaklamp","warmkoud","puzzel"];
+const SPELICOON = {kras:"✨",sneeuw:"❄️",lintje:"🎀",deurtje:"🚪",laatjes:"🗄️",waslijn:"👕",wasmand:"🧺",raden:"🔤",kluis:"🔐",schudden:"📳",zaklamp:"🔦",warmkoud:"🔥",puzzel:"🧩"};
+const spelLabel = k => `${SPELICOON[k]||""} ${SPELLEN[k]||""}`.trim();
 const SPELINFO = {
   warmkoud:"Het miniatuurtje wordt verstopt in het kamertje. Tikken tot het heet wordt.",
   raden:"Antwoord = het woord dat ze raden (bijv. WASMIDDEL). Bij elke foute letter komt er een hint bij.",
@@ -633,7 +649,15 @@ const SPELINFO = {
   kluis:"Antwoord = de code. Cijfers worden wieltjes. Zet in de hints waar de cijfers te vinden zijn: in huis, of bij iemand van het gezin."
 };
 const MINIS = {"":"Hoort bij de soort", oliebol:"Oliebol", kaartje:"Kaartje voor een uitje", reuzenrad:"Reuzenrad", lootje:"Lootje", waslijn:"Waslijntje", fles:"Flesje wasmiddel", slee:"Sleetje", lantaarn:"Lantaarntje", deurtje:"Deurtje", kastje:"Kastje", bezem:"Bezempje", cadeau:"Cadeautje", briefje:"Envelopje"};
-const POSTSOORT = {briefje:"Briefje aan iemand", vraag:"Vraag of wens aan Griëtte", foto:"Foto voor het jaaroverzicht", diner:"Wens voor het kerstdiner"};
+const KERSTDINER = false;   /* kerstdiner (menu, taken, wensen, meenemen) staat uit; later terug met een poll */
+const POSTSOORT = {geheim:"Geheimpje voor mama Santa", wens:"Kerstwens aan mama Santa", briefje:"Briefje aan iemand", vraag:"Vraag aan mama Santa", foto:"Foto voor het jaaroverzicht", diner:"Wens voor het kerstdiner"};
+const POSTKEUZE = Object.keys(POSTSOORT).filter(k=>KERSTDINER||k!=="diner");
+/* duwtjes in de brievenbus: tik er één aan en hij staat in je briefje */
+const POSTIDEE = {
+  geheim:["Wat niemand weet: ik…","Ik heb ooit stiekem…","Mijn grootste blunder van dit jaar:","Ik heb dit jaar iemand geholpen zonder dat die het weet:","Ik heb een cadeau al gezien. Namelijk…","Waar ik eigenlijk bang voor ben:"],
+  wens:["Ik wens voor ons gezin dat…","Met kerst wil ik met z'n allen…","Mijn wens voor 2027:","Wat ik het meest mis als we niet samen zijn:","Dit wil ik nog één keer doen met iedereen:","Ik zou blij zijn met…"],
+  briefje:["Ik vind het knap dat je…","Sorry voor…","Dank je voor…","Wat ik nooit zeg, maar wel vind:"],
+  vraag:["Mag ik…","Wanneer gaan we…","Waarom…"]};
 const FILMS = {intro:"Family Crazy Adventskalender", groningen:"Groningen", rendiervous:"Rendier-vous", gluhckwens:"Glüh-ckwens", piekfijn:"Piek-fijn", mandatory:"Mand-atory", sleeperig:"Slee-perig?", hulstnodig:"Hulst nodig?", kerstraak:"Kerst-raak", navidad:"Feliz Navi-DAD", jarig:"Frederique 21", lampjes:"Lampjes", drienachten:"Drie nachten",
   sneeuwpret:"Sneeuw-pret", kerstdorp:"Kerst-dorp", haardcore:"Haard-core", pakket:"Pak-ket", slaapzacht:"Slaap-zacht", elfie:"Elf-ie", lichtzinnig:"Licht-zinnig"};
 const CLIPS = {slee:["Sleetje. Geen remmen.",0], waslijn:["Waslijn. Er hangt iets.",0], welkom:["Welkom. Voeten vegen.",0], voetstapjes:["Voetstappen. Iemand was hier.",0], kerstkamer:["Chocomel. Slagroom is op.",0], mandje:["Mandje. Alles erin.",0], sneeuwtuin:["Sneeuwtuin. Koud.",0], schilderijtjes:["Lijstjes. Eén hangt scheef.",0], kastje:["Kastje. Geen lijk.",0], groningen:["Kermis. Overleefd.",0], kringloop:["Kringloop. Alles moet weg.",0], wensen:["Wensen. Ze zijn binnen.",0], sinterklaas:["Sinterklaas. Eindelijk.",0]};
@@ -949,6 +973,7 @@ function tekenKalender(){
     <div class="wie-al">${S.leden.map(l=>pop(l,28).replace('class="pop"',`class="pop ${geopendDoor(l.id,demoDag)?'':'weg'}"`)).join("")}</div>
     <button class="bus ${post?'post':''}" id="bus" aria-label="Brievenbus${post?`, ${post} nieuw antwoord`:''}">${BUS}${post?`<span class="teller">${post}</span>`:""}</button>
   </div>
+  <button type="button" class="busbanner" id="busbanner">${BUS}<span class="bb-tekst"><span class="bb-kop">De brievenbus</span><span class="bb-sub">Een geheimpje voor mama Santa. Of een kerstwens. Post het.</span></span><span class="bb-pijl">›</span></button>
   <p class="samen">${iedereen?"Iedereen was er. Lantaarn aan.":`${al.length} van ${S.leden.length} geweest. De rest slaapt nog.`}</p>
   <p class="legenda">${ONLINE ? (VANDAAG?`Vandaag is het ${VANDAAG} december.`:"Op 1 december gaat het eerste raampje open. Nog even geduld!") : (echt?`Vandaag is het echt ${echt} december.`:"Het is nog geen december, dus de tijdreis staat aan.")}<br>Een rood stipje betekent dat er iets klaarligt. Tik op de brievenbus om zelf iets te posten.</p>`;
   if($("#stopvb")) $("#stopvb").onclick=stopVoorbeeld;
@@ -963,6 +988,7 @@ function tekenKalender(){
   $("#mand").onclick=toonMand;
   if($("#games")) $("#games").onclick=()=>{ const v=venster("Crazy Christmas Games", gamesHtml(gamesItem())); gamesKnoppen(v.podium); };
   $("#bus").onclick=()=>brievenbus("posten");
+  $("#busbanner").onclick=()=>brievenbus("posten");
   $("#tijd").oninput=e=>{ demoDag=+e.target.value; tekenKalender(); $("#tijd").focus(); };
   $$(".raam").forEach(b=>b.onclick=()=>openDag(+b.dataset.dag));
 }
@@ -1397,7 +1423,7 @@ function onthul(dag,nieuw,lijst){
       </div>`;}).join("") : `<p class="uitleg">Nog leeg. Griëtte is bezig. Niet opjagen.</p>`}
     </div>`;
   startbeelden(p); spotifyKnoppen(p); laadMedia(p); startFilms(p); bonKnoppen(p); uitjeKnoppen(p); gamesKnoppen(p); lootjeKnoppen(p, ()=>onthul(dag,false));
-  if(dag===25){ const d=document.createElement("div"); d.style.marginTop="18px"; d.innerHTML=dinerHtml(); p.appendChild(d); dinerKnoppen(d, ()=>onthul(dag,false)); }
+  if(dag===25 && KERSTDINER){ const d=document.createElement("div"); d.style.marginTop="18px"; d.innerHTML=dinerHtml(); p.appendChild(d); dinerKnoppen(d, ()=>onthul(dag,false)); }
 }
 
 /* ===== Kerstdiner: menu, taken, wensen, meenemen ===== */
@@ -1505,7 +1531,8 @@ function planKaart(x){
   const groep = Array.isArray(x.voor) && x.voor.length>1;
   return `<div class="pk ${x.voor==="alle"?"pk-alle":""} ${groep?"pk-groep":""}" data-pk="${x.id}" title="${esc((groep?"Voor "+voorNaam(x)+" · ":"")+(x.tekst||SOORTEN[x.soort]||"").slice(0,140))}">${groep?`<span class="pk-wie">👥 ${x.voor.length}</span>`:""}
     ${fn?`<img src="films/${fn}.jpg" alt="">`:`<span class="pk-icoon">${SOORTICOON[x.soort]||"✨"}</span>`}
-    <span class="pk-tekst">${fn&&SOORTICOON[x.soort]?SOORTICOON[x.soort]+" ":""}${esc(kort((x.tekst||SOORTEN[x.soort]||"").split("\n")[0]))}</span></div>`;
+    <span class="pk-tekst">${fn&&SOORTICOON[x.soort]?SOORTICOON[x.soort]+" ":""}${esc(kort((x.tekst||SOORTEN[x.soort]||"").split("\n")[0]))}</span>
+    ${x.spel?`<span class="pk-spel ${ONTGRENDEL.includes(x.spel)?"slot":""}" title="${esc(SPELLEN[x.spel]||"")}">${SPELICOON[x.spel]||""} ${esc((SPELLEN[x.spel]||"").split(/[ :(]/)[0])}</span>`:""}</div>`;
 }
 function planbordHtml(){
   const alle=[{id:"alle",naam:"Iedereen"},...S.leden], vd=ONLINE?VANDAAG:vandaagDag();
@@ -1600,8 +1627,11 @@ function bekijkItem(it){
   onthul(it.dag, false, [it]);
   const wie = it.voor==="alle" ? (S.leden.find(l=>!l.beheer)||S.leden[0]).id : Array.isArray(it.voor) ? it.voor[0] : it.voor;
   const balk = document.createElement("div"); balk.className="balk bekijkbalk";
-  balk.innerHTML = `<button type="button" class="knop" id="bk-aanpas">✏️ Aanpassen</button>
-    ${(it.voor==="alle" ? S.leden.map(l=>l.id) : Array.isArray(it.voor) ? it.voor : [it.voor]).map(id=>`<button type="button" class="knop licht bk-als" data-als="${id}">👀 ${esc(lid(id).naam)}</button>`).join("")}
+  const ontvangers = it.voor==="alle" ? S.leden.filter(l=>!l.beheer).map(l=>l.id) : Array.isArray(it.voor) ? it.voor : [it.voor];
+  balk.innerHTML = `<p class="bk-spel">Gaat open met: <b>${esc(spelLabel(it.spel||spelVan(it.dag)))}</b>${ONTGRENDEL.includes(it.spel)?" · ze moeten het eerst spelen":" · gewoon openmaken"}</p>
+    <button type="button" class="knop" id="bk-speel" data-als="${ontvangers[0]||wie}">▶ Speel het spelletje</button>
+    <button type="button" class="knop licht" id="bk-aanpas">✏️ Aanpassen</button>
+    ${ontvangers.length>1?ontvangers.map(id=>`<button type="button" class="knop licht bk-als" data-als="${id}">▶ Als ${esc(lid(id).naam)}</button>`).join(""):""}
     <button type="button" class="knop licht" id="bk-weg" style="color:var(--rood)">Weghalen</button>
     ${it.door==="concept"?`<span class="uitleg" style="flex-basis:100%">Concept: gemaakt op basis van Trello. Pas gerust aan.</span>`:""}`;
   V.podium.appendChild(balk);
@@ -1765,11 +1795,12 @@ function brievenbus(tab){
       <button role="tab" aria-selected="${tab==="mijn"}" data-tab="mijn">Mijn post${ongelezen()?` (${ongelezen()})`:""}</button>
       <button role="tab" aria-selected="${tab==="lootjes"}" data-tab="lootjes">Wensen 26/12</button>
       <button role="tab" aria-selected="${tab==="samen"}" data-tab="samen">Samen doen</button>
-      <button role="tab" aria-selected="${tab==="diner"}" data-tab="diner">Kerstdiner</button>
+      ${KERSTDINER?`<button role="tab" aria-selected="${tab==="diner"}" data-tab="diner">Kerstdiner</button>`:""}
     </div>
     ${tab==="posten"?`<form id="busform" style="display:grid;gap:10px;margin-top:12px">
-      <label>Wat wil je posten?<select id="ps">${Object.entries(POSTSOORT).map(([k,v])=>`<option value="${k}">${v}</option>`).join("")}</select></label>
+      <label>Wat wil je posten?<select id="ps">${POSTKEUZE.map(k=>`<option value="${k}">${POSTSOORT[k]}</option>`).join("")}</select></label>
       <label id="aanveld">Aan wie<select id="pa">${S.leden.filter(l=>l.id!==ik.id).map(l=>`<option value="${l.id}">${esc(l.naam)}</option>`).join("")}</select></label>
+      <div class="ideeen-chips" id="pidee" aria-label="Ideetjes"></div>
       <label>Je bericht<textarea id="pt" placeholder="Schrijf hier…"></textarea></label>
       <label id="fotoveld" hidden>Foto<input type="file" id="pf" accept="image/*"></label>
       <p class="uitleg" id="pu">Griëtte leest je briefje eerst, dan ligt het de volgende ochtend in hun raampje.</p>
@@ -1780,14 +1811,16 @@ function brievenbus(tab){
         ${p.antwoord?`<span class="antw"><b>Griëtte:</b> <span class="hand">${esc(p.antwoord)}</span></span>`:""}</div>`).join(""):'<p class="uitleg">Je hebt nog niets gepost.</p>'}</div>`:""}
     ${tab==="lootjes"?`<div style="margin-top:12px">${lootjeHtml()}</div>`:""}
     ${tab==="samen"?ideeenHtml():""}
-    ${tab==="diner"?`<div style="margin-top:12px">${dinerHtml()}</div>`:""}`;
+    ${tab==="diner"&&KERSTDINER?`<div style="margin-top:12px">${dinerHtml()}</div>`:""}`;
   v.podium.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{ v.lag.remove(); brievenbus(b.dataset.tab); });
   const herteken=()=>{ v.lag.remove(); brievenbus(tab); };
   lootjeKnoppen(v.podium, herteken); ideeKnoppen(v.podium, herteken); dinerKnoppen(v.podium, herteken);
   const f=$("#busform");
   if(f){
     const wissel=()=>{ const s=$("#ps").value; $("#aanveld").hidden=s!=="briefje"; $("#fotoveld").hidden=s!=="foto";
-      $("#pu").textContent={briefje:"Griëtte leest je briefje eerst, dan ligt het de volgende ochtend in hun raampje.",vraag:"Het antwoord vind je straks onder 'Mijn post'. Dan gaat het vlaggetje van de brievenbus omhoog.",foto:"Alle foto's worden op 25 december samen een stopmotion van de maand.",diner:"Griëtte ziet je wens en kiest daarmee het kerstmenu."}[s]; };
+      $("#pidee").innerHTML=(POSTIDEE[s]||[]).map(t=>`<button type="button" class="idee">${esc(t)}</button>`).join("");
+      $$("#pidee .idee").forEach(b=>b.onclick=()=>{ const ta=$("#pt"); ta.value=(ta.value?ta.value.trim()+"\n":"")+b.textContent+" "; ta.focus(); ta.setSelectionRange(ta.value.length,ta.value.length); });
+      $("#pu").textContent={geheim:"Alleen mama Santa leest het. Echt. Niemand anders.",wens:"Mama Santa leest je wens. Misschien komt hij uit. Misschien niet.",briefje:"Griëtte leest je briefje eerst, dan ligt het de volgende ochtend in hun raampje.",vraag:"Het antwoord vind je straks onder 'Mijn post'. Dan gaat het vlaggetje van de brievenbus omhoog.",foto:"Alle foto's worden op 25 december samen een stopmotion van de maand.",diner:"Griëtte ziet je wens en kiest daarmee het kerstmenu."}[s]; };
     $("#ps").onchange=wissel; wissel();
     f.onsubmit=async e=>{ e.preventDefault();
       const s=$("#ps").value, t=$("#pt").value.trim(), fl=$("#pf").files[0];
@@ -1843,7 +1876,7 @@ function tekenBeheer(){
       ${ingewisseld.length?`<h3 class="kapitaal" style="margin-top:8px">Ingewisselde bonnen</h3>${ingewisseld.map(x=>`<div class="regel"><div><b>${esc(lid(x.wie).naam)}</b> · ${esc(x.it.tekst)} <span class="uitleg">(${esc(x.op)})</span></div></div>`).join("")}`:""}
       
     </section>
-    <section class="paneel" data-tab="post"><h2>Kerstdiner 25 december</h2>
+    <section class="paneel" data-tab="post"><h2>Kerstdiner 25 december</h2>${KERSTDINER?"":`<p class="uitleg">Staat nu verborgen voor het gezin. Komt later terug, met een poll.</p>`}
       <label>Kerstmenu, één gang per regel (bijv. "Voorgerecht: tomatensoep")<textarea id="menu">${esc(S.menu)}</textarea></label>
       <div class="balk"><button class="knop klein" id="menuOpslaan" type="button">Menu opslaan</button></div>
       <h3 class="kapitaal">Wensen uit de brievenbus</h3>
@@ -1894,7 +1927,7 @@ function tekenBeheer(){
           <optgroup label="Sfeerfilmpjes">${Object.entries(FILMS).map(([k,v])=>`<option value="film:${k}">${v}</option>`).join("")}</optgroup>
           <optgroup label="Stopmotions">${Object.entries(CLIPS).map(([k,v])=>`<option value="stop:${k}">${v[0]}</option>`).join("")}</optgroup>
           <optgroup label="Zelf maken"><option value="eigen">Eigen foto's als stopmotion</option></optgroup></select></label>
-        <label>Hoe gaat het open<select id="spel">${Object.entries(SPELLEN).map(([k,v])=>`<option value="${k}" ${k===(beheerDag%2?"kras":"lintje")?"selected":""}>${v}</option>`).join("")}</select></label>
+        <label>Hoe gaat het open<select id="spel">${[["Gewoon openmaken",OPENMAKEN],["Spelletje om te ontgrendelen",ONTGRENDEL]].map(([g,l])=>`<optgroup label="${g}">${l.map(k=>`<option value="${k}" ${k===(beheerDag%2?"kras":"lintje")?"selected":""}>${spelLabel(k)}</option>`).join("")}</optgroup>`).join("")}</select></label>
         <label>Miniatuurtje in het raam<select id="mini">${Object.entries(MINIS).map(([k,v])=>`<option value="${k}">${v}</option>`).join("")}</select></label>
       </div>
       <div style="display:grid;gap:4px"><span class="uitleg" style="font-size:13px">Filmpje erbij<span id="filmgekozen"></span></span>
