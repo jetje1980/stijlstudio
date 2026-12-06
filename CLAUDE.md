@@ -34,3 +34,4 @@ Taal in code, commentaar en UI: Nederlands, informeel (je/jij).
 - `node tests/item-fotos.test.cjs` — meer foto's bij een stuk (zo gestyled, zoals ik het draag, detail).
 - `node tests/broek-schoen.test.mjs` — welke schoen onder welke broek, op de echte kast.
 - `node tests/namaken.test.mjs` — silhouet, stof en kleurverhouding van een beeld namaken uit de kast.
+- `node tests/stylingfotos.test.cjs` — je eigen stylingfoto's gaan mee naar de stylist, met de kosten erbij en een schakelaar.

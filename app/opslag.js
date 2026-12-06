@@ -37,6 +37,10 @@ export const leeg = () => ({
   kennis: [],         // jouw screenshots en notities
   inspo: [],          // inspiratiebeelden met bevestigde analyse
   gekocht: [],
+  // Keuzes die geld kosten staan hier, zodat je ze kunt uitzetten. Je
+  // stylingfoto's meesturen naar de stylist staat aan: zij vroeg erom, en bij
+  // de knop staat wat het kost.
+  instel: { stylingfotos: true },
 });
 
 let staat = leeg();
