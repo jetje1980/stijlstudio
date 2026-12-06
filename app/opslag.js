@@ -3,8 +3,8 @@
 // hier staan alleen jouw aanpassingen daarop.
 
 import { BASIS, SLEUTEL as PUBLIEK, token, ingelogd, start as startInloggen,
-         stuurLink, uitloggen, wie, haalGebruiker } from './inloggen.js';
-export { stuurLink, uitloggen, wie, haalGebruiker, ingelogd };
+         stuurLink, verifieerCode, uitloggen, wie, haalGebruiker } from './inloggen.js';
+export { stuurLink, verifieerCode, uitloggen, wie, haalGebruiker, ingelogd };
 
 const SLEUTEL = 'stijlstudio-v2';
 // Ingelogd? Dan praat de app rechtstreeks met de tabel, met jouw eigen token.
