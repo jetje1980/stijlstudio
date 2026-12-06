@@ -180,6 +180,39 @@ async function nieuweApp(b, poort, lokaal) {
     await p.close();
   }
 
+  // 6b. Het gewoonste geval van allemaal: je hebt net gesynchroniseerd, dus
+  //     beide kanten zijn precies gelijk. Dan moet een nieuw stuk er vanzelf
+  //     heen. Dit ging mis: gelijk is niet "nieuwer", dus viel het in het
+  //     vangnet voor twee uiteengelopen versies en stond de sync stil.
+  {
+    const zelfdeTijd = 1765000000000;
+    const poort = maakPoort(staat(146, zelfdeTijd));
+    const { p } = await nieuweApp(b, poort, { staat: staat(146, zelfdeTijd), ww: 'ww' });
+    await p.waitForTimeout(1500);
+    const sy = await p.evaluate(async () => (await import('/app/opslag.js')).syncStatus);
+    ok(sy === 'gesynchroniseerd', 'allebei gelijk heet gewoon gesynchroniseerd', sy);
+    const voor = poort.schrijfacties;
+    await p.evaluate(async () => {
+      const o = await import('/app/opslag.js');
+      o.bij(s => { s.nieuw.push({ id: 'nieuw-stuk', naam: 'Roze Puma' }); });
+    });
+    await p.waitForTimeout(2500);
+    ok(poort.schrijfacties > voor, 'een nieuw stuk gaat vanzelf naar de opslag', String(poort.schrijfacties));
+    ok(/nieuw-stuk/.test(poort.waarde || ''), 'en staat er ook echt in',
+      (poort.waarde || '').slice(0, 80));
+    // En weghalen net zo goed.
+    const voor2 = poort.schrijfacties;
+    await p.evaluate(async () => {
+      const o = await import('/app/opslag.js');
+      o.bij(s => { s.weg.push('it-0'); });
+    });
+    await p.waitForTimeout(2500);
+    ok(poort.schrijfacties > voor2, 'en een stuk weghalen ook', String(poort.schrijfacties));
+    ok(/it-0/.test(JSON.parse(poort.waarde || '{}').weg ? JSON.stringify(JSON.parse(poort.waarde).weg) : ''),
+      'het weggehaalde stuk staat als weggehaald in de opslag');
+    await p.close();
+  }
+
   // 7. Zonder wachtwoord zegt de app eerlijk waar je staat.
   {
     const poort = maakPoort(staat(146, 1761650721338));
