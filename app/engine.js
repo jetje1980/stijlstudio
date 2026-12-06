@@ -2,6 +2,7 @@
 // sfeer, wensen en weer. Alles wat hier gebeurt is na te rekenen, dus elke
 // outfit komt echt uit de kast en houdt zich aan wat je koos.
 import { info, herken, METHODEN, ZWAAR } from './kleur.js';
+import { keur as keurBroekSchoen } from './broek-schoen.js';
 
 export const ROLLEN_KLEDING = ['boven', 'onder', 'heel', 'laag', 'jas'];
 
@@ -226,6 +227,17 @@ export function controleer(o, rapport, ctx = {}) {
     else problemen.push({ regel: 'prints', tekst: 'Meer dan één print (' + prints.map(i => i.print).join(' + ') + ').' + (mix ? ' ' + mix.waarom : '') });
   }
 
+  // Welke schoen onder welke broek: stylingtheorie, dus binnen je rapport en
+  // nooit erboven. Weten we de snit of de lengte van de broek niet, dan zegt
+  // broek-schoen.js niets, en staat er hier dus ook niets.
+  for (const r of keurBroekSchoen(onder, o.slots.schoen)) {
+    if (r.soort === 'tip') tips.push(r.tekst);
+    // Altijd zacht: dit is stylingtheorie en die blokkeert geen outfit. Het
+    // staat erbij en weegt mee in de score; je rapport beslist.
+    else problemen.push({ regel: 'broek-schoen', zacht: true, weeg: r.weeg,
+      tekst: r.tekst + (r.twijfel ? ' ' + r.twijfel : '') });
+  }
+
   const texturen = new Set(kleding.map(i => i.textuur));
   // (een set is één stof; dan maakt een jas, tas of schoen het contrast)
   if ((o.kleur.methode === 'mono' || o.kleur.methode === 'neutraal') && texturen.size < 2 && kleding.length >= 2 && !isSet)
@@ -401,7 +413,11 @@ export function score(o, ctx) {
   const kleding = o.items.filter(i => ROLLEN_KLEDING.includes(i.rol));
   s += METHODE_WAARDE[o.kleur.methode] || 0;
   if (!o.check.ok) s -= 20;
-  s -= o.check.problemen.filter(p => p.zacht).length * 3;
+  // Een zacht probleem mag zijn eigen gewicht meebrengen. Een regel waar de
+  // stylisten het onderling niet over eens zijn hoort lichter te wegen dan een
+  // regel uit je rapport, anders duwt één betwist punt hele groepen stukken uit
+  // je voorstellen. Zonder gewicht blijft het 3, zoals het was.
+  s -= o.check.problemen.filter(p => p.zacht).reduce((n, p) => n + (p.weeg || 3), 0);
 
   // soepel + stevig
   const tex = new Set(kleding.map(i => i.textuur));

@@ -2,6 +2,8 @@
 // zeggen waarom iets werkt. Het rapport gaat mee als korte, gecachte
 // systeemtekst, zodat je dat niet bij elke vraag opnieuw betaalt.
 
+import { opdracht as broekSchoenOpdracht } from './broek-schoen.js';
+
 const EIND = 'https://osuqtfsxmquwqsbgzlqn.supabase.co/functions/v1/claude';
 // Wat de proxy toestaat (supabase/functions/claude/index.ts). Kijken (labels,
 // inspiratie) doet Haiku 5.5: ruim twintig keer goedkoper dan Sonnet, en jij
@@ -21,6 +23,9 @@ export function zetRapport(r) {
     ...r.regels.map(x => `- ${x.titel}: ${x.tekst}`),
     ...r.secties.map(s => `- ${s.titel}: ${(s.intro ? s.intro + ' ' : '') + s.punten.join('; ')}`),
     'Rangorde: eerst dit rapport, dan algemene stylingtheorie, dan trends (noem die als trend).',
+    // Dezelfde regels die de app zelf toepast, zodat de stylist niet iets
+    // anders vindt over dezelfde outfit. Eén bron.
+    broekSchoenOpdracht(),
     'Antwoord in het Nederlands, informeel (je/jij), kort. Verzin niets over pasvorm dat je niet kunt zien.',
   ].join('\n');
 }

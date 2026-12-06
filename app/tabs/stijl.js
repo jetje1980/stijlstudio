@@ -7,6 +7,8 @@ import { inspiratie } from './inspo.js';
 import { detail as itemDetail } from './kast.js';
 import { exporteer, wachtwoord, zetWachtwoord, probeerSync, syncStatus,
          duwNaarOpslag, haalUitOpslag, laatSyncenToe } from '../opslag.js';
+import { REGELS as BS_REGELS, BRONNEN as BS_BRONNEN, KENMERK_NAAM as BS_KENMERK,
+         VORM_NAAM } from '../broek-schoen.js';
 
 let deel = 'rapport';
 const DELEN = [['rapport', 'Rapport'], ['kleur', 'Kleur'], ['inspiratie', 'Inspiratie'], ['kennis', 'Kennis'], ['smaak', 'Jouw smaak']];
@@ -36,6 +38,7 @@ function rapport(el, app) {
     <h2>Regels</h2>
     ${r.regels.map(x => `<div class="kaart"><b>${esc(x.titel)}</b><p class="klein" style="margin:4px 0 0">${esc(x.tekst)}</p></div>`).join('')}
     ${r.secties.map(s => `<h3>${esc(s.titel)}</h3>${s.intro ? `<p>${esc(s.intro)}</p>` : ''}<ul class="tips">${s.punten.map(p => `<li>${esc(p)}</li>`).join('')}</ul>`).join('')}
+    ${broekSchoenHtml()}
     ${basisHtml(app)}
     <div class="kaart" style="margin-top:16px"><b>Oefentip</b><p class="waarom">${esc(r.oefentip)}</p>
       <a class="knop licht" href="#outfits/maak">Kies een gekleurd stuk →</a></div>
@@ -50,6 +53,35 @@ function rapport(el, app) {
     if (p) { zetKeuze({ anker: [p.dataset.probeerStuk] }); location.hash = '#outfits/maak'; return; }
     const t = e.target.closest('[data-item]'); if (t) { e.preventDefault(); itemDetail(app, t.dataset.item); }
   });
+}
+
+// Welke schoen onder welke broek, om zelf na te lezen. De app past het toe
+// onder je outfits; hier staat wát hij toepast en waar het op rust. Met de
+// bronnen erbij, zodat je zelf kunt zien of je het ermee eens bent.
+function broekSchoenHtml() {
+  const perVorm = {};
+  for (const r of BS_REGELS) {
+    for (const v of (r.vormen || ['elke broek'])) (perVorm[v] ||= []).push(r);
+  }
+  const teken = { nee: '✗', tip: '✓', let: '~' };
+  const klas = { nee: 'bs-nee', tip: 'bs-ja', let: 'bs-let' };
+  return `<h3>Broek en schoen</h3>
+    <p class="sub">Alles hieronder werkt op één ding: wat doet de schoen met de lijn van de broek?
+      Een broek met volume brengt zelf al massa mee. Een schoen die daar massa bij doet maakt het
+      onderstuk zwaar; een schoen die de lijn versmalt of je voet open laat, snijdt het af.
+      Dit is stylingtheorie, dus het blokkeert nooit een outfit — je rapport beslist.</p>
+    ${Object.entries(perVorm).map(([v, rs]) => `<div class="kaart">
+      <b>${esc(VORM_NAAM[v] || v)}</b>
+      ${rs.map(r => `<p class="klein bs-regel ${klas[r.soort]}" style="margin:6px 0 0">
+        <span class="bs-teken">${teken[r.soort]}</span>
+        <b>${esc(BS_KENMERK[r.kenmerk] || r.kenmerk)}</b>${r.kort ? ' <span class="bs-mits">bij een cropped broek</span>' : ''}${r.langeZoom ? ' <span class="bs-mits">bij een broek op lengte</span>' : ''}<br>
+        ${esc(r.tekst)}${r.twijfel ? `<br><span class="bs-mits">${esc(r.twijfel)}</span>` : ''}</p>`).join('')}
+    </div>`).join('')}
+    <details><summary class="klein">Waar dit op rust — ${BS_BRONNEN.length} bronnen, najaar/winter 2026</summary>
+      <p class="klein">Nagezocht in december 2026. Een deel is stylingadvies van winkels en blogs,
+        dus geen wet. Waar de bronnen het oneens zijn, staat dat bij de regel.</p>
+      ${BS_BRONNEN.map(b => `<p class="klein" style="margin:6px 0"><a href="${esc(b.url)}" target="_blank" rel="noopener">${esc(b.naam)}</a><br>
+        <span class="bs-mits">${esc(b.wat)}</span></p>`).join('')}</details>`;
 }
 
 // Robins basisgarderobe: haar voorbeeldfoto, wat je ervan hebt, en "probeer".

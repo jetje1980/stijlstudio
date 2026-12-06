@@ -220,3 +220,12 @@ label.lab { display: block; font-size: 12px; letter-spacing: .1em; text-transfor
 .stuk-rij img, .stuk-rij .leeg { width: 38px; height: 48px; object-fit: cover; border-radius: 6px; flex: none; display: grid; place-items: center; }
 .stuk-rij .keer { margin-left: auto; color: var(--zacht); font-size: 13px; }
 .nieuwe-versie { position: fixed; left: 16px; right: 16px; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 50; border: 0; border-radius: var(--r); padding: 12px 14px; background: var(--tekst); color: var(--bg); font: inherit; }
+
+/* Broek en schoen: do's en don'ts per broeksoort, met een teken dat je in één
+   blik ziet en pas daarna de uitleg. */
+.bs-regel { padding-left: 20px; position: relative; }
+.bs-teken { position: absolute; left: 0; top: 0; }
+.bs-ja .bs-teken { color: var(--goed); }
+.bs-nee .bs-teken { color: var(--accent); }
+.bs-let .bs-teken { color: #b08a2e; }
+.bs-mits { color: var(--zacht); }
