@@ -3721,5 +3721,26 @@
   "foto": "https://res.cloudinary.com/dhggari0g/image/upload/v1789065270/griette-wardrobe/griette-wardrobe/griette_custom-1789065266950.jpg",
   "beschrijving": "olijfgroen/khaki, oversized top met wijde bermuda, zware katoenen sweatstof, schoudervulling, plooien voor",
   "nagekeken": false
+ },
+ {
+  "id": "puma-club-roze",
+  "naam": "Puma Club roze suède",
+  "soort": "sneakers",
+  "rol": "schoen",
+  "kleur": [
+   "oudroze",
+   "bordeaux"
+  ],
+  "print": null,
+  "textuur": "suède",
+  "materiaal": "suède",
+  "pasvorm": "recht",
+  "warmte": 2,
+  "formeel": 1,
+  "comfort": 5,
+  "seizoen": "altijd",
+  "foto": "",
+  "beschrijving": "zacht oudroze suède met een bordeaux formstripe, laag en slank model, dunne gumzool, gouden Puma-opdruk",
+  "nagekeken": false
  }
 ]

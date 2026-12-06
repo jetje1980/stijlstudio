@@ -2,7 +2,15 @@
 // telefoon en laptop hetzelfde zien. De kast zelf komt uit data/kast.json;
 // hier staan alleen jouw aanpassingen daarop.
 
+import { BASIS, SLEUTEL as PUBLIEK, token, ingelogd, start as startInloggen,
+         stuurLink, uitloggen, wie, haalGebruiker } from './inloggen.js';
+export { stuurLink, uitloggen, wie, haalGebruiker, ingelogd };
+
 const SLEUTEL = 'stijlstudio-v2';
+// Ingelogd? Dan praat de app rechtstreeks met de tabel, met jouw eigen token.
+// Row level security laat je dan alleen je eigen rijen zien. Dat is de weg
+// zonder wachtwoord.
+const TABEL = BASIS + '/rest/v1/stijlstudio_data';
 // Synchroniseren gaat via de poortwachter (Supabase-functie griette-prive),
 // met een wachtwoord dat alleen op dit toestel en op de server staat. De
 // tabel zelf staat open voor wie de publieke sleutel uit de pagina haalt; daar
@@ -12,6 +20,27 @@ const WW = 'stijlstudio-wachtwoord';
 
 export function wachtwoord() { try { return localStorage.getItem(WW) || ''; } catch (e) { return ''; } }
 export function zetWachtwoord(w) { try { w ? localStorage.setItem(WW, w) : localStorage.removeItem(WW); } catch (e) {} }
+
+// Online lezen en schrijven als je ingelogd bent. Geen wachtwoord nodig: je
+// token zegt wie je bent, en de database laat alleen jouw eigen rijen door.
+async function viaLogin(actie, extra = {}) {
+  const t = await token();
+  if (!t) return null;
+  const koppen = { apikey: PUBLIEK, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' };
+  if (actie === 'lees') {
+    const r = await fetch(`${TABEL}?key=eq.${encodeURIComponent(SLEUTEL)}&select=value&limit=1`, { headers: koppen });
+    if (!r.ok) throw new Error('lezen gaf ' + r.status);
+    const rijen = await r.json();
+    return { value: rijen && rijen[0] ? rijen[0].value : null };
+  }
+  const r = await fetch(TABEL, {
+    method: 'POST',
+    headers: { ...koppen, Prefer: 'resolution=merge-duplicates,return=minimal' },
+    body: JSON.stringify({ key: SLEUTEL, value: extra.value, updated_at: new Date().toISOString() }),
+  });
+  if (!r.ok) throw new Error('opslaan gaf ' + r.status + ': ' + (await r.text()).slice(0, 120));
+  return { ok: true };
+}
 
 async function poort(actie, extra = {}) {
   const r = await fetch(POORT, {
@@ -83,12 +112,15 @@ export async function laad() {
     const lokaal = JSON.parse(localStorage.getItem(SLEUTEL) || 'null');
     if (lokaal) staat = { ...leeg(), ...lokaal };
   } catch (e) { /* lege of geblokkeerde opslag: verder met leeg */ }
-  if (!wachtwoord()) {
-    syncStatus = 'alleen op dit toestel — nog geen wachtwoord';
+  // Net teruggekomen van een inloglink? Die wordt hier opgevangen.
+  const link = startInloggen();
+  if (link && link.fout) syncStatus = link.fout;
+  if (!ingelogd() && !wachtwoord()) {
+    syncStatus = link && link.fout ? link.fout : 'alleen op dit toestel — nog niet ingelogd';
     return staat;
   }
   try {
-    const d = await poort('lees');
+    const d = (await viaLogin('lees')) || (await poort('lees'));
     const ver = d.value && JSON.parse(d.value);
     opslagKant = { tel: telStaat(ver), staat: ver };
     if (ver && ver.bijgewerkt > (staat.bijgewerkt || 0)) {
@@ -98,9 +130,11 @@ export async function laad() {
       syncStatus = 'gesynchroniseerd';
     } else if (!ver) {
       // Er staat nog niets: dan valt er niets te verliezen en mag dit toestel
-      // gewoon leidend zijn.
+      // gewoon leidend zijn. Maar nog niet "gesynchroniseerd" noemen — dat is
+      // pas waar als er ook echt iets is weggeschreven. Zo zie je het meteen
+      // als de database nog niet klaarstaat voor inloggen.
       mogenDuwen = true;
-      syncStatus = 'gesynchroniseerd';
+      syncStatus = 'nog niets online — je eerste wijziging zet hem erop';
     } else if ((staat.bijgewerkt || 0) > (ver.bijgewerkt || 0) && gelijkeAfkomst(staat, ver)) {
       // Dit toestel is nieuwer en de opslag is een eerdere versie hiervan:
       // normaal doorwerken, de volgende wijziging gaat gewoon omhoog.
@@ -124,14 +158,15 @@ export const magAutomatischSyncen = () => mogenDuwen;
 export function laatSyncenToe() { mogenDuwen = true; }
 
 async function stuurNaarSupabase() {
-  if (!wachtwoord()) return;
+  if (!ingelogd() && !wachtwoord()) return;
   if (!mogenDuwen) {
     syncStatus = 'nog niet gekoppeld — kies eerst welke kant leidt';
     luisteraars.forEach(l => l(staat));
     return;
   }
   try {
-    await poort('schrijf', { value: JSON.stringify(staat) });
+    const online = { value: JSON.stringify(staat) };
+    if (!(await viaLogin('schrijf', online))) await poort('schrijf', online);
     syncStatus = 'gesynchroniseerd';
   } catch (e) { syncStatus = 'sync: ' + e.message; }
   luisteraars.forEach(l => l(staat));
@@ -159,7 +194,7 @@ export function telStaat(s) {
 // Wat er in de opslag staat ophalen zónder het toe te passen. Kijken mag altijd;
 // overschrijven is een keuze die jij maakt.
 export async function bekijkOpslag() {
-  const d = await poort('lees');
+  const d = (await viaLogin('lees')) || (await poort('lees'));
   const ver = d.value ? JSON.parse(d.value) : null;
   opslagKant = { tel: telStaat(ver), staat: ver };
   return opslagKant;
@@ -183,7 +218,8 @@ export async function probeerSync() {
 
 // Jouw toestel naar de opslag. Expliciet, want dit overschrijft wat daar staat.
 export async function duwNaarOpslag() {
-  await poort('schrijf', { value: JSON.stringify(staat) });
+  const online = { value: JSON.stringify(staat) };
+  if (!(await viaLogin('schrijf', online))) await poort('schrijf', online);
   syncStatus = 'gesynchroniseerd';
   opslagKant = { tel: telStaat(staat), staat: staat };
   luisteraars.forEach(l => l(staat));

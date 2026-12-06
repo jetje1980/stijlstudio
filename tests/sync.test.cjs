@@ -51,6 +51,11 @@ async function nieuweApp(b, poort, lokaal) {
     } catch (e) {}
   }, [lokaal.staat || '', lokaal.ww || '']);
   await p.goto('http://127.0.0.1:8771/#stijl/kennis');
+  // Het wachtwoord is nu de terugvaloptie en zit in een dichtgeklapt vak:
+  // inloggen met een mailtje staat voorop. Hier gaat het om die oude weg, dus
+  // eerst openklappen.
+  await p.waitForSelector('#ww', { state: 'attached', timeout: 15000 });
+  await p.evaluate(() => { const d = document.querySelector('#ww').closest('details'); if (d) d.open = true; });
   await p.waitForSelector('#ww', { timeout: 15000 });
   return { p, errs };
 }
@@ -181,8 +186,8 @@ async function nieuweApp(b, poort, lokaal) {
     const { p } = await nieuweApp(b, poort, { staat: staat(3, Date.now()) });
     const sy = await p.evaluate(async () => (await import('/app/opslag.js')).syncStatus);
     ok(/alleen op dit toestel/.test(sy), 'status: alleen op dit toestel', sy);
-    ok(/nog geen wachtwoord/.test(sy), 'met de reden erbij', sy);
-    const uitleg = await p.$eval('.kaart:has(#ww)', x => x.textContent);
+    ok(/nog niet ingelogd/.test(sy), 'met de reden erbij', sy);
+    const uitleg = await p.$eval('details:has(#ww)', x => x.textContent);
     ok(/niet meer\?/.test(uitleg) || /niet terug te halen/.test(uitleg), 'en hoe je een nieuw wachtwoord instelt', uitleg.slice(0, 200));
     ok(/niets mee kwijt/.test(uitleg), 'met de belofte dat je er niets mee kwijtraakt', uitleg.slice(0, 400));
     await p.close();
