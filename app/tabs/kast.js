@@ -5,6 +5,7 @@ import { esc, $, $$, tegel, stip, foto, blad, melding, datum, chips, verklein, u
 import { formulier, koppel, leesFormulier } from '../labels.js';
 import { labelsVoorFoto } from '../ai.js';
 import { syncStatus } from '../opslag.js';
+import { broekenBij, schoenenBij } from '../broek-schoen.js';
 
 const ROLLEN = [['', 'Alles'], ['boven', 'Boven'], ['onder', 'Onder'], ['heel', 'Jurk & set'], ['laag', 'Laagjes'], ['jas', 'Jassen'], ['schoen', 'Schoenen'], ['tas', 'Tassen'], ['accessoire', 'Accessoires']];
 const TAILLE = { hoog: 'hoge taille', midden: 'middelhoge taille', laag: 'lage taille' };
@@ -122,6 +123,40 @@ function regelExtraFotos(b, app, id, opnieuw) {
   });
 }
 
+// ── WELKE BROEKEN BIJ DEZE SCHOEN, EN OMGEKEERD ──────────────────────────────
+// "bij mijn New Balance sneakers welke broeken daarbij kunnen. Bij mijn Adidas
+//  en bij mijn Puma sneakers. Daarvan wil ik ook precies weten welke jeans wel
+//  en niet daarbij past."
+//
+// Dezelfde regels als onder je outfits, maar van dit stuk uit. Gegroepeerd op
+// de reden: anders staat er dertig keer dezelfde zin onder elkaar.
+function bsBijHtml(i, kast) {
+  const r = i.rol === 'schoen' ? broekenBij(i, kast) : schoenenBij(i, kast);
+  if (!r) return '';
+  const groep = (lijst, teken, klasse, kop) => lijst.map(g => `<div class="kaart bs-regel ${klasse}" style="margin-top:6px">
+    <span class="bs-teken">${teken}</span>
+    <b>${esc(kop)} (${g.stukken.length})</b>
+    <p class="klein" style="margin:3px 0 5px">${esc(g.waarom)}${g.twijfel ? ' <span class="bs-mits">' + esc(g.twijfel) + '</span>' : ''}</p>
+    <div class="chips wrap">${g.stukken.map(s => `<button class="chip" data-item="${esc(s.id)}" type="button">${esc(s.naam)}</button>`).join('')}</div></div>`).join('');
+
+  const watIk = i.rol === 'schoen'
+    ? `Deze schoen leest als <b>${esc(r.kenmerkNamen.join(' + ')) || 'geen duidelijk kenmerk'}</b>.`
+    : `Deze broek leest als <b>${esc(r.vormNaam || 'geen duidelijke vorm')}</b>${r.kort ? ', en cropped' : ''}.`;
+  const niets = i.rol === 'schoen' && !r.kenmerkNamen.length;
+
+  return `<h3>${i.rol === 'schoen' ? 'Welke broeken hierbij' : 'Welke schoenen hierbij'}</h3>
+    <p class="klein" style="margin:0 0 6px">${watIk}${niets ? ' Dan kan ik hier niets over zeggen — vul de beschrijving aan bij Labels aanpassen.' : ''}
+      Dit is stylingtheorie: het blokkeert nooit een outfit, je rapport beslist.</p>
+    ${groep(r.nee, '✗', 'bs-nee', 'Werkt niet')}
+    ${groep(r.let, '~', 'bs-let', 'Kan, met een voorwaarde')}
+    ${groep(r.advies, '~', 'bs-let', 'Let op')}
+    ${groep(r.ja, '✓', 'bs-ja', 'Werkt')}
+    ${r.neutraal.length ? `<div class="kaart" style="margin-top:6px"><b>Geen regel tegen (${r.neutraal.length})</b>
+      <p class="klein" style="margin:3px 0 5px">Hier zegt geen van de regels iets over. Dat is iets anders dan "goed": het betekent dat ik er niets over weet.</p>
+      <div class="chips wrap">${r.neutraal.map(s => `<button class="chip" data-item="${esc(s.id)}" type="button">${esc(s.naam)}</button>`).join('')}</div></div>` : ''}
+    ${(r.buitenBereik || []).length ? `<p class="klein">Over je rokken en shorts (${r.buitenBereik.length}) zeggen deze regels niets: ze gaan over broekpijpen — waar de zoom ophoudt en hoeveel volume er langs je been zit.</p>` : ''}`;
+}
+
 export function detail(app, id, klaar) {
   const i = app.item(id);
   if (!i) return;
@@ -156,6 +191,7 @@ export function detail(app, id, klaar) {
       ${maatje ? `<dt>Set</dt><dd>met ${esc(maatje.naam)}</dd>` : ''}
     </dl>
     ${rapportZegt.length ? `<h3>Je rapport zegt</h3><ul class="tips">${rapportZegt.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
+    ${bsBijHtml(i, app.kast())}
     <div class="rij" style="margin-top:16px">
       <button class="knop" data-a="maak" type="button">Outfit hiermee</button>
       <button class="knop licht" data-a="vandaag" type="button">Vandaag aan</button>

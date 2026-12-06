@@ -87,6 +87,9 @@ export const KENMERK_NAAM = {
 
 // `nee` = dit werkt niet, en waarom. `let` = het kan, maar er zit een
 // voorwaarde aan of de bronnen zijn het oneens. `tip` = dit is juist goed.
+// `advies` = iets om op te letten, maar het hangt af van iets dat niet in je
+// labels staat (zoals waar de zoom ophoudt), dus het kost geen punten en het
+// hoort niet bij "werkt".
 //
 // Geen van de drie blokkeert een outfit: dit is stylingtheorie, en die werkt
 // binnen je rapport. Alleen een rapportregel haalt een outfit eruit. Je ziet
@@ -111,7 +114,7 @@ export const REGELS = [
   // Advies, geen aftrek: of deze broek écht tot de voet komt staat niet in de
   // labels. Als aftrek duwde deze regel al haar gewone sneakers uit de
   // voorstellen, en dat is te veel gewicht voor iets wat ik niet weet.
-  { id: 'lang-slank', soort: 'tip', vormen: ['wijd', 'pantalon'], langeZoom: true,
+  { id: 'lang-slank', soort: 'advies', vormen: ['wijd', 'pantalon'], langeZoom: true,
     kenmerk: 'sneaker', zonder: 'grof',
     tekst: 'Valt deze broek op lengte, dan slokt hij een vlakke, slanke sneaker op: er blijft stof op je voet liggen. Óf de zoom een paar centimeter korter, óf een schoen met wat hoogte eronder.' },
 
@@ -141,6 +144,62 @@ export function keur(broek, schoen) {
     if (r.langeZoom && (kort || !broek || !['jeans', 'broek', 'pantalon', 'legging'].includes(broek.soort))) return false;
     return true;
   });
+}
+
+// ── WELKE BROEKEN BIJ DEZE SCHOEN (EN OMGEKEERD) ─────────────────────────────
+// "bij mijn New Balance sneakers welke broeken daarbij kunnen. Bij mijn Adidas
+//  en bij mijn Puma sneakers. Daarvan wil ik ook precies weten welke jeans wel
+//  en niet daarbij past."
+//
+// Dezelfde regels, maar dan van de schoen uit. Drie bakjes: werkt, kan met een
+// voorwaarde, en werkt niet — elk met de reden erbij. Een broek waar geen
+// enkele regel iets over zegt komt in "geen regel tegen": dat is iets anders
+// dan "goed", en het is eerlijker om dat zo te noemen.
+// Deze regels gaan over broekpijpen: waar de zoom ophoudt en hoeveel volume er
+// langs je been zit. Een rok heeft geen pijp, en een short houdt ver boven de
+// enkel op — daar zeggen de bronnen niets over, dus zeg ik er ook niets over.
+const BROEKSOORTEN = ['jeans', 'broek', 'pantalon', 'legging'];
+export const isBroekpijp = i => i && i.rol === 'onder' && BROEKSOORTEN.includes(i.soort);
+
+// Gegroepeerd op regel, niet per stuk. Anders staan er dertig keer dezelfde
+// reden onder elkaar: wat je wil weten is "deze grove zool wringt met je wijde
+// broeken" en dan welke dat zijn.
+function sorteer(paren) {
+  const bakjes = { ja: new Map(), let: new Map(), nee: new Map(), advies: new Map() };
+  const neutraal = [];
+  const eerste = (regels, soort) => regels.filter(r => r.soort === soort)[0];
+  for (const { stuk, regels } of paren) {
+    // Volgorde van zwaarte: werkt niet, voorwaarde, let op, werkt.
+    const r = eerste(regels, 'nee') || eerste(regels, 'let') || eerste(regels, 'advies') || eerste(regels, 'tip');
+    if (!r) { neutraal.push(stuk); continue; }
+    const bak = r.soort === 'nee' ? 'nee' : r.soort === 'let' ? 'let' : r.soort === 'advies' ? 'advies' : 'ja';
+    const g = bakjes[bak].get(r.id) || { regel: r.id, waarom: r.tekst, twijfel: r.twijfel || '', stukken: [] };
+    g.stukken.push(stuk);
+    bakjes[bak].set(r.id, g);
+  }
+  const lijst = m => [...m.values()].sort((a, b) => b.stukken.length - a.stukken.length);
+  return { ja: lijst(bakjes.ja), let: lijst(bakjes.let), nee: lijst(bakjes.nee),
+    advies: lijst(bakjes.advies), neutraal };
+}
+
+// Per broek in de kast wat deze schoen ermee doet.
+export function broekenBij(schoen, kast) {
+  if (!schoen || schoen.rol !== 'schoen') return null;
+  const kenmerken = schoenKenmerken(schoen);
+  const broeken = (kast || []).filter(isBroekpijp);
+  const anders = (kast || []).filter(i => i.rol === 'onder' && !isBroekpijp(i));
+  return { ...sorteer(broeken.map(b => ({ stuk: b, regels: keur(b, schoen) }))),
+    kenmerken, kenmerkNamen: kenmerken.map(k => KENMERK_NAAM[k] || k),
+    buitenBereik: anders, aantal: broeken.length };
+}
+
+// En omgekeerd: per schoen wat deze broek ermee doet.
+export function schoenenBij(broek, kast) {
+  if (!isBroekpijp(broek)) return null;
+  const schoenen = (kast || []).filter(i => i.rol === 'schoen');
+  const vorm = broekVorm(broek);
+  return { ...sorteer(schoenen.map(s => ({ stuk: s, regels: keur(broek, s) }))),
+    vorm, vormNaam: VORM_NAAM[vorm] || '', kort: broekKort(broek), aantal: schoenen.length };
 }
 
 // Dezelfde regels als tekst voor de stylist, zodat de AI niet iets anders

@@ -160,17 +160,26 @@ export async function inspoAnalyse(beeld) {
  "silhouet":{"volume":"boven|onder|beide|geen","taille":true|false,"lijn":"A|V|X|O|recht","kort":true|false,"uitleg":"1 korte zin over de verhoudingen"},
  "stof":{"contrast":"soepel tegen stevig|alles soepel|alles stevig|gemengd|niet te zien","families":["welke texturen je ziet"],"uitleg":"1 korte zin"},
  "kleurverdeling":[{"kleur":"kleurnaam uit de lijst","deel":percentage van het beeld dat deze kleur vult}],
+ "kleurNotities":"alleen als een kleur moeilijk te zien is: welk stuk, en waarom je twijfelt",
  "sferen":["cosy|parisienne|street|klassiek|vrouwelijk"],
  "stoerLief":null|"stoer"|"lief"|"contrast",
  "printMix":true|false,
  "ideeen":["max 4 korte stylingideeën die je eruit haalt, bv. 'gouden kettingen gelaagd over een shirt'"]}
-Kijk voor silhouet, stof en kleurverdeling naar het TOTAALBEELD, niet naar losse stukken:
+DE KLEUR PER STUK IS HET BELANGRIJKSTE. Geef voor ELK stuk dat je ziet de kleur, ook voor een pet,
+een tas, een riem, een sjaal en de schoenen. Eén kleur als het stuk één kleur is; twee als er echt
+een tweede kleur in zit, met de kleur die het meest voert als eerste. Kijk naar de kleur van het
+stuk zelf, niet naar wat het licht ervan maakt. Weet je een kleur echt niet, laat "kleur" dan leeg
+en zeg in "kleurNotities" bij welk stuk en waarom — dat is beter dan een kleur die er niet is.
+Uit die kleuren per stuk reken ik zelf de verhouding en de kleurfamilies uit; daar hoef jij niets
+voor te schatten.
+
+Kijk voor silhouet en stof naar het TOTAALBEELD, niet naar losse stukken:
 - silhouet: waar zit het volume, blijft de taille zichtbaar, en welke lijn geeft dat samen.
 - stof: staat er iets soepels tegenover iets stevigs, of is alles van dezelfde soort.
-- kleurverdeling: welk deel van het beeld vult elke kleur, bij elkaar ongeveer 100. Alleen de
-  kleding en accessoires, niet de achtergrond, het haar of de huid. Dit is waar de verhouding uit
-  komt (wat voert, wat steunt, wat is accent), dus schat het zo eerlijk als je kunt.
-Kun je iets niet zien, zet dan "niet te zien" of laat het veld weg. Verzin geen percentages.
+"kleurverdeling" is optioneel en alleen een tweede mening: welk deel van het beeld vult elke kleur,
+alleen kleding en accessoires, niet de achtergrond, het haar of de huid. Laat het weg als je het
+niet goed kunt schatten; verzin geen percentages.
+Kun je iets niet zien, zet dan "niet te zien" of laat het veld weg.
 Zie je meerdere looks met hetzelfde stuk, neem dan de stukken van alle looks één keer op.
 Kleuren uit: zwart, antraciet, lichtgrijs, wit, ecru, beige, zand, taupe, camel, bruin, chocolade, cognac, donkerblauw, marine, denimblauw, lichtblauw, ijsblauw, kobaltblauw, turquoise, groen, olijf/khaki, salie, mintgroen, geel, botergeel, mosterd, oranje, koraal, rood, oranje-rood, bordeaux, roze, felroze, oudroze, paars, lila/paars, goud, zilver.` });
   const a = jsonUit(t);
