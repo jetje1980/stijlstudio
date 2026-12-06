@@ -61,6 +61,31 @@ export async function stuurLink(email) {
   return true;
 }
 
+// De code van zes cijfers uit de mail. Dit is de weg die niet kan misgaan:
+// er komt geen omleiding aan te pas, dus het maakt niet uit of je mail in een
+// eigen venster opent of in je browser. Je typt de code hier over en je bent
+// ingelogd in déze app.
+export async function verifieerCode(email, code) {
+  const cijfers = String(code || '').replace(/\D/g, '');
+  if (cijfers.length < 6) throw new Error('Een code is zes cijfers.');
+  const r = await fetch(`${BASIS}/auth/v1/verify`, {
+    method: 'POST',
+    headers: { apikey: SLEUTEL, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ type: 'email', email: String(email || '').trim(), token: cijfers }),
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const melding = d.msg || d.error_description || d.message || '';
+    if (/expired/i.test(melding)) throw new Error('Die code is verlopen. Vraag een nieuwe aan.');
+    if (/invalid/i.test(melding)) throw new Error('Die code klopt niet. Kijk of je hem goed hebt overgetypt — hij staat in de laatste mail.');
+    throw new Error(melding || ('inloggen gaf ' + r.status));
+  }
+  const uit = bewaarAntwoord(d);
+  if (!uit) throw new Error('Er kwam geen sessie terug.');
+  if (sessie && !sessie.email) naarOpslag({ ...sessie, email: String(email || '').trim() });
+  return uit;
+}
+
 // Terug van de mail: Supabase hangt de sessie achter een # in de adresbalk.
 // Die halen we eraf, zodat je tokens niet in je geschiedenis blijven staan.
 export function vangLinkOp() {

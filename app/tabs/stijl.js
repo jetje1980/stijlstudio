@@ -7,7 +7,7 @@ import { inspiratie } from './inspo.js';
 import { detail as itemDetail } from './kast.js';
 import { exporteer, wachtwoord, zetWachtwoord, probeerSync, syncStatus,
          duwNaarOpslag, haalUitOpslag, laatSyncenToe,
-         stuurLink, uitloggen, wie, ingelogd } from '../opslag.js';
+         stuurLink, verifieerCode, uitloggen, wie, ingelogd } from '../opslag.js';
 import { REGELS as BS_REGELS, BRONNEN as BS_BRONNEN, KENMERK_NAAM as BS_KENMERK,
          VORM_NAAM } from '../broek-schoen.js';
 import { FOTO_CENT } from '../ai.js';
@@ -139,11 +139,19 @@ function kennis(el, app) {
       <p class="klein" style="margin:4px 0 8px">Status: ${esc(syncStatus)}.</p>
       ${ingelogd() ? `<p class="klein" style="margin:0 0 8px">Je bent ingelogd${wie() ? ' als <b>' + esc(wie()) + '</b>' : ''}. Je kast staat online en alleen jij kunt erbij.</p>
         <button class="knop licht" id="uitloggen" type="button">Uitloggen van dit toestel</button>`
-      : `<p class="klein" style="margin:0 0 8px">Geen wachtwoord nodig: vul je e-mailadres in, dan krijg je een link.
-          Klik erop en dit toestel blijft ingelogd. Je kast staat dan online en alleen jij kunt erbij.</p>
+      : `<p class="klein" style="margin:0 0 8px">Geen wachtwoord nodig: vul je e-mailadres in, dan krijg je een code van zes
+          cijfers in je mail. Die typ je hier over en dit toestel blijft ingelogd. Je kast staat dan
+          online en alleen jij kunt erbij.</p>
         <div class="rij"><input class="veld" type="email" id="mail" placeholder="je e-mailadres" style="flex:1" autocomplete="email" inputmode="email">
-          <button class="knop" id="mail-ok" type="button">Stuur link</button></div>
-        <p class="klein" id="mail-st"></p>`}
+          <button class="knop" id="mail-ok" type="button">Stuur code</button></div>
+        <p class="klein" id="mail-st"></p>
+        <div id="code-vak" style="display:none;margin-top:10px">
+          <label class="lab">De zes cijfers uit je mail</label>
+          <div class="rij"><input class="veld" id="code" placeholder="123456" maxlength="6" style="flex:1;letter-spacing:.3em;font-size:18px"
+                 inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*">
+            <button class="knop" id="code-ok" type="button">Inloggen</button></div>
+          <p class="klein" id="code-st"></p>
+        </div>`}
     </div>
     <details class="kaart"><summary class="klein">Liever met een wachtwoord (de oude manier)</summary>
       <div class="rij" style="margin-top:8px"><input class="veld" type="password" id="ww" placeholder="wachtwoord" value="${wachtwoord() ? '••••••••' : ''}" style="flex:1" autocomplete="current-password">
@@ -180,11 +188,32 @@ function kennis(el, app) {
     mailKnop.disabled = true;
     try {
       await stuurLink(adres);
-      st.innerHTML = 'Kijk in je mail: er staat een link in. Klik erop op <b>dit</b> toestel, dan ben je hier ingelogd. '
-        + 'De link is kort geldig en werkt één keer.';
+      st.innerHTML = 'Kijk in je mail: daar staat een code van zes cijfers. Typ hem hieronder over. '
+        + 'Hij is kort geldig en werkt één keer.';
+      const vak = $('#code-vak');
+      if (vak) { vak.style.display = 'block'; $('#code').focus(); }
     } catch (e) { st.textContent = 'Lukt niet: ' + e.message; }
     mailKnop.disabled = false;
   });
+  const codeKnop = $('#code-ok');
+  if (codeKnop) {
+    const inloggenMetCode = async () => {
+      const st = $('#code-st'), code = $('#code').value;
+      st.textContent = 'Controleren…';
+      codeKnop.disabled = true;
+      try {
+        await verifieerCode($('#mail').value.trim(), code);
+        st.textContent = 'Gelukt. Je kast wordt opgehaald…';
+        location.reload();
+      } catch (e) { st.textContent = e.message; codeKnop.disabled = false; }
+    };
+    codeKnop.addEventListener('click', inloggenMetCode);
+    // Zes cijfers vol? Dan hoef je nergens meer op te tikken.
+    $('#code').addEventListener('input', e => {
+      e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6);
+      if (e.target.value.length === 6) inloggenMetCode();
+    });
+  }
   const uitKnop = $('#uitloggen');
   if (uitKnop) uitKnop.addEventListener('click', () => {
     if (!confirm('Uitloggen van dit toestel? Je kast blijft online staan; je hebt een nieuwe link nodig om er weer bij te kunnen.')) return;

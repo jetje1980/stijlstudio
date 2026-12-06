@@ -23,7 +23,7 @@ const staat = (n, bijgewerkt) => JSON.stringify({ versie: 1, bijgewerkt,
 
 // Een Supabase die doet wat de echte doet, maar niets verstuurt.
 function maakSupabase(opt = {}) {
-  const sb = { otp: [], tokens: [], rijen: opt.rij || null, schrijfacties: 0, leesacties: 0,
+  const sb = { otp: [], tokens: [], codes: [], rijen: opt.rij || null, schrijfacties: 0, leesacties: 0,
     geziene: [], toegangGeweigerd: 0 };
   sb.route = async r => {
     const url = r.request().url();
@@ -41,6 +41,12 @@ function maakSupabase(opt = {}) {
       if (opt.verversFout) return json({ error: 'invalid_grant' }, 400);
       return json({ access_token: 'nieuw-token', refresh_token: 'nieuwe-verver', expires_in: 3600,
         user: { email: 'test@voorbeeld.nl' } });
+    }
+    if (/\/auth\/v1\/verify/.test(url)) {
+      sb.codes.push(body);
+      if (body.token !== '123456') return json({ msg: 'Token has expired or is invalid' }, 403);
+      return json({ access_token: 'code-token', refresh_token: 'code-verver', expires_in: 3600,
+        user: { email: body.email } });
     }
     if (/\/auth\/v1\/user/.test(url)) return json({ email: 'test@voorbeeld.nl' });
 
@@ -107,7 +113,53 @@ const sessieNu = (extra = {}) => JSON.stringify({ access_token: 'geldig-token', 
     ok(/127\.0\.0\.1:8783/.test(sb.otp[0].redirect), 'de link komt terug op deze pagina', sb.otp[0].redirect);
     const st = await p.$eval('#mail-st', x => x.textContent);
     ok(/Kijk in je mail/.test(st), 'en je leest wat je nu moet doen', st);
-    ok(/dit/.test(st) && /toestel/.test(st), 'namelijk: klik op dit toestel', st);
+    ok(/zes cijfers/.test(st), 'namelijk: typ de zes cijfers over', st);
+    ok(await p.isVisible('#code-vak'), 'en het codeveld verschijnt meteen');
+    await p.close();
+  }
+
+  // 2b. De code overtypen logt je in — zonder omleiding, dus het maakt niet
+  //     uit in welk venster je mail opent. Dit is de weg die niet kan misgaan.
+  {
+    const sb = maakSupabase({ rij: staat(146, 1761650721338) });
+    const { p, errs } = await app(b, sb);
+    await p.goto('http://127.0.0.1:8783/#stijl/kennis');
+    await p.waitForSelector('#mail');
+    await p.fill('#mail', 'test@voorbeeld.nl');
+    await p.click('#mail-ok');
+    await p.waitForTimeout(600);
+    await p.fill('#code', '123456');
+    await p.waitForTimeout(2500);
+    ok(sb.codes.length === 1, 'de code is gecontroleerd bij Supabase', JSON.stringify(sb.codes));
+    ok(sb.codes[0].type === 'email', 'als e-mailcode', JSON.stringify(sb.codes[0]));
+    ok(sb.codes[0].email === 'test@voorbeeld.nl', 'met je adres erbij');
+    const bewaard = await p.evaluate(() => JSON.parse(localStorage.getItem('stijlstudio-sessie') || 'null'));
+    ok(bewaard && bewaard.access_token === 'code-token', 'je bent ingelogd', JSON.stringify(bewaard));
+    ok(bewaard && bewaard.email === 'test@voorbeeld.nl', 'en de app weet wie je bent');
+    ok(errs.length === 0, 'geen fouten', errs.join(' | '));
+    await p.close();
+  }
+
+  // 2c. Zes cijfers vol = vanzelf inloggen, en een foute code zegt het netjes.
+  {
+    const sb = maakSupabase();
+    const { p } = await app(b, sb);
+    await p.goto('http://127.0.0.1:8783/#stijl/kennis');
+    await p.waitForSelector('#mail');
+    await p.fill('#mail', 'test@voorbeeld.nl');
+    await p.click('#mail-ok');
+    await p.waitForTimeout(600);
+    await p.fill('#code', '999999');
+    await p.waitForTimeout(1500);
+    const st = await p.$eval('#code-st', x => x.textContent);
+    ok(/klopt niet|verlopen/.test(st), 'een foute code geeft een begrijpelijke melding', st);
+    ok(!/403|invalid/i.test(st), 'zonder technische brokstukken', st);
+    ok(await p.evaluate(() => localStorage.getItem('stijlstudio-sessie')) === null, 'en je bent niet ingelogd');
+    // Letters eruit, en niet langer dan zes.
+    await p.fill('#code', '');
+    await p.type('#code', 'ab12cd34ef');
+    const inhoud = await p.inputValue('#code');
+    ok(/^\d{1,6}$/.test(inhoud), 'het veld houdt alleen cijfers over', inhoud);
     await p.close();
   }
 
