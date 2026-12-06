@@ -135,9 +135,14 @@ export async function laad() {
       // als de database nog niet klaarstaat voor inloggen.
       mogenDuwen = true;
       syncStatus = 'nog niets online — je eerste wijziging zet hem erop';
-    } else if ((staat.bijgewerkt || 0) > (ver.bijgewerkt || 0) && gelijkeAfkomst(staat, ver)) {
-      // Dit toestel is nieuwer en de opslag is een eerdere versie hiervan:
-      // normaal doorwerken, de volgende wijziging gaat gewoon omhoog.
+    } else if ((staat.bijgewerkt || 0) >= (ver.bijgewerkt || 0) && gelijkeAfkomst(staat, ver)) {
+      // Dit toestel is even oud of nieuwer, en de opslag is een eerdere versie
+      // hiervan: normaal doorwerken, de volgende wijziging gaat gewoon omhoog.
+      //
+      // Let op de >=: hier stond >, en dan viel het gewoonste geval van
+      // allemaal — allebei precies gelijk, vlak na een synchronisatie — in het
+      // vangnet voor twee uiteengelopen versies. Dan stond het automatisch
+      // doorsturen stil en bleef een nieuw stuk op je toestel staan.
       mogenDuwen = true;
       syncStatus = 'gesynchroniseerd';
     } else {
