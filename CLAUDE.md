@@ -14,6 +14,7 @@ Taal in code, commentaar en UI: Nederlands, informeel (je/jij).
   - `app/inloggen.js` — inloggen met een mailtje (magic link), met de hand geschreven: link aanvragen, de sessie uit de adresbalk oppakken, token verversen, uitloggen.
   - `app/kaart.js` — outfitkaart rechtstreeks op canvas (geen html2canvas).
   - `app/tabs/` — Kast, Outfits, Tas, Stijl. `inspo.js`: inspiratiebeelden, de check "klopt dit?", je smaak van nu en "maak na".
+- `supabase/` — de edge functions, en in `migraties/` de SQL die met de hand in de SQL-editor gedraaid is (de MCP-weg vroeg om een goedkeuring die niet aankwam).
 - `data/` — kast, rapport, kennis en de startoutfits. `kast.json` is gemaakt door `tools/migreer.py` uit een backup van de oude app.
 - De oude app (`griette.html`, `outfitkaart.html`, …) is weg; terug te halen uit commit `8cc14e0`. `tools/dump-oud.js` heeft hem nodig.
 
