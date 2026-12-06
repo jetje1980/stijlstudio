@@ -1,0 +1,195 @@
+// "ik weet mn wachtwoord niet en ik wil alle items op de opslag ipv op mn
+//  telefoon"
+//
+// Hier zat een val: zodra je een wachtwoord invulde, duwde de app dit toestel
+// over de opslag heen zonder te kijken wat daar stond. Is je telefoon
+// leeggelopen en staat de opslag nog vol, dan was die vol wég.
+// node tests/sync.test.cjs
+const http = require('http'), fs = require('fs'), path = require('path');
+const root = path.resolve(__dirname, '..');
+const typen = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg' };
+const server = http.createServer((q, r) => {
+  const f = path.join(root, decodeURIComponent(q.url.split('?')[0]).replace(/\/$/, '/index.html'));
+  fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end(); } else { r.writeHead(200, { 'content-type': typen[path.extname(f)] || 'application/octet-stream' }); r.end(d); } });
+}).listen(8771, '127.0.0.1');
+const { chromium } = require('playwright');
+let fout = 0;
+const ok = (c, t, extra) => { console.log((c ? '✓ ' : '✗ ') + t + (!c && extra ? '  → ' + extra : '')); if (!c) fout++; };
+
+// Een opslag die leeft: hij houdt vast wat de app erin schrijft, zodat de test
+// kan zien of er iets overschreven is.
+function maakPoort(beginwaarde) {
+  const p = { waarde: beginwaarde, schrijfacties: 0, leesacties: 0, ww: [] };
+  p.route = async r => {
+    const body = JSON.parse(r.request().postData() || '{}');
+    p.ww.push(r.request().headers()['x-griette-wachtwoord'] || '');
+    if (body.actie === 'lees') { p.leesacties++; return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ value: p.waarde }) }); }
+    if (body.actie === 'schrijf') { p.schrijfacties++; p.waarde = body.value; return r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' }); }
+    return r.fulfill({ status: 400, contentType: 'application/json', body: '{"fout":"onbekende actie"}' });
+  };
+  return p;
+}
+
+// Een staat zoals de app hem bewaart, met telbare dingen erin.
+const staat = (n, bijgewerkt, extra = {}) => JSON.stringify({
+  versie: 1, bijgewerkt,
+  items: Object.fromEntries(Array.from({ length: n }, (_, i) => ['it-' + i, { nagekeken: true }])),
+  nieuw: [], weg: [], outfits: [], mappen: null, gedragen: {}, geheugen: {},
+  tassen: [], kennis: [], inspo: [], gekocht: [], ...extra,
+});
+
+async function nieuweApp(b, poort, lokaal) {
+  const p = await b.newPage({ viewport: { width: 390, height: 844 } });
+  const errs = []; p.on('pageerror', e => errs.push(e.message));
+  await p.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
+  await p.route(/functions\/v1\/griette-prive/, poort.route);
+  await p.route(/functions\/v1\/claude/, r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ content: [{ type: 'text', text: '{}' }] }) }));
+  await p.addInitScript(([s, w]) => {
+    try {
+      if (s) localStorage.setItem('stijlstudio-v2', s);
+      if (w) localStorage.setItem('stijlstudio-wachtwoord', w);
+    } catch (e) {}
+  }, [lokaal.staat || '', lokaal.ww || '']);
+  await p.goto('http://127.0.0.1:8771/#stijl/kennis');
+  await p.waitForSelector('#ww', { timeout: 15000 });
+  return { p, errs };
+}
+
+(async () => {
+  const b = await chromium.launch();
+
+  // 1. Het geval van vandaag: de opslag staat vol, deze telefoon is leeg.
+  {
+    const poort = maakPoort(staat(146, 1761650721338));
+    const { p, errs } = await nieuweApp(b, poort, { staat: '' });
+    const voor = poort.waarde;
+    await p.fill('#ww', 'nieuwwachtwoord');
+    await p.click('#ww-ok');
+    await p.waitForTimeout(600);
+    const st = await p.$eval('#ww-st', x => x.textContent);
+    ok(/wachtwoord werkt/.test(st), 'het zegt dat het wachtwoord werkt', st);
+    ok(/kijk eerst/.test(st), 'en dat je eerst moet kijken welke kant meer heeft', st);
+    ok(poort.schrijfacties === 0, 'er is nog NIETS naar de opslag geschreven', poort.schrijfacties + ' schrijfacties');
+    ok(poort.waarde === voor, 'de opslag staat er nog precies zo');
+
+    const keus = await p.$eval('#ww-keus', x => x.textContent);
+    ok(/Op dit toestel/.test(keus) && /In de opslag/.test(keus), 'beide kanten staan naast elkaar', keus.slice(0, 120));
+    ok(/146 stukken/.test(keus), 'met hoeveel er in de opslag staat', keus.slice(0, 200));
+    ok(/laatst gewijzigd/.test(keus), 'en wanneer het voor het laatst veranderde');
+    ok(/overschrijft de andere kant/.test(keus), 'met de waarschuwing wat kiezen doet');
+    const knoppen = await p.$$eval('#ww-keus .knop', xs => xs.map(x => x.textContent));
+    ok(knoppen.length === 2, 'twee knoppen: elke kant apart', JSON.stringify(knoppen));
+    ok(errs.length === 0, 'geen fouten', errs.join(' | '));
+    await p.close();
+  }
+
+  // 2. "De opslag wint" haalt haar 146 stukken terug.
+  {
+    const poort = maakPoort(staat(146, 1761650721338));
+    const { p } = await nieuweApp(b, poort, { staat: '' });
+    await p.fill('#ww', 'ww'); await p.click('#ww-ok'); await p.waitForTimeout(600);
+    p.on('dialog', d => d.accept());
+    await p.click('#sy-omlaag');
+    await p.waitForTimeout(1200);
+    const n = await p.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('stijlstudio-v2')).items).length);
+    ok(n === 146, 'de 146 stukken uit de opslag staan nu op dit toestel', String(n));
+    ok(poort.schrijfacties === 0, 'en er is niets overschreven in de opslag', String(poort.schrijfacties));
+    await p.close();
+  }
+
+  // 3. "Dit toestel wint" doet het andersom, maar alleen na bevestigen.
+  {
+    const poort = maakPoort(staat(146, 1761650721338));
+    const { p } = await nieuweApp(b, poort, { staat: staat(3, Date.now()) });
+    await p.fill('#ww', 'ww'); await p.click('#ww-ok'); await p.waitForTimeout(600);
+    // Eerst weigeren: dan hoort er niets te gebeuren.
+    p.once('dialog', d => d.dismiss());
+    await p.click('#sy-omhoog');
+    await p.waitForTimeout(400);
+    ok(poort.schrijfacties === 0, 'afwijzen van de vraag laat de opslag staan', String(poort.schrijfacties));
+    p.on('dialog', d => d.accept());
+    await p.click('#sy-omhoog');
+    await p.waitForTimeout(800);
+    // Eén of twee: de app zet bij het opstarten een wijziging in de wachtrij
+    // (een eenmalige reparatie in de labels). Die wachtrij werd tegengehouden
+    // zolang er niet gekozen was, en mag nu wél, dus kan er een tweede
+    // schrijfactie met dezelfde inhoud achteraan komen. Dat is geen fout.
+    ok(poort.schrijfacties >= 1, 'na bevestigen gaat het wel omhoog', String(poort.schrijfacties));
+    const n = Object.keys(JSON.parse(poort.waarde).items).length;
+    ok(n === 3, 'en dan staat er wat dit toestel had', String(n));
+    await p.close();
+  }
+
+  // 4. Een lege opslag: dan valt er niets te verliezen en mag het gewoon omhoog.
+  {
+    const poort = maakPoort(null);
+    const { p } = await nieuweApp(b, poort, { staat: staat(5, Date.now()) });
+    await p.fill('#ww', 'ww'); await p.click('#ww-ok'); await p.waitForTimeout(900);
+    const st = await p.$eval('#ww-st', x => x.textContent);
+    ok(poort.schrijfacties >= 1, 'het gaat meteen omhoog', String(poort.schrijfacties));
+    ok(/was leeg/.test(st), 'en er staat waarom dat mocht', st);
+    const keus = await p.$eval('#ww-keus', x => x.textContent.trim());
+    ok(keus === '', 'geen keuze nodig', keus);
+    await p.close();
+  }
+
+  // 5. Een wijziging tijdens "twee versies" mag de opslag niet stil overschrijven.
+  {
+    const poort = maakPoort(staat(146, 1761650721338));
+    const { p } = await nieuweApp(b, poort, { staat: staat(3, Date.now()), ww: 'ww' });
+    await p.waitForTimeout(1500);
+    const status = await p.$eval('#ww-st, .kaart', x => x.textContent);
+    // Iets veranderen in de app en wachten tot de automatische sync zou gaan.
+    await p.evaluate(() => {
+      const m = document.querySelector('#ww');
+      return m && true;
+    });
+    const voor = poort.waarde;
+    await p.evaluate(async () => {
+      const o = await import('/app/opslag.js');
+      o.bij(s => { s.gekocht.push({ id: 'x', naam: 'test' }); });
+    });
+    await p.waitForTimeout(2500);
+    ok(poort.waarde === voor, 'de opslag is niet stil overschreven', 'veranderd');
+    const sy = await p.evaluate(async () => (await import('/app/opslag.js')).syncStatus);
+    ok(/niet gekoppeld|twee versies/.test(sy), 'de status zegt dat er nog gekozen moet worden', sy);
+    await p.close();
+  }
+
+  // 6. Normaal geval: de opslag is een eerdere versie van dit toestel. Dan
+  //    gewoon doorwerken, zonder gezeur.
+  {
+    const nu = Date.now();
+    const poort = maakPoort(staat(3, nu - 100000));
+    const { p } = await nieuweApp(b, poort, { staat: staat(5, nu), ww: 'ww' });
+    await p.waitForTimeout(1200);
+    const sy = await p.evaluate(async () => (await import('/app/opslag.js')).syncStatus);
+    ok(sy === 'gesynchroniseerd', 'die loopt zonder keuze door', sy);
+    const voor = poort.schrijfacties;
+    await p.evaluate(async () => {
+      const o = await import('/app/opslag.js');
+      o.bij(s => { s.gekocht.push({ id: 'x', naam: 'test' }); });
+    });
+    await p.waitForTimeout(2500);
+    ok(poort.schrijfacties > voor, 'en een wijziging gaat gewoon naar de opslag', String(poort.schrijfacties));
+    await p.close();
+  }
+
+  // 7. Zonder wachtwoord zegt de app eerlijk waar je staat.
+  {
+    const poort = maakPoort(staat(146, 1761650721338));
+    const { p } = await nieuweApp(b, poort, { staat: staat(3, Date.now()) });
+    const sy = await p.evaluate(async () => (await import('/app/opslag.js')).syncStatus);
+    ok(/alleen op dit toestel/.test(sy), 'status: alleen op dit toestel', sy);
+    ok(/nog geen wachtwoord/.test(sy), 'met de reden erbij', sy);
+    const uitleg = await p.$eval('.kaart:has(#ww)', x => x.textContent);
+    ok(/niet meer\?/.test(uitleg) || /niet terug te halen/.test(uitleg), 'en hoe je een nieuw wachtwoord instelt', uitleg.slice(0, 200));
+    ok(/niets mee kwijt/.test(uitleg), 'met de belofte dat je er niets mee kwijtraakt', uitleg.slice(0, 400));
+    await p.close();
+  }
+
+  await b.close();
+  server.close();
+  console.log(fout ? '\n' + fout + ' fout' : '\nalles goed');
+  process.exit(fout ? 1 : 0);
+})();

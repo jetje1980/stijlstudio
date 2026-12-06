@@ -5,12 +5,16 @@ import { esc, $, $$, stip, foto, blad, melding, chips, verklein, upload, tegel }
 import { zetKeuze } from './outfits.js';
 import { inspiratie } from './inspo.js';
 import { detail as itemDetail } from './kast.js';
-import { exporteer, wachtwoord, zetWachtwoord, probeerSync, syncStatus } from '../opslag.js';
+import { exporteer, wachtwoord, zetWachtwoord, probeerSync, syncStatus,
+         duwNaarOpslag, haalUitOpslag, laatSyncenToe } from '../opslag.js';
 
 let deel = 'rapport';
 const DELEN = [['rapport', 'Rapport'], ['kleur', 'Kleur'], ['inspiratie', 'Inspiratie'], ['kennis', 'Kennis'], ['smaak', 'Jouw smaak']];
 
-export default function stijlTab(el, app) {
+export default function stijlTab(el, app, rest = []) {
+  // Een link mag naar een onderdeel wijzen (#stijl/kennis): anders kun je
+  // nergens naar het stukje over synchroniseren verwijzen.
+  if (rest[0] && DELEN.some(([k]) => k === rest[0])) deel = rest[0];
   el.innerHTML = `<h1>Stijl</h1><p class="sub">Je rapport is leidend. De rest werkt daarbinnen.</p>
     ${chips('deel', DELEN, deel)}<div id="deel"></div>`;
   $$('[data-chips="deel"] .chip', el).forEach(b => b.addEventListener('click', () => { deel = b.dataset.w; stijlTab(el, app); }));
@@ -100,7 +104,16 @@ function kennis(el, app) {
     <div class="kaart"><b>Synchroniseren</b>
       <p class="klein" style="margin:4px 0 8px">Status: ${esc(syncStatus)}. Met het wachtwoord van je afgeschermde opslag zien telefoon en laptop hetzelfde. Zonder wachtwoord blijft alles op dit toestel.</p>
       <div class="rij"><input class="veld" type="password" id="ww" placeholder="wachtwoord" value="${wachtwoord() ? '••••••••' : ''}" style="flex:1" autocomplete="current-password">
-        <button class="knop" id="ww-ok" type="button">Koppel</button></div><p class="klein" id="ww-st"></p></div>
+        <button class="knop" id="ww-ok" type="button">Koppel</button></div><p class="klein" id="ww-st"></p>
+      <div id="ww-keus"></div>
+      <details style="margin-top:8px"><summary class="klein">Weet je je wachtwoord niet meer?</summary>
+        <p class="klein" style="margin:6px 0">Dan is het niet terug te halen — maar je kunt er zelf een nieuw instellen, en je raakt
+        er niets mee kwijt. Het wachtwoord is een slot op de deur, geen sleutel waarmee de inhoud
+        versleuteld is: wat in de opslag staat, staat er met een nieuw wachtwoord nog net zo.</p>
+        <p class="klein" style="margin:6px 0">In Supabase: <a href="https://supabase.com/dashboard/project/osuqtfsxmquwqsbgzlqn/functions/secrets" target="_blank" rel="noopener">Edge&nbsp;Functions › Secrets</a>,
+        bij <code>GRIETTE_PRIVE_WACHTWOORD</code>. Zet daar een nieuw wachtwoord, en vul datzelfde hierboven in.</p>
+        <p class="klein" style="margin:6px 0">Daarna laat ik eerst zien wat er aan beide kanten staat. Ik overschrijf niets
+        zonder dat jij kiest.</p></details></div>
     <div class="rij"><button class="knop licht" id="backup" type="button">Backup bewaren</button></div>`;
   $('#nieuw').addEventListener('click', () => nieuweKennis(app, () => kennis(el, app)));
   $$('[data-weg]', el).forEach(b => b.addEventListener('click', () => {
@@ -109,10 +122,38 @@ function kennis(el, app) {
   $('#ww-ok').addEventListener('click', async () => {
     const w = $('#ww').value;
     if (w && !/^•+$/.test(w)) zetWachtwoord(w);
-    const st = $('#ww-st');
+    const st = $('#ww-st'), keus = $('#ww-keus');
     st.textContent = 'Koppelen…';
-    try { st.textContent = 'Gelukt: ' + await probeerSync(); }
-    catch (e) { st.textContent = 'Lukt niet: ' + e.message; }
+    keus.innerHTML = '';
+    let r;
+    try { r = await probeerSync(); }
+    catch (e) { st.textContent = 'Lukt niet: ' + e.message; return; }
+
+    // Staat er nog niets, dan valt er niets te verliezen en kan het gewoon
+    // omhoog. Staat er wél iets, dan eerst naast elkaar.
+    if (r.veiligOmhoog) {
+      try { await duwNaarOpslag(); laatSyncenToe(); st.textContent = 'Je wachtwoord werkt. De opslag was leeg; alles van dit toestel staat er nu in.'; }
+      catch (e) { st.textContent = 'Je wachtwoord werkt, maar versturen lukte niet: ' + e.message + ' Niets is kwijt.'; }
+      return;
+    }
+    st.textContent = 'Je wachtwoord werkt. Er staat al iets in de opslag — kijk eerst welke kant meer heeft.';
+    keus.innerHTML = `${telHtml('Op dit toestel', r.hier)}${telHtml('In de opslag', r.opslag)}
+      <p class="klein" style="margin:8px 0 4px">Wat je hier kiest overschrijft de andere kant. Maak eerst een backup als je twijfelt.</p>
+      <div class="rij"><button class="knop" id="sy-omhoog" type="button">Dit toestel wint</button>
+        <button class="knop" id="sy-omlaag" type="button">De opslag wint</button></div>
+      <p class="klein" id="sy-st"></p>`;
+    $('#sy-omhoog').addEventListener('click', async () => {
+      if (!confirm('Alles in de opslag wordt vervangen door wat op dit toestel staat. Doorgaan?')) return;
+      $('#sy-st').textContent = 'Versturen…';
+      try { await duwNaarOpslag(); laatSyncenToe(); $('#sy-st').textContent = 'Klaar. De opslag heeft nu wat dit toestel had.'; }
+      catch (e) { $('#sy-st').textContent = 'Lukte niet: ' + e.message + ' Niets veranderd.'; }
+    });
+    $('#sy-omlaag').addEventListener('click', async () => {
+      if (!confirm('Alles op dit toestel wordt vervangen door wat in de opslag staat. Doorgaan?')) return;
+      $('#sy-st').textContent = 'Ophalen…';
+      try { await haalUitOpslag(); laatSyncenToe(); location.reload(); }
+      catch (e) { $('#sy-st').textContent = 'Lukte niet: ' + e.message + ' Niets veranderd.'; }
+    });
   });
   $('#backup').addEventListener('click', async () => {
     const f = exporteer();
@@ -147,6 +188,19 @@ function nieuweKennis(app, klaar) {
     app.bij(s => { s.kennis.push({ id, titel, soort, notitie: $('#kn', b).value.trim(), beeld, datum: new Date().toISOString().slice(0, 10) }); });
     b.sluit(); melding('Bewaard');
   });
+}
+
+// Twee kanten naast elkaar, in dingen die je kunt nalopen. "181 kB" zegt niets;
+// "146 stukken, 12 tassen" zegt of je de goede kant kiest.
+function telHtml(kop, t) {
+  if (!t) return `<div class="kaart" style="margin-top:8px"><b>${esc(kop)}</b><p class="klein" style="margin:4px 0 0">leeg</p></div>`;
+  const rijen = [['stukken', t.stukken], ['outfits', t.outfits], ['tassen', t.tassen],
+    ['inspiratiebeelden', t.inspo], ['kennis', t.kennis], ['dagen gedragen', t.gedragen],
+    ['gekocht', t.gekocht]].filter(([, n]) => n);
+  const datum = t.bijgewerkt ? new Date(t.bijgewerkt).toLocaleString('nl-NL') : 'onbekend';
+  return `<div class="kaart" style="margin-top:8px"><b>${esc(kop)}</b>
+    <p class="klein" style="margin:4px 0 0">${rijen.map(([k, n]) => `${n} ${k}`).join(' · ') || 'leeg'}</p>
+    <p class="klein" style="margin:2px 0 0;opacity:.7">laatst gewijzigd: ${esc(datum)}</p></div>`;
 }
 
 function smaak(el, app) {
