@@ -2,6 +2,7 @@
 // jij bevestigt wat klopt, en alleen dat telt mee in je smaak van nu.
 // Rangorde blijft: rapport > stylingtheorie > jouw inspiratie.
 import { smaakVan, naMaken, SFEREN } from '../engine.js';
+import { silhouetZin, stofZin, verhoudingZin, verhoudingUitDelen } from '../vorm.js';
 import { METHODEN } from '../kleur.js';
 import { inspoAnalyse } from '../ai.js';
 import { SOORT_ROL } from '../labels.js';
@@ -152,6 +153,11 @@ function checkBlad(app, id, klaar) {
   if (!a) return klaar && klaar();
   const stukAan = a.stukken.map(() => true), ideeAan = a.ideeen.map(() => true);
   let sferen = a.sferen.filter(k => SFEREN[k]), methode = METHODEN[a.methode] ? a.methode : null, stoerLief = a.stoerLief || null, printMix = !!a.printMix;
+  // Het totaalbeeld: silhouet, stof en kleurverhouding. Wat de AI hiervan las
+  // mag jij wegtikken — dan telt het niet mee en beweert de app er niets over,
+  // in plaats van een verkeerde lezing te gebruiken.
+  const vh = (a.kleurverdeling || []).length ? verhoudingUitDelen(a.kleurverdeling) : null;
+  let silAan = !!(a.silhouet && a.silhouet.volume), stofAan = !!(a.stof && a.stof.contrast), vhAan = !!vh;
   const omschrijf = s => [s.wat || s.soort, s.snit, s.print && `${s.print}${s.printGroot ? ' (' + s.printGroot + ')' : ''}`].filter(Boolean).join(' · ');
   const b = blad(`<h2>Klopt dit?</h2>
     <img src="${esc(foto(x.beeld, 600))}" alt="" style="width:100%;max-height:300px;object-fit:contain;border-radius:10px">
@@ -163,6 +169,13 @@ function checkBlad(app, id, klaar) {
     <div class="chips wrap" id="ck-sf">${Object.entries(SFEREN).map(([k, v]) => `<button class="chip${sferen.includes(k) ? ' aan' : ''}" data-w="${k}" type="button">${esc(v.naam)}</button>`).join('')}</div>
     <label class="lab">Kleurmanier</label>
     <div class="chips wrap" id="ck-m">${['mono', 'tonsurton', 'accent', 'analoog', 'split', 'colorblock', 'neutraal'].map(k => `<button class="chip${methode === k ? ' aan' : ''}" data-w="${k}" type="button">${esc(METHODEN[k].naam)}</button>`).join('')}</div>
+    ${(silAan || stofAan || vhAan) ? `<label class="lab">Het totaalbeeld</label>
+    <p class="klein" style="margin:0 0 6px">Dit gebruik ik als je "Maak na" kiest. Tik weg wat ik verkeerd zie.</p>
+    <div class="chips wrap" id="ck-tot">
+      ${silAan ? `<button class="chip aan" data-t="sil" type="button">Silhouet: ${esc(silhouetZin(a.silhouet))}</button>` : ''}
+      ${stofAan ? `<button class="chip aan" data-t="stof" type="button">Stof: ${esc(stofZin(a.stof))}</button>` : ''}
+      ${vhAan ? `<button class="chip aan" data-t="vh" type="button">Verhouding: ${esc(verhoudingZin(vh))}</button>` : ''}
+    </div>` : ''}
     <label class="lab">Stoer × lief</label>
     <div class="chips wrap" id="ck-sl">${[['stoer', 'Stoer'], ['lief', 'Lief'], ['contrast', 'Stoer met lief']].map(([k, l]) => `<button class="chip${stoerLief === k ? ' aan' : ''}" data-w="${k}" type="button">${l}</button>`).join('')}</div>
     <div class="chips"><button class="chip${printMix ? ' aan' : ''}" id="ck-pm" type="button">Print op print</button></div>
@@ -181,6 +194,13 @@ function checkBlad(app, id, klaar) {
     if (aan) c.classList.add('aan');
     zet(aan ? c.dataset.w : null);
   }));
+  $$('#ck-tot .chip', b).forEach(c => c.addEventListener('click', () => {
+    const aan = !c.classList.contains('aan');
+    c.classList.toggle('aan', aan);
+    if (c.dataset.t === 'sil') silAan = aan;
+    if (c.dataset.t === 'stof') stofAan = aan;
+    if (c.dataset.t === 'vh') vhAan = aan;
+  }));
   een('#ck-m', w => { methode = w; });
   een('#ck-sl', w => { stoerLief = w; });
   $('#ck-pm', b).addEventListener('click', e => { printMix = !printMix; e.target.classList.toggle('aan'); });
@@ -190,7 +210,11 @@ function checkBlad(app, id, klaar) {
       y.status = status;
       y.notitie = $('#ck-not', b).value.trim();
       y.analyse = { ...a, stukken: a.stukken.filter((_, n) => stukAan[n]).map(st => ({ ...st, rol: SOORT_ROL[st.soort] || 'accessoire' })),
-        ideeen: a.ideeen.filter((_, n) => ideeAan[n]), sferen, methode, stoerLief, printMix };
+        ideeen: a.ideeen.filter((_, n) => ideeAan[n]), sferen, methode, stoerLief, printMix,
+        // Weggetikt is niet bekend: dan hoort de app er niets mee te doen.
+        silhouet: silAan ? a.silhouet : null,
+        stof: stofAan ? a.stof : null,
+        kleurverdeling: vhAan ? (a.kleurverdeling || []) : [] };
     });
     b.sluit();
   };
@@ -198,16 +222,47 @@ function checkBlad(app, id, klaar) {
   $('#ck-arch', b).addEventListener('click', () => bewaar('archief'));
 }
 
+// Wat er van het beeld klopt in dit voorstel. Niet "dit is hetzelfde", maar
+// per onderdeel hoe dicht het zit — en vooral: als de kleuren niet konden,
+// staat erbij dat de verhouding en de kleurmanier dan wél kloppen. Dat is waar
+// zij om vroeg.
+function naRij(n, doel) {
+  if (!n) return '';
+  const teken = w => w === null ? '·' : w >= 0.8 ? '✓' : w >= 0.45 ? '~' : '✗';
+  const rijen = [];
+  if (n.silhouet !== null) rijen.push([teken(n.silhouet), 'Silhouet', silhouetZin(n.eigen.silhouet)]);
+  if (n.stof !== null) rijen.push([teken(n.stof), 'Stof', stofZin(n.eigen.stof)]);
+  if (n.verhouding !== null) rijen.push([teken(n.verhouding), 'Verhouding', verhoudingZin(n.eigen.verhouding)]);
+  if (n.kleurfamilies !== null) {
+    const zelfde = n.kleurfamilies >= 0.6;
+    rijen.push([teken(n.kleurfamilies), 'Kleuren',
+      zelfde ? 'dezelfde kleurfamilies als op het beeld'
+        : 'andere kleuren dan het beeld'
+          + (n.zelfdeManier ? ', maar dezelfde kleurmanier en verhouding' : '')]);
+  }
+  if (!rijen.length) return '';
+  return `<div class="na-rij">${rijen.map(([t, k, v]) =>
+    `<p class="klein" style="margin:2px 0"><span class="na-teken">${t}</span> <b>${esc(k)}</b> — ${esc(v)}</p>`).join('')}</div>`;
+}
+
 // "Maak dit na": de beste versie uit je eigen kast, en wat er mist.
 export function naMakenBlad(app, id, weer) {
   const x = lijst(app).find(y => y.id === id);
   const r = naMaken(app.kast(), x.analyse, { rapport: app.data.rapport, weer: weer || 'mild', geheugen: app.staat().geheugen });
+  const d = r.doel || {};
+  const a = x.analyse;
   blad(`<h2>Uit jouw kast</h2>
     <div class="rij" style="flex-wrap:nowrap;align-items:flex-start"><img src="${esc(foto(x.beeld, 200))}" alt="" style="width:80px;border-radius:8px;flex:none">
-      <p class="klein" style="margin:0">${esc(x.analyse.samenvatting || '')}</p></div>
+      <p class="klein" style="margin:0">${esc(a.samenvatting || '')}</p></div>
+    <div class="kaart" style="margin-top:10px"><span class="bron">van het beeld</span>
+      ${d.silhouet ? `<p class="klein" style="margin:6px 0 0"><b>Silhouet:</b> ${esc(silhouetZin(d.silhouet))}${a.silhouet && a.silhouet.uitleg ? ' — ' + esc(a.silhouet.uitleg) : ''}</p>` : ''}
+      ${d.stof ? `<p class="klein" style="margin:2px 0 0"><b>Stof:</b> ${esc(stofZin(d.stof))}${a.stof && a.stof.uitleg ? ' — ' + esc(a.stof.uitleg) : ''}</p>` : ''}
+      ${d.verhouding ? `<p class="klein" style="margin:2px 0 0"><b>Verhouding:</b> ${esc(verhoudingZin(d.verhouding))}</p>` : ''}
+      ${d.methode ? `<p class="klein" style="margin:2px 0 0"><b>Kleurmanier:</b> ${esc((METHODEN[d.methode] || {}).naam || d.methode)}</p>` : ''}
+      ${!d.silhouet && !d.stof && !d.verhouding ? '<p class="klein" style="margin:6px 0 0">Dit beeld is gelezen voordat ik naar silhouet, stof en verhouding ging kijken. Lees het opnieuw om dat erbij te krijgen.</p>' : ''}</div>
     <ul class="tips">${r.gevonden.map(g => `<li>${esc(g.stuk.wat || g.stuk.soort)}: ${g.item ? `<b>${esc(g.item.naam)}</b>` : `mist${g.bijna ? `, het dichtst bij is ${esc(g.bijna.naam)}` : ''}`}</li>`).join('')}</ul>
-    ${r.outfits.length ? r.outfits.map(o => `<div class="kaart">${outfitHtml(o)}</div>`).join('') : '<p class="klein">Hier lukt geen outfit mee die binnen je rapport blijft.</p>'}
-    ${(x.analyse.ideeen || []).length ? `<h3>Om mee te nemen</h3><ul class="tips">${x.analyse.ideeen.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}`);
+    ${r.outfits.length ? r.outfits.map(o => `<div class="kaart">${outfitHtml(o)}${naRij(o.na, r.doel)}</div>`).join('') : '<p class="klein">Hier lukt geen outfit mee die binnen je rapport blijft.</p>'}
+    ${(a.ideeen || []).length ? `<h3>Om mee te nemen</h3><ul class="tips">${a.ideeen.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}`);
 }
 
 // Een inspiratiebord voor één tas: kiezen uit wat je hebt, of nieuwe erbij.

@@ -6,6 +6,8 @@ Taal in code, commentaar en UI: Nederlands, informeel (je/jij).
 ## Opbouw
 - `index.html` + `app/` — de app. ES-modules, geen framework.
   - `app/kleur.js` — kleurfamilies en het herkennen van de kleurmanier (mono, ton-sur-ton, accent, analoog, split, colorblock).
+  - `app/vorm.js` — silhouet, stofcontrast en kleurverhouding van een hele look. Rekent de verhouding uit rolvlakken, zodat een inspiratiebeeld en een outfit uit de kast door dezelfde regels gaan.
+  - `app/broek-schoen.js` — welke schoen onder welke broek (stylingtheorie, met bronnen). Blokkeert nooit een outfit.
   - `app/engine.js` — de stylist die rekent: rapportregels, sferen, wensen, weer, voorstellen, wisselen en de tas. Geen AI.
   - `app/ai.js` — de enige AI-aanroepen (labels uit een foto, "waarom", spiegelcheck) via de Supabase-functie `claude`.
   - `app/opslag.js` — jouw staat in localStorage, en sync via de functie `griette-prive` (alleen met wachtwoord).
@@ -28,3 +30,7 @@ Taal in code, commentaar en UI: Nederlands, informeel (je/jij).
 - `node tests/tas-onthoud.test.cjs` — de tas blijft staan na opnieuw openen; datum schuift goed mee.
 - `node tests/tas-kies.test.cjs` — "Ik kies uit mijn stukken": opties per moment, compact kiezen, extra outfits, tas vastzetten en tijdens het weekend wisselen.
 - `node tests/ai.test.cjs` — de AI-functies met een nagebootste stylist (de echte is offline niet bereikbaar).
+- `node tests/sync.test.cjs` — koppelen met een wachtwoord overschrijft de opslag niet zonder dat je kiest.
+- `node tests/item-fotos.test.cjs` — meer foto's bij een stuk (zo gestyled, zoals ik het draag, detail).
+- `node tests/broek-schoen.test.mjs` — welke schoen onder welke broek, op de echte kast.
+- `node tests/namaken.test.mjs` — silhouet, stof en kleurverhouding van een beeld namaken uit de kast.

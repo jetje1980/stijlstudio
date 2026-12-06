@@ -3,6 +3,8 @@
 // outfit komt echt uit de kast en houdt zich aan wat je koos.
 import { info, herken, METHODEN, ZWAAR } from './kleur.js';
 import { keur as keurBroekSchoen } from './broek-schoen.js';
+import { verhouding, verhoudingUitDelen, verhoudingLijkt, silhouetVan, silhouetLijkt,
+         stofVan, stofLijkt } from './vorm.js';
 
 export const ROLLEN_KLEDING = ['boven', 'onder', 'heel', 'laag', 'jas'];
 
@@ -342,10 +344,48 @@ export function zoekNa(kast, stukken) {
   });
 }
 
+// Wat je uit een beeld wil halen als je het namaakt: hetzelfde silhouet,
+// dezelfde soort stoffen, en dezelfde kleurverhouding. De kleuren zelf zijn een
+// voorkeur, geen eis — heb je ze niet, dan moet de vorm van de kleurcombinatie
+// kloppen (wat voert, wat steunt, wat is accent, en welke kleurmanier).
+export function doelVan(analyse) {
+  if (!analyse) return null;
+  const delen = (analyse.kleurverdeling || []).filter(d => d && d.kleur && d.deel > 0);
+  return {
+    silhouet: analyse.silhouet && analyse.silhouet.volume ? analyse.silhouet : null,
+    stof: analyse.stof && analyse.stof.contrast ? analyse.stof : null,
+    verhouding: delen.length ? verhoudingUitDelen(delen) : null,
+    methode: METHODEN[analyse.methode] ? analyse.methode : null,
+    // De kleurfamilies uit het beeld: daar gaat de voorkeur naar uit.
+    families: [...new Set(delen.map(d => info(d.kleur).fam))],
+  };
+}
+
+// Hoe dicht zit deze outfit bij het beeld? Teruggegeven als losse onderdelen,
+// zodat de app kan laten zien wát er klopt en wat niet — in plaats van één
+// getal waar je niets aan kunt nalopen.
+export function hoeNa(o, doel) {
+  if (!doel) return null;
+  const eigenSil = silhouetVan(o.slots);
+  const eigenStof = stofVan(o.items);
+  const eigenVh = verhouding(o.items);
+  const sil = doel.silhouet ? silhouetLijkt(doel.silhouet, eigenSil) : null;
+  const stof = doel.stof ? stofLijkt(doel.stof, eigenStof) : null;
+  const vh = doel.verhouding ? verhoudingLijkt(doel.verhouding, eigenVh) : null;
+  // Kleur: hetzelfde is het mooiste, maar dezelfde manier met een andere
+  // combinatie is ook goed — dat was haar hele punt.
+  const zelfdeFamilies = doel.families.length
+    ? eigenVh.delen.filter(d => doel.families.includes(d.fam)).length / doel.families.length : null;
+  const zelfdeManier = doel.methode ? (o.kleur.methode === doel.methode) : null;
+  return { silhouet: sil, stof, verhouding: vh, kleurfamilies: zelfdeFamilies, zelfdeManier,
+    eigen: { silhouet: eigenSil, stof: eigenStof, verhouding: eigenVh } };
+}
+
 export function naMaken(kast, analyse, ctx) {
   const gevonden = zoekNa(kast, analyse.stukken);
   const smaak = smaakVan([{ analyse, status: 'bevestigd', datum: null }], undefined, 1.5);
-  const sctx = { ...ctx, smaak, sfeer: (analyse.sferen || []).filter(k => SFEREN[k]), printMix: ctx.printMix || !!analyse.printMix };
+  const doel = doelVan(analyse);
+  const sctx = { ...ctx, smaak, doel, sfeer: (analyse.sferen || []).filter(k => SFEREN[k]), printMix: ctx.printMix || !!analyse.printMix };
   // Eerst met zoveel mogelijk gevonden kernstukken vast; lukt dat niet, één minder.
   let anker = gevonden.filter(g => g.item && ['boven', 'onder', 'heel', 'jas', 'laag'].includes(g.item.rol)).sort((a, b) => b.score - a.score).map(g => g.item.id).slice(0, 3);
   let outfits = [];
@@ -354,7 +394,10 @@ export function naMaken(kast, analyse, ctx) {
     if (outfits.length || !anker.length) break;
     anker = anker.slice(0, -1);
   }
-  return { gevonden, outfits, mist: gevonden.filter(g => !g.item) };
+  // Per voorstel erbij zetten wát er klopt, zodat de app niet hoeft te beweren
+  // dat het "hetzelfde" is zonder dat te kunnen laten zien.
+  outfits = outfits.map(o => ({ ...o, na: hoeNa(o, doel) }));
+  return { gevonden, outfits, mist: gevonden.filter(g => !g.item), doel };
 }
 
 // ── SCORE ────────────────────────────────────────────────────────────────────
@@ -418,6 +461,22 @@ export function score(o, ctx) {
   // regel uit je rapport, anders duwt één betwist punt hele groepen stukken uit
   // je voorstellen. Zonder gewicht blijft het 3, zoals het was.
   s -= o.check.problemen.filter(p => p.zacht).reduce((n, p) => n + (p.weeg || 3), 0);
+
+  // Maak je een beeld na, dan is dát waar het om gaat: eerst hetzelfde
+  // silhouet en dezelfde soort stoffen, daarna de kleuren. Dezelfde kleuren is
+  // het mooist; heb je ze niet, dan telt dezelfde kleurmanier en dezelfde
+  // verhouding bijna even zwaar. Zo komt er iets uit dat klopt in plaats van
+  // iets met per ongeluk dezelfde kleur.
+  if (ctx.doel) {
+    const n = hoeNa(o, ctx.doel);
+    if (n) {
+      if (n.silhouet !== null) s += n.silhouet * 8;
+      if (n.stof !== null) s += n.stof * 6;
+      if (n.verhouding !== null) s += n.verhouding * 5;
+      if (n.kleurfamilies !== null) s += n.kleurfamilies * 4;
+      if (n.zelfdeManier) s += 3;
+    }
+  }
 
   // soepel + stevig
   const tex = new Set(kleding.map(i => i.textuur));

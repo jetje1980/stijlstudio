@@ -136,15 +136,30 @@ export async function inspoAnalyse(beeld) {
    "kleur":["hoofdkleur","eventueel tweede"],"print":null|"streep"|"stip"|"ruit"|"luipaard"|"bloem"|"camouflage","printGroot":null|"klein"|"groot",
    "snit":null|"recht"|"wide leg"|"flared"|"barrel"|"ballon"|"cargo"|"A-lijn"|"plissé","textuur":"glad|glans|fijn gebreid|grof gebreid|pluizig|denim|leer|suède|kant|structuur","pasvorm":"aansluitend|recht|wijd|kort","detail":null|"zijstreep"}],
  "methode":"mono|tonsurton|analoog|accent|split|colorblock|neutraal",
+ "silhouet":{"volume":"boven|onder|beide|geen","taille":true|false,"lijn":"A|V|X|O|recht","kort":true|false,"uitleg":"1 korte zin over de verhoudingen"},
+ "stof":{"contrast":"soepel tegen stevig|alles soepel|alles stevig|gemengd|niet te zien","families":["welke texturen je ziet"],"uitleg":"1 korte zin"},
+ "kleurverdeling":[{"kleur":"kleurnaam uit de lijst","deel":percentage van het beeld dat deze kleur vult}],
  "sferen":["cosy|parisienne|street|klassiek|vrouwelijk"],
  "stoerLief":null|"stoer"|"lief"|"contrast",
  "printMix":true|false,
  "ideeen":["max 4 korte stylingideeën die je eruit haalt, bv. 'gouden kettingen gelaagd over een shirt'"]}
+Kijk voor silhouet, stof en kleurverdeling naar het TOTAALBEELD, niet naar losse stukken:
+- silhouet: waar zit het volume, blijft de taille zichtbaar, en welke lijn geeft dat samen.
+- stof: staat er iets soepels tegenover iets stevigs, of is alles van dezelfde soort.
+- kleurverdeling: welk deel van het beeld vult elke kleur, bij elkaar ongeveer 100. Alleen de
+  kleding en accessoires, niet de achtergrond, het haar of de huid. Dit is waar de verhouding uit
+  komt (wat voert, wat steunt, wat is accent), dus schat het zo eerlijk als je kunt.
+Kun je iets niet zien, zet dan "niet te zien" of laat het veld weg. Verzin geen percentages.
 Zie je meerdere looks met hetzelfde stuk, neem dan de stukken van alle looks één keer op.
 Kleuren uit: zwart, antraciet, lichtgrijs, wit, ecru, beige, zand, taupe, camel, bruin, chocolade, cognac, donkerblauw, marine, denimblauw, lichtblauw, ijsblauw, kobaltblauw, turquoise, groen, olijf/khaki, salie, mintgroen, geel, botergeel, mosterd, oranje, koraal, rood, oranje-rood, bordeaux, roze, felroze, oudroze, paars, lila/paars, goud, zilver.` });
   const a = jsonUit(t);
   a.stukken = Array.isArray(a.stukken) ? a.stukken : [];
   a.sferen = Array.isArray(a.sferen) ? a.sferen : [];
   a.ideeen = Array.isArray(a.ideeen) ? a.ideeen : [];
+  a.kleurverdeling = Array.isArray(a.kleurverdeling) ? a.kleurverdeling.filter(d => d && d.kleur && d.deel > 0) : [];
+  // Een analyse van een ouder beeld heeft deze velden niet. Dan is het niet
+  // bekend, en daar hoort de app ook niets over te beweren.
+  if (!a.silhouet || typeof a.silhouet !== 'object') a.silhouet = null;
+  if (!a.stof || typeof a.stof !== 'object') a.stof = null;
   return a;
 }
