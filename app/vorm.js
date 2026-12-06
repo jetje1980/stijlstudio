@@ -1,0 +1,174 @@
+// Silhouet, stof en kleurverhouding van een hele look — niet van losse stukken.
+//
+// "ik wil dat de app van inspiratie screenshots precies analyseert de textuur
+//  en sillouet van het totaalbeeld. En dat namaken uit mn kast met dezelfde
+//  sillouet en materialen en bij voorkeur dezelfde kleuren. Als in dezelfde
+//  kleuren niet lukt moet ai door analyse weten welke kleurcombo is gebruikt en
+//  in welke verhouding en dan exact hetzelfde voorstellen uit mn kast maar dan
+//  met andere kleurcombo (maar wel dat het klopt qua verhouding en of het
+//  monochroom, accent, split etc is)"
+//
+// Alle drie worden hier gerekend, niet door de AI gevraagd: dan is het na te
+// rekenen en zegt de app over haar eigen outfits hetzelfde als over een beeld.
+import { info } from './kleur.js';
+
+// ── KLEURVERHOUDING ─────────────────────────────────────────────────────────
+// Hoeveel van wat je ziet is welke kleur? Dat is geen exacte meting maar een
+// benadering op basis van hoeveel oppervlak een rol inneemt: een broek is meer
+// beeld dan een riem. Zo kun je "hoofdkleur, steunkleur, accent" uitrekenen in
+// plaats van het te laten raden.
+//
+// De getallen zijn bewust grof en tellen op tot ongeveer 100 voor een gewone
+// outfit. Ze zeggen iets over verhouding, niet over vierkante centimeters.
+export const ROL_VLAK = {
+  onder: 34, boven: 26, heel: 52, laag: 20, jas: 28,
+  schoen: 7, tas: 6, riem: 2, sjaal: 4, muts: 3,
+};
+
+// Een jas dekt een deel van wat eronder zit af: zonder dit telt een outfit met
+// jas op meer dan 100 en wordt het bovenstuk te zwaar gewogen.
+const JAS_DEKT = { boven: 0.45, laag: 0.5, heel: 0.35 };
+
+export function verhouding(items) {
+  const heeftJas = items.some(i => i.rol === 'jas');
+  const per = new Map();
+  let totaal = 0;
+  for (const i of items) {
+    const kleur = (i.kleur || [])[0];
+    if (!kleur) continue;
+    let vlak = ROL_VLAK[i.rol] || 3;
+    if (heeftJas && JAS_DEKT[i.rol]) vlak *= (1 - JAS_DEKT[i.rol]);
+    per.set(kleur, (per.get(kleur) || 0) + vlak);
+    totaal += vlak;
+  }
+  if (!totaal) return { delen: [], hoofd: null, steun: [], accent: [] };
+  const delen = [...per.entries()]
+    .map(([kleur, vlak]) => ({ kleur, deel: Math.round((vlak / totaal) * 100), ...info(kleur) }))
+    .sort((a, b) => b.deel - a.deel);
+
+  // Rollen: wat het grootste vlak heeft voert. Een kleine, niet-neutrale kleur
+  // is het accent; de rest steunt. Een accent dat de helft van het beeld vult
+  // is geen accent meer maar de hoofdkleur — dat verschil is precies waar zij
+  // naar vroeg ("turquoise als grootste blok").
+  const hoofd = delen[0];
+  const accent = delen.filter(d => d !== hoofd && !d.neutraal && d.deel <= 25);
+  const steun = delen.filter(d => d !== hoofd && !accent.includes(d));
+  return { delen, hoofd, steun, accent };
+}
+
+// Dezelfde rolverdeling, maar dan op percentages die ergens anders vandaan
+// komen — bijvoorbeeld wat de AI in een inspiratiebeeld zag. Zo gaan een beeld
+// en een outfit uit je kast door precies dezelfde regels, en is "dezelfde
+// verhouding" een vergelijking en geen gevoel.
+export function verhoudingUitDelen(lijst) {
+  const schoon = (lijst || [])
+    .filter(d => d && d.kleur && d.deel > 0)
+    .map(d => ({ kleur: d.kleur, deel: Math.round(d.deel), ...info(d.kleur) }))
+    .sort((a, b) => b.deel - a.deel);
+  if (!schoon.length) return { delen: [], hoofd: null, steun: [], accent: [] };
+  const hoofd = schoon[0];
+  const accent = schoon.filter(d => d !== hoofd && !d.neutraal && d.deel <= 25);
+  const steun = schoon.filter(d => d !== hoofd && !accent.includes(d));
+  return { delen: schoon, hoofd, steun, accent };
+}
+
+// Twee verhoudingen vergelijken: niet op kleurnaam maar op vorm. Leidt er één
+// kleur even sterk, en zit het accent in dezelfde orde van grootte?
+export function verhoudingLijkt(a, b) {
+  if (!a || !b || !a.hoofd || !b.hoofd) return 0;
+  let p = 0;
+  // Het grootste blok ongeveer even groot (binnen 15 procentpunt).
+  const dh = Math.abs(a.hoofd.deel - b.hoofd.deel);
+  p += dh <= 10 ? 1 : dh <= 20 ? 0.5 : 0;
+  // Even veel kleuren die meedoen.
+  if (a.delen.length === b.delen.length) p += 0.5;
+  else if (Math.abs(a.delen.length - b.delen.length) === 1) p += 0.25;
+  // Accent: wel of geen, en zo ja ongeveer even groot.
+  const aa = a.accent[0], ba = b.accent[0];
+  if (!aa && !ba) p += 0.5;
+  else if (aa && ba) p += Math.abs(aa.deel - ba.deel) <= 12 ? 0.5 : 0.25;
+  // Voert een neutrale kleur, of een echte kleur? Dat verandert de hele look.
+  if (a.hoofd.neutraal === b.hoofd.neutraal) p += 0.5;
+  return p / 2.5;
+}
+
+// In woorden, zodat het onder een kaart kan staan.
+export function verhoudingZin(v) {
+  if (!v || !v.hoofd) return '';
+  const stuk = d => `${d.kleur} ${d.deel}%`;
+  const delen = [`${stuk(v.hoofd)} als hoofdkleur`];
+  if (v.steun.length) delen.push(v.steun.slice(0, 2).map(stuk).join(' en ') + ' als steun');
+  if (v.accent.length) delen.push(v.accent.slice(0, 2).map(stuk).join(' en ') + ' als accent');
+  return delen.join(', ');
+}
+
+// ── SILHOUET ────────────────────────────────────────────────────────────────
+// Waar zit het volume, blijft de taille zichtbaar, en welke lijn geeft dat?
+// Dit is wat "hetzelfde silhouet" betekent als je een beeld namaakt.
+const WIJD = i => i.pasvorm === 'wijd';
+const STRAK = i => i.pasvorm === 'aansluitend';
+
+export function silhouetVan(slots) {
+  const boven = slots.boven || slots.heel;
+  const onder = slots.onder || slots.heel;
+  const laag = slots.laag || slots.jas;
+  const bovenWijd = !!(boven && (WIJD(boven) || (laag && WIJD(laag))));
+  const onderWijd = !!(onder && WIJD(onder));
+  const volume = bovenWijd && onderWijd ? 'beide' : bovenWijd ? 'boven' : onderWijd ? 'onder' : 'geen';
+  // Taille zichtbaar: iets strak op de taille, een hoge taille onder, of een
+  // riem. Een set hoort als geheel en zegt hier niets over.
+  const taille = (onder && onder.taille === 'hoog') || (boven && STRAK(boven)) || !!slots.riem;
+  // De lijn die eruit komt, in de termen die stylisten gebruiken.
+  const lijn = volume === 'onder' ? 'A' : volume === 'boven' ? 'V' : volume === 'beide' ? 'O'
+    : taille ? 'X' : 'recht';
+  return { volume, taille, lijn,
+    kort: !!(onder && (onder.lengte === 'cropped' || onder.snit === 'culotte')) };
+}
+
+export function silhouetLijkt(a, b) {
+  if (!a || !b) return 0;
+  let p = 0;
+  if (a.volume === b.volume) p += 1.5;
+  else if ((a.volume === 'beide' && b.volume !== 'geen') || (b.volume === 'beide' && a.volume !== 'geen')) p += 0.5;
+  if (a.taille === b.taille) p += 0.75;
+  if (a.lijn === b.lijn) p += 0.75;
+  return p / 3;
+}
+
+export const silhouetZin = s => !s ? '' : [
+  s.volume === 'geen' ? 'aansluitend silhouet' : `volume ${s.volume === 'beide' ? 'boven en onder' : s.volume}`,
+  s.taille ? 'taille zichtbaar' : 'taille niet benadrukt',
+  `${s.lijn}-lijn`,
+].join(' · ');
+
+// ── STOF ────────────────────────────────────────────────────────────────────
+// Niet welk materiaal, maar het contrast: staat er iets soepels tegenover iets
+// stevigs? Dat is wat een look zijn karakter geeft, en wat je kunt namaken ook
+// als je de stof zelf niet hebt.
+const SOEPEL = new Set(['glans', 'kant', 'fijn gebreid', 'grof gebreid', 'pluizig']);
+const STEVIG = new Set(['denim', 'leer', 'suède', 'structuur', 'linnen']);
+const karakterVan = t => SOEPEL.has(t) ? 'soepel' : STEVIG.has(t) ? 'stevig' : 'glad';
+
+export function stofVan(items) {
+  const texturen = items.filter(i => i.textuur).map(i => i.textuur);
+  if (!texturen.length) return { contrast: 'niet te zien', families: [] };
+  const soorten = new Set(texturen.map(karakterVan));
+  const contrast = soorten.has('soepel') && soorten.has('stevig') ? 'soepel tegen stevig'
+    : soorten.size === 1 && soorten.has('soepel') ? 'alles soepel'
+    : soorten.size === 1 && soorten.has('stevig') ? 'alles stevig'
+    : 'gemengd';
+  return { contrast, families: [...new Set(texturen)] };
+}
+
+export function stofLijkt(a, b) {
+  if (!a || !b || a.contrast === 'niet te zien' || b.contrast === 'niet te zien') return 0;
+  let p = a.contrast === b.contrast ? 1 : 0.25;
+  // Dezelfde stoffen erin is een bonus, maar het contrast weegt zwaarder: dat
+  // is wat je ziet, ook als het suède is in plaats van leer.
+  const gelijk = (a.families || []).filter(f => (b.families || []).includes(f)).length;
+  if (gelijk) p += Math.min(0.5, gelijk * 0.25);
+  return p / 1.5;
+}
+
+export const stofZin = s => !s ? '' : s.contrast
+  + ((s.families || []).length ? ' (' + s.families.slice(0, 4).join(', ') + ')' : '');

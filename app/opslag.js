@@ -43,6 +43,9 @@ let staat = leeg();
 let luisteraars = [];
 let wachtrij = null;
 export let syncStatus = 'alleen op dit toestel';
+// Wanneer de opslag voor het laatst iets van jou kreeg, en hoe groot dat was.
+// Puur om te kunnen laten zien wat er staat voordat je iets overschrijft.
+export let opslagKant = null;
 
 export const lees = () => staat;
 export function bij(fn) {
@@ -55,26 +58,74 @@ export function bij(fn) {
 }
 export const luister = fn => luisteraars.push(fn);
 
+// Is de opslag een eerdere versie van wat hier staat, of is het echt iets
+// anders? Eerder betekent: alles wat daar staat, staat hier ook. Heeft de
+// opslag stukken, outfits, tassen, inspiratie of kennis die dit toestel niet
+// kent, dan zijn de twee uit elkaar gelopen en mag niemand voor jou kiezen.
+function gelijkeAfkomst(hier, daar) {
+  if (!daar) return true;
+  const ids = (lijst, veld) => new Set((lijst || []).map(x => (x && x[veld]) || x));
+  const onbekend = (a, b) => [...a].some(x => !b.has(x));
+  if (onbekend(new Set(Object.keys(daar.items || {})), new Set(Object.keys(hier.items || {})))) return false;
+  for (const veld of ['nieuw', 'tassen', 'inspo', 'kennis', 'gekocht']) {
+    if (onbekend(ids(daar[veld], 'id'), ids(hier[veld], 'id'))) return false;
+  }
+  if (onbekend(new Set(Object.keys(daar.gedragen || {})), new Set(Object.keys(hier.gedragen || {})))) return false;
+  return true;
+}
+
 export async function laad() {
   try {
     const lokaal = JSON.parse(localStorage.getItem(SLEUTEL) || 'null');
     if (lokaal) staat = { ...leeg(), ...lokaal };
   } catch (e) { /* lege of geblokkeerde opslag: verder met leeg */ }
-  if (!wachtwoord()) return staat;
+  if (!wachtwoord()) {
+    syncStatus = 'alleen op dit toestel — nog geen wachtwoord';
+    return staat;
+  }
   try {
     const d = await poort('lees');
     const ver = d.value && JSON.parse(d.value);
+    opslagKant = { tel: telStaat(ver), staat: ver };
     if (ver && ver.bijgewerkt > (staat.bijgewerkt || 0)) {
       staat = { ...leeg(), ...ver };
       try { localStorage.setItem(SLEUTEL, JSON.stringify(staat)); } catch (e) {}
+      mogenDuwen = true;
+      syncStatus = 'gesynchroniseerd';
+    } else if (!ver) {
+      // Er staat nog niets: dan valt er niets te verliezen en mag dit toestel
+      // gewoon leidend zijn.
+      mogenDuwen = true;
+      syncStatus = 'gesynchroniseerd';
+    } else if ((staat.bijgewerkt || 0) > (ver.bijgewerkt || 0) && gelijkeAfkomst(staat, ver)) {
+      // Dit toestel is nieuwer en de opslag is een eerdere versie hiervan:
+      // normaal doorwerken, de volgende wijziging gaat gewoon omhoog.
+      mogenDuwen = true;
+      syncStatus = 'gesynchroniseerd';
+    } else {
+      // Beide kanten hebben iets dat de andere niet heeft. Niet zelf kiezen:
+      // dat is precies hoe je werk kwijtraakt.
+      mogenDuwen = false;
+      syncStatus = 'twee versies — kies bij Stijl welke kant leidt';
     }
-    syncStatus = 'gesynchroniseerd';
   } catch (e) { syncStatus = 'sync: ' + e.message; }
   return staat;
 }
 
+// Automatisch doorsturen mag pas als de twee kanten één keer naast elkaar zijn
+// gelegd. Anders overschrijft de eerste wijziging die je maakt na het invullen
+// van een wachtwoord alles wat er in de opslag stond.
+let mogenDuwen = false;
+export const magAutomatischSyncen = () => mogenDuwen;
+export function laatSyncenToe() { mogenDuwen = true; }
+
 async function stuurNaarSupabase() {
   if (!wachtwoord()) return;
+  if (!mogenDuwen) {
+    syncStatus = 'nog niet gekoppeld — kies eerst welke kant leidt';
+    luisteraars.forEach(l => l(staat));
+    return;
+  }
   try {
     await poort('schrijf', { value: JSON.stringify(staat) });
     syncStatus = 'gesynchroniseerd';
@@ -82,11 +133,69 @@ async function stuurNaarSupabase() {
   luisteraars.forEach(l => l(staat));
 }
 
-// Na het instellen van een wachtwoord: kijken of het werkt, en meteen bewaren.
+// Hoeveel zit er in een staat? Om twee kanten naast elkaar te kunnen zetten
+// zonder één van de twee te openen. Zo zie je of de opslag meer of minder
+// heeft dan dit toestel, voordat je kiest.
+export function telStaat(s) {
+  if (!s) return null;
+  return {
+    stukken: Object.keys(s.items || {}).length + (s.nieuw || []).length,
+    nieuw: (s.nieuw || []).length,
+    weg: (s.weg || []).length,
+    outfits: (s.outfits || []).length,
+    tassen: (s.tassen || []).length,
+    inspo: (s.inspo || []).length,
+    kennis: (s.kennis || []).length,
+    gedragen: Object.keys(s.gedragen || {}).length,
+    gekocht: (s.gekocht || []).length,
+    bijgewerkt: s.bijgewerkt || 0,
+  };
+}
+
+// Wat er in de opslag staat ophalen zónder het toe te passen. Kijken mag altijd;
+// overschrijven is een keuze die jij maakt.
+export async function bekijkOpslag() {
+  const d = await poort('lees');
+  const ver = d.value ? JSON.parse(d.value) : null;
+  opslagKant = { tel: telStaat(ver), staat: ver };
+  return opslagKant;
+}
+
+// Na het instellen van een wachtwoord: kijken of het werkt, en kijken wat er
+// staat. Hiervoor duwde dit meteen jouw toestel over de opslag heen, zonder te
+// vergelijken — en dat is precies het moment waarop je dat niet wil. Is je
+// telefoon leeggelopen en staat de opslag nog vol, dan was die vol weg.
 export async function probeerSync() {
-  await poort('lees');
-  await stuurNaarSupabase();
-  return syncStatus;
+  const kant = await bekijkOpslag();
+  return {
+    status: 'wachtwoord werkt',
+    opslag: kant.tel,
+    hier: telStaat(staat),
+    // Leeg aan de kant van de opslag: dan is er niets om kwijt te raken en kan
+    // het gewoon omhoog.
+    veiligOmhoog: !kant.tel,
+  };
+}
+
+// Jouw toestel naar de opslag. Expliciet, want dit overschrijft wat daar staat.
+export async function duwNaarOpslag() {
+  await poort('schrijf', { value: JSON.stringify(staat) });
+  syncStatus = 'gesynchroniseerd';
+  opslagKant = { tel: telStaat(staat), staat: staat };
+  luisteraars.forEach(l => l(staat));
+  return telStaat(staat);
+}
+
+// De opslag naar dit toestel. Ook expliciet, en ook met dezelfde waarschuwing
+// de andere kant op: wat je hier hebt en daar niet, is daarna weg.
+export async function haalUitOpslag() {
+  const kant = opslagKant && opslagKant.staat ? opslagKant : await bekijkOpslag();
+  if (!kant.staat) throw new Error('er staat niets in de opslag');
+  staat = { ...leeg(), ...kant.staat };
+  try { localStorage.setItem(SLEUTEL, JSON.stringify(staat)); } catch (e) {}
+  syncStatus = 'gesynchroniseerd';
+  luisteraars.forEach(l => l(staat));
+  return telStaat(staat);
 }
 
 // Eén bestand met alles, als vangnet.
