@@ -10,7 +10,8 @@ Taal in code, commentaar en UI: Nederlands, informeel (je/jij).
   - `app/broek-schoen.js` — welke schoen onder welke broek (stylingtheorie, met bronnen). Blokkeert nooit een outfit.
   - `app/engine.js` — de stylist die rekent: rapportregels, sferen, wensen, weer, voorstellen, wisselen en de tas. Geen AI.
   - `app/ai.js` — de enige AI-aanroepen (labels uit een foto, "waarom", spiegelcheck) via de Supabase-functie `claude`.
-  - `app/opslag.js` — jouw staat in localStorage, en sync via de functie `griette-prive` (alleen met wachtwoord).
+  - `app/opslag.js` — jouw staat in localStorage, en online bewaren. Ingelogd: rechtstreeks naar `public.stijlstudio_data` met je eigen token (row level security). Anders de oude weg via de functie `griette-prive` met wachtwoord.
+  - `app/inloggen.js` — inloggen met een mailtje (magic link), met de hand geschreven: link aanvragen, de sessie uit de adresbalk oppakken, token verversen, uitloggen.
   - `app/kaart.js` — outfitkaart rechtstreeks op canvas (geen html2canvas).
   - `app/tabs/` — Kast, Outfits, Tas, Stijl. `inspo.js`: inspiratiebeelden, de check "klopt dit?", je smaak van nu en "maak na".
 - `data/` — kast, rapport, kennis en de startoutfits. `kast.json` is gemaakt door `tools/migreer.py` uit een backup van de oude app.
@@ -36,4 +37,5 @@ Taal in code, commentaar en UI: Nederlands, informeel (je/jij).
 - `node tests/namaken.test.mjs` — silhouet, stof en kleurverhouding van een beeld namaken uit de kast.
 - `node tests/stylingfotos.test.cjs` — je eigen stylingfoto's gaan mee naar de stylist, met de kosten erbij en een schakelaar.
 - `node tests/namaken-exact.test.mjs` — "maak na" vindt het stuk dat je écht hebt, en zegt het als er iets uitvalt.
+- `node tests/inloggen.test.cjs` — inloggen met een mailtje: link aanvragen, terugkomen, verversen, uitloggen.
 - `node tools/check.mjs` — laadt elke module echt in. `node --check` leest een .js als script en mist daardoor een backtick in een prompttekst, die de string stilletjes afsluit.

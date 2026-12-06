@@ -6,7 +6,8 @@ import { zetKeuze } from './outfits.js';
 import { inspiratie } from './inspo.js';
 import { detail as itemDetail } from './kast.js';
 import { exporteer, wachtwoord, zetWachtwoord, probeerSync, syncStatus,
-         duwNaarOpslag, haalUitOpslag, laatSyncenToe } from '../opslag.js';
+         duwNaarOpslag, haalUitOpslag, laatSyncenToe,
+         stuurLink, uitloggen, wie, ingelogd } from '../opslag.js';
 import { REGELS as BS_REGELS, BRONNEN as BS_BRONNEN, KENMERK_NAAM as BS_KENMERK,
          VORM_NAAM } from '../broek-schoen.js';
 import { FOTO_CENT } from '../ai.js';
@@ -134,9 +135,18 @@ function kennis(el, app) {
     <h3>Trends dit seizoen</h3>
     <div class="kaart"><span class="bron">trend</span><p class="klein" style="white-space:pre-wrap;margin:6px 0 0">${esc(app.data.kennis.trends)}</p></div>
     <h3>Beheer</h3>
-    <div class="kaart"><b>Synchroniseren</b>
-      <p class="klein" style="margin:4px 0 8px">Status: ${esc(syncStatus)}. Met het wachtwoord van je afgeschermde opslag zien telefoon en laptop hetzelfde. Zonder wachtwoord blijft alles op dit toestel.</p>
-      <div class="rij"><input class="veld" type="password" id="ww" placeholder="wachtwoord" value="${wachtwoord() ? '••••••••' : ''}" style="flex:1" autocomplete="current-password">
+    <div class="kaart"><b>Online bewaren</b>
+      <p class="klein" style="margin:4px 0 8px">Status: ${esc(syncStatus)}.</p>
+      ${ingelogd() ? `<p class="klein" style="margin:0 0 8px">Je bent ingelogd${wie() ? ' als <b>' + esc(wie()) + '</b>' : ''}. Je kast staat online en alleen jij kunt erbij.</p>
+        <button class="knop licht" id="uitloggen" type="button">Uitloggen van dit toestel</button>`
+      : `<p class="klein" style="margin:0 0 8px">Geen wachtwoord nodig: vul je e-mailadres in, dan krijg je een link.
+          Klik erop en dit toestel blijft ingelogd. Je kast staat dan online en alleen jij kunt erbij.</p>
+        <div class="rij"><input class="veld" type="email" id="mail" placeholder="je e-mailadres" style="flex:1" autocomplete="email" inputmode="email">
+          <button class="knop" id="mail-ok" type="button">Stuur link</button></div>
+        <p class="klein" id="mail-st"></p>`}
+    </div>
+    <details class="kaart"><summary class="klein">Liever met een wachtwoord (de oude manier)</summary>
+      <div class="rij" style="margin-top:8px"><input class="veld" type="password" id="ww" placeholder="wachtwoord" value="${wachtwoord() ? '••••••••' : ''}" style="flex:1" autocomplete="current-password">
         <button class="knop" id="ww-ok" type="button">Koppel</button></div><p class="klein" id="ww-st"></p>
       <div id="ww-keus"></div>
       <details style="margin-top:8px"><summary class="klein">Weet je je wachtwoord niet meer?</summary>
@@ -146,7 +156,7 @@ function kennis(el, app) {
         <p class="klein" style="margin:6px 0">In Supabase: <a href="https://supabase.com/dashboard/project/osuqtfsxmquwqsbgzlqn/functions/secrets" target="_blank" rel="noopener">Edge&nbsp;Functions › Secrets</a>,
         bij <code>GRIETTE_PRIVE_WACHTWOORD</code>. Zet daar een nieuw wachtwoord, en vul datzelfde hierboven in.</p>
         <p class="klein" style="margin:6px 0">Daarna laat ik eerst zien wat er aan beide kanten staat. Ik overschrijf niets
-        zonder dat jij kiest.</p></details></div>
+        zonder dat jij kiest.</p></details></details>
     <div class="kaart"><b>Je stylingfoto's naar de stylist</b>
       <p class="klein" style="margin:4px 0 8px">Als je bij "Waarom?" vraagt wat een outfit doet, gaan je eigen
         foto's van die stukken mee — de soorten "zo gestyled" en "zoals ik het draagt", hoogstens drie.
@@ -162,6 +172,25 @@ function kennis(el, app) {
   $$('[data-weg]', el).forEach(b => b.addEventListener('click', () => {
     if (confirm('Verwijderen?')) { app.bij(s => { s.kennis = s.kennis.filter(n => n.id !== b.dataset.weg); }); kennis(el, app); }
   }));
+  const mailKnop = $('#mail-ok');
+  if (mailKnop) mailKnop.addEventListener('click', async () => {
+    const st = $('#mail-st'), adres = $('#mail').value.trim();
+    if (!adres) { st.textContent = 'Vul eerst je e-mailadres in.'; return; }
+    st.textContent = 'Versturen…';
+    mailKnop.disabled = true;
+    try {
+      await stuurLink(adres);
+      st.innerHTML = 'Kijk in je mail: er staat een link in. Klik erop op <b>dit</b> toestel, dan ben je hier ingelogd. '
+        + 'De link is kort geldig en werkt één keer.';
+    } catch (e) { st.textContent = 'Lukt niet: ' + e.message; }
+    mailKnop.disabled = false;
+  });
+  const uitKnop = $('#uitloggen');
+  if (uitKnop) uitKnop.addEventListener('click', () => {
+    if (!confirm('Uitloggen van dit toestel? Je kast blijft online staan; je hebt een nieuwe link nodig om er weer bij te kunnen.')) return;
+    uitloggen();
+    kennis(el, app);
+  });
   $('#ww-ok').addEventListener('click', async () => {
     const w = $('#ww').value;
     if (w && !/^•+$/.test(w)) zetWachtwoord(w);
