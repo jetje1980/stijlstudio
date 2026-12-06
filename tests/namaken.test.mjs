@@ -8,8 +8,9 @@
 // node tests/namaken.test.mjs
 import { readFileSync } from 'node:fs';
 import { zetHex } from '../app/kleur.js';
-import { verhouding, verhoudingUitDelen, verhoudingLijkt, verhoudingZin,
-         silhouetVan, silhouetLijkt, silhouetZin, stofVan, stofLijkt } from '../app/vorm.js';
+import { verhouding, verhoudingUitDelen, verhoudingVanStukken, verhoudingLijkt, verhoudingZin,
+         stukkenKleurZin, silhouetVan, silhouetLijkt, silhouetZin, stofVan, stofLijkt } from '../app/vorm.js';
+import { SOORT_ROL } from '../app/labels.js';
 import { naMaken, doelVan, hoeNa } from '../app/engine.js';
 
 const kast = JSON.parse(readFileSync(new URL('../data/kast.json', import.meta.url)));
@@ -57,6 +58,47 @@ const vind = n => kast.find(i => i.naam === n);
     'de verhouding weegt dus echt mee, los van de kleurnamen');
 }
 
+// ── De verhouding uit de kleur per stuk ─────────────────────────────────────
+// "ik wil dat je op een foto exact per item de kleur analyseert dus pet x
+//  kleur, schoen dit en dit.. en dan op basis daarvan analyse maakt van
+//  kleurfamilie en verhouding"
+{
+  const stukken = [
+    { wat: 'pet', soort: 'pet', kleur: ['bruin'] },
+    { wat: 'oversized shirt', soort: 't-shirt', kleur: ['ecru'] },
+    { wat: 'wijde jeans', soort: 'jeans', kleur: ['denimblauw'] },
+    { wat: 'sneakers', soort: 'sneakers', kleur: ['wit'] },
+    { wat: 'tas', soort: 'tas', kleur: ['felroze'] },
+  ];
+  const v = verhoudingVanStukken(stukken, SOORT_ROL);
+  ok(!!v, 'uit losse stukken komt een verhouding');
+  ok(v.hoofd.kleur === 'denimblauw', 'de jeans is het grootste vlak, dus de hoofdkleur', v.hoofd.kleur);
+  ok(v.accent.length === 1 && v.accent[0].kleur === 'felroze',
+    'de roze tas is het accent: klein vlak, felle kleur', JSON.stringify(v.accent.map(a => a.kleur)));
+  ok(v.delen.find(d => d.kleur === 'bruin').deel < v.delen.find(d => d.kleur === 'ecru').deel,
+    'een pet weegt minder dan een shirt', JSON.stringify(v.delen.map(d => d.kleur + ' ' + d.deel)));
+  const fams = [...new Set(v.delen.map(d => d.fam))];
+  ok(fams.includes('blauw') && fams.includes('roze') && fams.includes('bruin'),
+    'en de kleurfamilies volgen eruit', JSON.stringify(fams));
+  ok(/pet: bruin/.test(stukkenKleurZin(stukken)) && /sneakers: wit/.test(stukkenKleurZin(stukken)),
+    'het staat ook per stuk in woorden', stukkenKleurZin(stukken));
+
+  // Een stuk met twee kleuren: de eerste voert op dat stuk.
+  const tweeKleuren = verhoudingVanStukken([
+    { soort: 'jeans', kleur: ['zwart'] },
+    { soort: 't-shirt', kleur: ['wit', 'rood'] },
+  ], SOORT_ROL);
+  const wit = tweeKleuren.delen.find(d => d.kleur === 'wit');
+  const rood = tweeKleuren.delen.find(d => d.kleur === 'rood');
+  ok(wit && rood && wit.deel > rood.deel,
+    'bij twee kleuren op één stuk voert de eerste', JSON.stringify(tweeKleuren.delen.map(d => d.kleur + ' ' + d.deel)));
+
+  // Een stuk zonder kleur telt niet mee, en verzint geen kleur.
+  const zonder = verhoudingVanStukken([{ soort: 'jeans', kleur: ['zwart'] }, { soort: 'pet', kleur: [] }], SOORT_ROL);
+  ok(zonder.delen.length === 1, 'een stuk zonder kleur doet niet mee', JSON.stringify(zonder.delen.map(d => d.kleur)));
+  ok(verhoudingVanStukken([], SOORT_ROL) === null, 'en zonder stukken is er geen verhouding');
+}
+
 // ── Silhouet van een hele look ──────────────────────────────────────────────
 {
   const wijdOnder = { boven: vind('Massimo Dutti top brown'), onder: vind('Jeans barrel licht zara') };
@@ -88,10 +130,14 @@ const vind = n => kast.find(i => i.naam === n);
 // duidelijk silhouet, stofcontrast en verhouding.
 const analyse = {
   samenvatting: 'Wijde olijfgroene broek met een strakke top en een mosterdgele sjaal.',
+  // Een hele look, zoals een echt beeld: ook de sjaal en de tas, want die
+  // doen mee in de verhouding.
   stukken: [
     { wat: 'strakke top', soort: 'top', kleur: ['ecru'], pasvorm: 'aansluitend', textuur: 'glad', rol: 'boven' },
     { wat: 'wijde broek', soort: 'broek', kleur: ['olijf/khaki'], snit: 'wide leg', pasvorm: 'wijd', textuur: 'structuur', rol: 'onder' },
     { wat: 'leren laarzen', soort: 'laarzen', kleur: ['cognac'], textuur: 'leer', rol: 'schoen' },
+    { wat: 'mosterdgele sjaal', soort: 'sjaal', kleur: ['mosterd'], textuur: 'fijn gebreid', rol: 'accessoire' },
+    { wat: 'leren tas', soort: 'tas', kleur: ['cognac'], textuur: 'leer', rol: 'tas' },
   ],
   methode: 'accent',
   silhouet: { volume: 'onder', taille: true, lijn: 'A', kort: false, uitleg: 'Strak boven, wijd onder.' },
@@ -104,6 +150,9 @@ const doel = doelVan(analyse);
 ok(doel.silhouet && doel.silhouet.volume === 'onder', 'het doel neemt het silhouet over');
 ok(doel.stof && doel.stof.contrast === 'soepel tegen stevig', 'en het stofcontrast');
 ok(doel.verhouding && doel.verhouding.hoofd.kleur === 'olijf/khaki', 'en de verhouding met de hoofdkleur');
+ok(doel.bron === 'stukken', 'die uit de kleur per stuk is gerekend, niet uit een geschat percentage', doel.bron);
+ok(doel.verhouding.accent.length === 1 && doel.verhouding.accent[0].kleur === 'mosterd',
+  'de sjaal is het accent: klein vlak, echte kleur', JSON.stringify(doel.verhouding.accent.map(a => a.kleur)));
 ok(doel.methode === 'accent', 'en de kleurmanier');
 ok(doel.families.includes('groen') && doel.families.includes('geel'), 'met de kleurfamilies als voorkeur', JSON.stringify(doel.families));
 
@@ -142,9 +191,22 @@ ok(JSON.stringify(anderSil) !== JSON.stringify(beste.na.eigen.silhouet) || r2.ou
 const oud = { samenvatting: 'x', stukken: analyse.stukken, methode: 'accent', sferen: [], ideeen: [] };
 const rOud = naMaken(kast, oud, { rapport, weer: 'mild', geheugen: {} });
 ok(rOud.outfits.length > 0, 'een beeld van vóór deze verandering werkt nog');
-ok(rOud.doel.silhouet === null && rOud.doel.stof === null && rOud.doel.verhouding === null,
-  'en dan is er niets bekend over silhouet, stof en verhouding', JSON.stringify(rOud.doel));
-ok(rOud.outfits[0].na.silhouet === null, 'dus wordt er ook niets over beweerd');
+ok(rOud.doel.silhouet === null && rOud.doel.stof === null,
+  'silhouet en stof zijn dan niet bekend', JSON.stringify({ sil: rOud.doel.silhouet, stof: rOud.doel.stof }));
+ok(rOud.outfits[0].na.silhouet === null, 'dus wordt daar niets over beweerd');
+// Maar de verhouding wél: die komt uit de kleuren per stuk, en die stonden er
+// altijd al. Een ouder beeld krijgt dus gratis zijn verhouding terug.
+ok(rOud.doel.verhouding && rOud.doel.bron === 'stukken',
+  'de verhouding komt er wel uit, want de kleur per stuk stond er altijd al', JSON.stringify(rOud.doel.bron));
+
+// Stukken zonder kleur: dan valt er niets te rekenen, en dan zegt de app niets.
+const geenKleur = { samenvatting: 'x', methode: 'accent', sferen: [], ideeen: [],
+  stukken: [{ wat: 'top', soort: 'top', kleur: [], rol: 'boven' }, { wat: 'broek', soort: 'broek', kleur: [], rol: 'onder' }] };
+const rGeen = naMaken(kast, geenKleur, { rapport, weer: 'mild', geheugen: {} });
+ok(rGeen.doel.verhouding === null && rGeen.doel.families.length === 0,
+  'stukken zonder kleur geven geen verhouding en geen families', JSON.stringify(rGeen.doel));
+ok(rGeen.outfits.length > 0 && rGeen.outfits[0].na.verhouding === null,
+  'en dan wordt er niets over de verhouding beweerd');
 
 console.log(fout ? '\n' + fout + ' fout' : '\nalles goed');
 process.exit(fout ? 1 : 0);

@@ -29,16 +29,24 @@ export const ROL_VLAK = {
 // jas op meer dan 100 en wordt het bovenstuk te zwaar gewogen.
 const JAS_DEKT = { boven: 0.45, laag: 0.5, heel: 0.35 };
 
+// Een stuk met twee kleuren: de eerste is de hoofdkleur van dat stuk, de
+// tweede een bijkleur. Niet half-half, want "donkerblauw met wit" is geen
+// gelijke verdeling — de eerste voert.
+const TWEEDE_DEEL = 0.3;
+
 export function verhouding(items) {
   const heeftJas = items.some(i => i.rol === 'jas');
   const per = new Map();
   let totaal = 0;
   for (const i of items) {
-    const kleur = (i.kleur || [])[0];
-    if (!kleur) continue;
+    const kleuren = (i.kleur || []).filter(Boolean);
+    if (!kleuren.length) continue;
     let vlak = ROL_VLAK[i.rol] || 3;
     if (heeftJas && JAS_DEKT[i.rol]) vlak *= (1 - JAS_DEKT[i.rol]);
-    per.set(kleur, (per.get(kleur) || 0) + vlak);
+    const delen = kleuren.length > 1
+      ? [vlak * (1 - TWEEDE_DEEL), vlak * TWEEDE_DEEL]
+      : [vlak];
+    kleuren.slice(0, 2).forEach((k, n) => { per.set(k, (per.get(k) || 0) + delen[n]); });
     totaal += vlak;
   }
   if (!totaal) return { delen: [], hoofd: null, steun: [], accent: [] };
@@ -54,6 +62,29 @@ export function verhouding(items) {
   const accent = delen.filter(d => d !== hoofd && !d.neutraal && d.deel <= 25);
   const steun = delen.filter(d => d !== hoofd && !accent.includes(d));
   return { delen, hoofd, steun, accent };
+}
+
+// De verhouding uit de stukken van een inspiratiebeeld: pet bruin, schoen
+// cognac, broek olijf — en daaruit volgt wat voert, wat steunt en wat accent
+// is. Dat is beter dan de AI vragen welk percentage van het beeld olijf is:
+// een kleur per stuk is te zien en na te kijken, een percentage is een gok.
+// En het gaat door dezelfde telling als een outfit uit haar eigen kast, dus
+// "dezelfde verhouding" is een vergelijking van gelijke dingen.
+export function verhoudingVanStukken(stukken, soortRol = {}) {
+  const items = (stukken || [])
+    .filter(s => s && (s.kleur || []).filter(Boolean).length)
+    .map(s => ({ rol: s.rol || soortRol[s.soort] || 'accessoire', kleur: s.kleur }));
+  if (!items.length) return null;
+  return verhouding(items);
+}
+
+// Per stuk welke kleur, in woorden. Precies wat zij beschreef: "pet x kleur,
+// schoen dit en dit".
+export function stukkenKleurZin(stukken) {
+  return (stukken || [])
+    .filter(s => s && (s.kleur || []).filter(Boolean).length)
+    .map(s => `${s.wat || s.soort}: ${s.kleur.filter(Boolean).join(' met ')}`)
+    .join(' · ');
 }
 
 // Dezelfde rolverdeling, maar dan op percentages die ergens anders vandaan

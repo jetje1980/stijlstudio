@@ -35,3 +35,5 @@ Taal in code, commentaar en UI: Nederlands, informeel (je/jij).
 - `node tests/broek-schoen.test.mjs` — welke schoen onder welke broek, op de echte kast.
 - `node tests/namaken.test.mjs` — silhouet, stof en kleurverhouding van een beeld namaken uit de kast.
 - `node tests/stylingfotos.test.cjs` — je eigen stylingfoto's gaan mee naar de stylist, met de kosten erbij en een schakelaar.
+- `node tests/namaken-exact.test.mjs` — "maak na" vindt het stuk dat je écht hebt, en zegt het als er iets uitvalt.
+- `node tools/check.mjs` — laadt elke module echt in. `node --check` leest een .js als script en mist daardoor een backtick in een prompttekst, die de string stilletjes afsluit.

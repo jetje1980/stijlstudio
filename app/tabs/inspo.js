@@ -2,7 +2,8 @@
 // jij bevestigt wat klopt, en alleen dat telt mee in je smaak van nu.
 // Rangorde blijft: rapport > stylingtheorie > jouw inspiratie.
 import { smaakVan, naMaken, SFEREN } from '../engine.js';
-import { silhouetZin, stofZin, verhoudingZin, verhoudingUitDelen } from '../vorm.js';
+import { silhouetZin, stofZin, verhoudingZin, verhoudingUitDelen,
+         verhoudingVanStukken, stukkenKleurZin } from '../vorm.js';
 import { METHODEN } from '../kleur.js';
 import { inspoAnalyse } from '../ai.js';
 import { SOORT_ROL } from '../labels.js';
@@ -156,13 +157,20 @@ function checkBlad(app, id, klaar) {
   // Het totaalbeeld: silhouet, stof en kleurverhouding. Wat de AI hiervan las
   // mag jij wegtikken — dan telt het niet mee en beweert de app er niets over,
   // in plaats van een verkeerde lezing te gebruiken.
-  const vh = (a.kleurverdeling || []).length ? verhoudingUitDelen(a.kleurverdeling) : null;
+  // Uit de kleur per stuk, net als bij het namaken. Alleen als dat niet kan,
+  // de schatting van het beeld.
+  const vh = verhoudingVanStukken(a.stukken, SOORT_ROL)
+    || ((a.kleurverdeling || []).length ? verhoudingUitDelen(a.kleurverdeling) : null);
   let silAan = !!(a.silhouet && a.silhouet.volume), stofAan = !!(a.stof && a.stof.contrast), vhAan = !!vh;
   const omschrijf = s => [s.wat || s.soort, s.snit, s.print && `${s.print}${s.printGroot ? ' (' + s.printGroot + ')' : ''}`].filter(Boolean).join(' · ');
   const b = blad(`<h2>Klopt dit?</h2>
     <img src="${esc(foto(x.beeld, 600))}" alt="" style="width:100%;max-height:300px;object-fit:contain;border-radius:10px">
     <p class="waarom">${esc(a.samenvatting || '')}</p>
     <p class="klein">Tik weg wat niet klopt of wat je niet bedoelt.</p>
+    <label class="lab">Kleur per stuk</label>
+    <p class="klein" style="margin:0 0 6px">Hieruit reken ik de kleurfamilies en de verhouding uit. Klopt een kleur niet, pas hem dan aan bij het stuk hieronder.</p>
+    <p class="klein" style="margin:0 0 8px"><b>${esc(stukkenKleurZin(a.stukken)) || 'geen kleuren gelezen'}</b></p>
+    ${a.kleurNotities ? `<p class="klein" style="margin:0 0 8px">Waar ik twijfel: ${esc(a.kleurNotities)}</p>` : ''}
     <label class="lab">Ik zie</label>
     <div class="chips wrap" id="ck-st">${a.stukken.map((s, n) => `<button class="chip aan" data-n="${n}" type="button">${stip((s.kleur || [])[0] || 'multi', 11)}${esc(omschrijf(s))}</button>`).join('')}</div>
     <label class="lab">Sfeer</label>
@@ -257,10 +265,17 @@ export function naMakenBlad(app, id, weer) {
     <div class="kaart" style="margin-top:10px"><span class="bron">van het beeld</span>
       ${d.silhouet ? `<p class="klein" style="margin:6px 0 0"><b>Silhouet:</b> ${esc(silhouetZin(d.silhouet))}${a.silhouet && a.silhouet.uitleg ? ' — ' + esc(a.silhouet.uitleg) : ''}</p>` : ''}
       ${d.stof ? `<p class="klein" style="margin:2px 0 0"><b>Stof:</b> ${esc(stofZin(d.stof))}${a.stof && a.stof.uitleg ? ' — ' + esc(a.stof.uitleg) : ''}</p>` : ''}
-      ${d.verhouding ? `<p class="klein" style="margin:2px 0 0"><b>Verhouding:</b> ${esc(verhoudingZin(d.verhouding))}</p>` : ''}
+      <p class="klein" style="margin:6px 0 0"><b>Kleur per stuk:</b> ${esc(stukkenKleurZin(a.stukken)) || 'niet gelezen'}</p>
+      ${d.verhouding ? `<p class="klein" style="margin:2px 0 0"><b>Verhouding:</b> ${esc(verhoudingZin(d.verhouding))}${d.bron === 'stukken' ? ' <span class="bs-mits">(gerekend uit de kleur per stuk)</span>' : d.bron === 'schatting' ? ' <span class="bs-mits">(geschat van het beeld, want de stukken hadden geen kleur)</span>' : ''}</p>` : ''}
+      ${(d.families || []).length ? `<p class="klein" style="margin:2px 0 0"><b>Kleurfamilies:</b> ${esc(d.families.join(', '))}</p>` : ''}
       ${d.methode ? `<p class="klein" style="margin:2px 0 0"><b>Kleurmanier:</b> ${esc((METHODEN[d.methode] || {}).naam || d.methode)}</p>` : ''}
       ${!d.silhouet && !d.stof && !d.verhouding ? '<p class="klein" style="margin:6px 0 0">Dit beeld is gelezen voordat ik naar silhouet, stof en verhouding ging kijken. Lees het opnieuw om dat erbij te krijgen.</p>' : ''}</div>
-    <ul class="tips">${r.gevonden.map(g => `<li>${esc(g.stuk.wat || g.stuk.soort)}: ${g.item ? `<b>${esc(g.item.naam)}</b>` : `mist${g.bijna ? `, het dichtst bij is ${esc(g.bijna.naam)}` : ''}`}</li>`).join('')}</ul>
+    <h3>Per stuk uit je kast</h3>
+    <ul class="tips">${r.gevonden.map(g => `<li>${esc(g.stuk.wat || g.stuk.soort)}${(g.stuk.kleur || []).filter(Boolean).length ? ' (' + esc(g.stuk.kleur.filter(Boolean).join(' met ')) + ')' : ''}: ${g.item ? `<b>${esc(g.item.naam)}</b>` : `heb je niet${g.bijna ? `, het dichtste is ${esc(g.bijna.naam)}` : ''}`}</li>`).join('')}</ul>
+    ${(r.uitgevallen || []).length ? `<div class="kaart bs-regel bs-let" style="margin-top:8px">
+      <span class="bs-teken">~</span><b>Wel in je kast, maar niet in dit voorstel</b>
+      ${r.uitgevallen.map(u => `<p class="klein" style="margin:3px 0 0"><button class="chip" data-item="${esc(u.item.id)}" type="button">${esc(u.item.naam)}</button> ${esc(u.waarom)}</p>`).join('')}
+      <p class="klein bs-mits" style="margin:5px 0 0">Ik kies dan liever iets anders dan een outfit die je eigen rapport breekt — maar ik zeg het, in plaats van het stil te doen.</p></div>` : ''}
     ${r.outfits.length ? r.outfits.map(o => `<div class="kaart">${outfitHtml(o)}${naRij(o.na, r.doel)}</div>`).join('') : '<p class="klein">Hier lukt geen outfit mee die binnen je rapport blijft.</p>'}
     ${(a.ideeen || []).length ? `<h3>Om mee te nemen</h3><ul class="tips">${a.ideeen.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}`);
 }

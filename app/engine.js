@@ -3,8 +3,9 @@
 // outfit komt echt uit de kast en houdt zich aan wat je koos.
 import { info, herken, METHODEN, ZWAAR } from './kleur.js';
 import { keur as keurBroekSchoen } from './broek-schoen.js';
-import { verhouding, verhoudingUitDelen, verhoudingLijkt, silhouetVan, silhouetLijkt,
-         stofVan, stofLijkt } from './vorm.js';
+import { verhouding, verhoudingUitDelen, verhoudingVanStukken, verhoudingLijkt,
+         silhouetVan, silhouetLijkt, stofVan, stofLijkt } from './vorm.js';
+import { SOORT_ROL } from './labels.js';
 
 export const ROLLEN_KLEDING = ['boven', 'onder', 'heel', 'laag', 'jas'];
 
@@ -233,7 +234,7 @@ export function controleer(o, rapport, ctx = {}) {
   // nooit erboven. Weten we de snit of de lengte van de broek niet, dan zegt
   // broek-schoen.js niets, en staat er hier dus ook niets.
   for (const r of keurBroekSchoen(onder, o.slots.schoen)) {
-    if (r.soort === 'tip') tips.push(r.tekst);
+    if (r.soort === 'tip' || r.soort === 'advies') tips.push(r.tekst);
     // Altijd zacht: dit is stylingtheorie en die blokkeert geen outfit. Het
     // staat erbij en weegt mee in de score; je rapport beslist.
     else problemen.push({ regel: 'broek-schoen', zacht: true, weeg: r.weeg,
@@ -326,22 +327,116 @@ function smaakPunten(o, sm) {
 
 // "Maak dit na uit mijn kast": per stuk op de foto het beste uit jouw kast.
 // Te ver weg? Dan staat het bij "mist".
+// Woorden die een stuk echt onderscheiden, uit de omschrijving van het beeld
+// tegenover de naam en de beschrijving van een stuk. Op woordgrens, want
+// "hak" zit in "khaki" — die fout heeft hier eerder gezeten.
+const KLEINE_WOORDEN = new Set(['de', 'het', 'een', 'en', 'met', 'van', 'in', 'op', 'bij', 'zara',
+  'mango', 'maat', 'deel', 'hoort', 'soort', 'mijn']);
+function woordOverlap(a, b, negeer = []) {
+  const uit = new Set(negeer.flatMap(x => String(x || '').toLowerCase().split(/[^a-z0-9à-ÿ]+/)));
+  const woorden = t => String(t || '').toLowerCase().split(/[^a-z0-9à-ÿ]+/)
+    .filter(w => w.length >= 4 && !KLEINE_WOORDEN.has(w) && !uit.has(w));
+  const bb = woorden(b);
+  const uniek = new Set(woorden(a));
+  let n = 0;
+  // Op de stam, niet op het hele woord: "hartjesprint" hoort "hart" te raken.
+  // Wel vanaf het begin van een woord, nooit middenin — anders zit "hak" weer
+  // in "khaki", en die fout heeft hier al een keer gezeten.
+  for (const w of uniek) {
+    if (bb.some(x => x === w || (x.length >= 4 && w.startsWith(x)) || (w.length >= 4 && x.startsWith(w)))) n++;
+  }
+  return n;
+}
+
+// Hoe goed past dit stuk uit de kast bij wat er op het beeld staat? Alles wat
+// hier bij elkaar wordt geteld is iets dat te zien is, en elk onderdeel heeft
+// een gewicht dat zegt hoe hard het onderscheidt.
+// Raakt de kleur elkaar? Zonder dat mag de app niet zeggen "dit heb je":
+// kleur is het eerste wat je op een foto ziet.
+function kleurRaakt(i, s) {
+  const eigen = (i.kleur || []).filter(Boolean);
+  const beeld = (s.kleur || []).filter(Boolean);
+  if (!beeld.length || !eigen.length) return true;   // niets om mee te vergelijken
+  if (eigen.some(k => beeld.includes(k))) return true;
+  return beeld.map(k => info(k).fam).includes(info(eigen[0]).fam);
+}
+
+function naPunten(i, s) {
+  let t = 1;
+  if (i.soort === s.soort) t += 3;
+  // Exact dezelfde kleurnaam onderscheidt veel scherper dan dezelfde familie:
+  // twee gestreepte tops in bruin/wit en zwart/wit zijn allebei "gestreept",
+  // en dan is de kleur het enige dat ze uit elkaar houdt.
+  const eigen = (i.kleur || []).filter(Boolean);
+  const beeld = (s.kleur || []).filter(Boolean);
+  if (beeld.length && eigen.length) {
+    if (eigen[0] === beeld[0]) t += 2.5;
+    else if (beeld.includes(eigen[0]) || eigen.includes(beeld[0])) t += 1.5;
+    else if (beeld.map(k => info(k).fam).includes(info(eigen[0]).fam)) t += 1.2;
+    // Ook de tweede kleur telt. Zonder dit is "zwart met gouden knopen" net
+    // zo goed als "zwart", en dan wint de verkeerde op toeval.
+    const beideKanten = eigen.filter(k => beeld.includes(k)).length;
+    t += beideKanten * 0.6;
+    if (eigen.length !== beeld.length) t -= 0.4;
+  }
+  // Print: hetzelfde is een sterk signaal. Maar één van de twee heeft een
+  // print en de ander niet, dan zie je dat meteen — dus dat kost punten.
+  if (s.print && i.print === s.print) t += 2;
+  else if (!!s.print !== !!i.print) t -= 1.5;
+  if (s.snit && i.snit === s.snit) t += 1.5;
+  if (s.lengte && i.lengte === s.lengte) t += 0.75;
+  if (s.pasvorm && i.pasvorm === s.pasvorm) t += 0.5;
+  if (s.textuur && i.textuur === s.textuur) t += 0.75;
+  // Wat de AI in woorden zag tegenover hoe het stuk heet en wat de fotoscan
+  // ervan opschreef: "leopard", "zijstreep", "mohair" hangen daar in.
+  // De soort en de pasvorm staan hier al apart in de telling; die woorden
+  // mogen niet nóg een keer meetellen, anders wint een stuk op het woord
+  // "shirt" dat in elke shirtnaam staat.
+  t += Math.min(1.5, woordOverlap(s.wat, `${i.naam} ${i.beschrijving || ''}`,
+    [s.soort, s.pasvorm, 'wijde', 'strakke', 'oversized']) * 0.75);
+  return t;
+}
+
 export function zoekNa(kast, stukken) {
-  return stukken.map(s => {
-    let beste = null, w = 0;
+  // De rol zelf bepalen uit het soort. Hiervoor stond hier `i.rol !== s.rol`,
+  // en een pas gelezen analyse heeft nog geen rol — dan matchte er helemaal
+  // niets, en bouwde "maak na" stilletjes een vrije outfit met een beetje
+  // dezelfde sfeer. Precies wat zij zag: "ik heb dat stuk wél, maar hij pakt
+  // een andere gestreepte".
+  const rolVan = s => s.rol || SOORT_ROL[s.soort] || '';
+  const lijst = (stukken || []).map(s => ({ stuk: s, rol: rolVan(s), item: null, bijna: null, score: 0 }));
+
+  // Alle combinaties scoren, en dan de beste eerst vastleggen. Eén stuk uit de
+  // kast kan maar één keer worden gebruikt: twee truien op een beeld horen
+  // twee verschillende truien op te leveren, niet twee keer dezelfde.
+  // Niet hard filteren op rol. Haar kast zet de rol per stuk: "Blouse / top
+  // blauw" staat als laagje, terwijl een blouse normaal een bovenstuk is. Wie
+  // op rol filtert gooit juist het stuk weg dat zij bedoelt. Dus: elk stuk van
+  // dezelfde soort of met dezelfde rol mag meedoen, en de rol weegt mee.
+  const paren = [];
+  lijst.forEach((r, n) => {
     for (const i of kast) {
-      if (i.rol !== s.rol) continue;
-      let t = 1;
-      if (i.soort === s.soort) t += 3;
-      const fams = (s.kleur || []).map(k => info(k).fam);
-      if (fams.includes(info(i.kleur[0]).fam)) t += 2;
-      if (s.snit && i.snit === s.snit) t += 1.5;
-      if (s.print && i.print === s.print) t += 1.5;
-      if (s.textuur && i.textuur === s.textuur) t += 0.5;
-      if (t > w) { w = t; beste = i; }
+      const zelfdeSoort = i.soort === r.stuk.soort;
+      if (!zelfdeSoort && (!r.rol || i.rol !== r.rol)) continue;
+      // De rol weegt het lichtst van alles: welke rol een stuk in haar kast
+      // heeft is haar keuze (een blouse kan laagje of bovenstuk zijn), niet
+      // iets dat op een foto te zien is. Een woord dat de AI echt gelezen
+      // heeft hoort zwaarder te wegen dan een rol die ik uit het soort gok.
+      const punten = naPunten(i, r.stuk) + (r.rol && i.rol === r.rol ? 0.4 : 0);
+      paren.push({ n, item: i, score: punten });
     }
-    return { stuk: s, item: w >= 4 ? beste : null, bijna: w >= 4 ? null : beste, score: w };
   });
+  paren.sort((a, b) => b.score - a.score);
+  const bezet = new Set();
+  for (const p of paren) {
+    const r = lijst[p.n];
+    if (r.score || bezet.has(p.item.id)) continue;
+    r.score = p.score;
+    // Boven de grens is het een vondst, eronder "het dichtste dat ik heb".
+    if (p.score >= 4 && kleurRaakt(p.item, r.stuk)) { r.item = p.item; bezet.add(p.item.id); }
+    else { r.bijna = p.item; }
+  }
+  return lijst.map(({ stuk, item, bijna, score }) => ({ stuk, item, bijna, score }));
 }
 
 // Wat je uit een beeld wil halen als je het namaakt: hetzelfde silhouet,
@@ -350,14 +445,22 @@ export function zoekNa(kast, stukken) {
 // kloppen (wat voert, wat steunt, wat is accent, en welke kleurmanier).
 export function doelVan(analyse) {
   if (!analyse) return null;
+  // De verhouding komt uit de kleur per stuk, niet uit een percentage dat de
+  // AI schat. Een kleur per stuk is te zien en na te kijken; een percentage
+  // van het beeld is een gok. En zo gaat het beeld door dezelfde telling als
+  // een outfit uit haar eigen kast, dus is "dezelfde verhouding" een
+  // vergelijking van gelijke dingen.
+  const uitStukken = verhoudingVanStukken(analyse.stukken, SOORT_ROL);
   const delen = (analyse.kleurverdeling || []).filter(d => d && d.kleur && d.deel > 0);
+  const vh = uitStukken || (delen.length ? verhoudingUitDelen(delen) : null);
   return {
     silhouet: analyse.silhouet && analyse.silhouet.volume ? analyse.silhouet : null,
     stof: analyse.stof && analyse.stof.contrast ? analyse.stof : null,
-    verhouding: delen.length ? verhoudingUitDelen(delen) : null,
+    verhouding: vh,
+    bron: uitStukken ? 'stukken' : delen.length ? 'schatting' : '',
     methode: METHODEN[analyse.methode] ? analyse.methode : null,
     // De kleurfamilies uit het beeld: daar gaat de voorkeur naar uit.
-    families: [...new Set(delen.map(d => info(d.kleur).fam))],
+    families: vh ? [...new Set(vh.delen.map(d => d.fam))] : [],
   };
 }
 
@@ -386,18 +489,46 @@ export function naMaken(kast, analyse, ctx) {
   const smaak = smaakVan([{ analyse, status: 'bevestigd', datum: null }], undefined, 1.5);
   const doel = doelVan(analyse);
   const sctx = { ...ctx, smaak, doel, sfeer: (analyse.sferen || []).filter(k => SFEREN[k]), printMix: ctx.printMix || !!analyse.printMix };
-  // Eerst met zoveel mogelijk gevonden kernstukken vast; lukt dat niet, één minder.
-  let anker = gevonden.filter(g => g.item && ['boven', 'onder', 'heel', 'jas', 'laag'].includes(g.item.rol)).sort((a, b) => b.score - a.score).map(g => g.item.id).slice(0, 3);
+  // Alles wat echt in de kast is gevonden wordt vastgezet — ook de schoenen,
+  // de tas en de accessoires. Hiervoor stonden alleen de drie best scorende
+  // kledingstukken vast en werd de rest vrij bij elkaar gezocht: dan heb je
+  // het stuk wél, ziet het voorstel het niet, en komt er iets anders in dat er
+  // een beetje op lijkt. Precies haar klacht.
+  //
+  // Lukt er met alles vast geen outfit die binnen haar rapport blijft, dan
+  // gaat er één af, de laagst scorende eerst.
+  let anker = gevonden.filter(g => g.item).sort((a, b) => b.score - a.score).map(g => g.item.id);
   let outfits = [];
+  const afgevallen = [];
   while (true) {
     outfits = stelVoor(kast, { ...sctx, anker }, 3);
     if (outfits.length || !anker.length) break;
+    afgevallen.unshift(anker[anker.length - 1]);
     anker = anker.slice(0, -1);
   }
+  // Wat eruit moest, en waarom. Zonder dit koos de app stilletjes iets anders
+  // dat erop leek, en dat was precies haar klacht: "ik heb dat stuk wél".
+  const uitgevallen = afgevallen.map(id => {
+    const item = kast.find(i => i.id === id);
+    if (!item || !outfits.length) return { item, waarom: '' };
+    // In welke plek hoort dit stuk? Een trui die als laagje in de kast staat
+    // kan ook het bovenstuk zijn, en juist dán botst hij met een wijde broek.
+    // Dus beide plekken proberen en de eerste echte regel noemen die het
+    // tegenhoudt — een vage "het lukte niet" zegt haar niets.
+    const plekken = [slotVan(item)];
+    if (item.rol === 'laag' && ['trui', 'blouse'].includes(item.soort)) plekken.push('boven');
+    for (const plek of plekken) {
+      const slots = { ...outfits[0].slots, [plek]: item };
+      if (plek === 'boven') delete slots.laag;
+      const hard = maakOutfit(slots, sctx).check.problemen.filter(p => !p.zacht);
+      if (hard.length) return { item, waarom: hard[0].tekst };
+    }
+    return { item, waarom: 'hiermee lukte geen outfit die binnen je rapport blijft' };
+  }).filter(x => x.item);
   // Per voorstel erbij zetten wát er klopt, zodat de app niet hoeft te beweren
   // dat het "hetzelfde" is zonder dat te kunnen laten zien.
   outfits = outfits.map(o => ({ ...o, na: hoeNa(o, doel) }));
-  return { gevonden, outfits, mist: gevonden.filter(g => !g.item), doel };
+  return { gevonden, outfits, mist: gevonden.filter(g => !g.item), doel, uitgevallen };
 }
 
 // ── SCORE ────────────────────────────────────────────────────────────────────
@@ -672,7 +803,11 @@ function kleedAan(basis, p, ctx, gebruikt = new Map()) {
   let o = maakOutfit(basis, ctx);
   const past = n => !ctx.methode || n.kleur.methode === ctx.methode;
   const probeer = (rol, kandidaten, verplicht) => {
-    const vast = ankerIn(rol);
+    // Een trui die als laagje in de kast staat kan ook als bovenstuk dienen.
+    // Staat hij al in de outfit, dan mag hij er niet nóg een keer in: dat gaf
+    // hetzelfde stuk op twee plekken, een outfit die de controle niet haalt,
+    // en dus een voorstel dat stilletjes iets anders koos.
+    const vast = ankerIn(rol).filter(x => !o.items.some(i => i.id === x.id));
     if (vast.length) { o = maakOutfit({ ...o.slots, [rol]: vast[0] }, ctx); return; }
     let beste = null, besteW = -Infinity, nood = null, noodW = -Infinity;
     for (const k of kandidaten) {
