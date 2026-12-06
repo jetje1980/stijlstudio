@@ -58,6 +58,70 @@ export default function kastTab(el, app, [sub]) {
 }
 
 // ── Eén stuk ────────────────────────────────────────────────────────────────
+// ── MEER FOTO'S BIJ EEN STUK ─────────────────────────────────────────────────
+// "ook kon ik eerder nog meer foto's bij items toevoegen van bijv voorbeeld
+//  hoe het is gestyled"
+//
+// Dat kon in de oude app en is bij de herbouw weggevallen. Eén productfoto
+// zegt wat iets is, niet hoe het valt of hoe jij het draagt. Het soort staat
+// erbij, want daar heeft de stylist meer aan dan aan nóg een plaatje. De
+// hoofdfoto blijft één vaste foto: die staat overal als miniatuur en moet
+// voorspelbaar blijven.
+export const FOTO_SOORTEN = [
+  ['gestyled', 'zo gestyled'],
+  ['gedragen', 'zoals ik het draag'],
+  ['detail', 'detail'],
+  ['plat', 'plat gelegd'],
+];
+const soortLabel = s => (FOTO_SOORTEN.find(([k]) => k === s) || [, 'extra'])[1];
+export const extraFotos = i => (i && Array.isArray(i.fotos) ? i.fotos.filter(f => f && f.url) : []);
+
+function extraFotosHtml(i) {
+  const f = extraFotos(i);
+  return `<div class="extra-fotos">
+    ${f.map((x, n) => `<figure><img src="${esc(foto(x.url, 300))}" alt="" loading="lazy">
+      <figcaption>${esc(soortLabel(x.soort))}</figcaption>
+      <button class="chip" data-fweg="${n}" type="button" aria-label="Deze foto weghalen">×</button></figure>`).join('')}
+    <label class="extra-toe">＋ Foto erbij<input type="file" accept="image/*" multiple id="extra-in" hidden></label>
+  </div>
+  <div class="rij wrap" id="extra-soort" style="margin-top:6px">
+    ${FOTO_SOORTEN.map(([k, l], n) => `<button class="chip${n === 0 ? ' aan' : ''}" data-fsoort="${esc(k)}" type="button">${esc(l)}</button>`).join('')}
+  </div>
+  <p class="klein" id="extra-st" style="margin:4px 0 0">${f.length ? f.length + ' extra foto' + (f.length === 1 ? '' : "'s") + ' bij dit stuk.' : 'Kies eerst wat voor foto het is, dan voeg je hem toe.'}</p>`;
+}
+
+function regelExtraFotos(b, app, id, opnieuw) {
+  let soort = FOTO_SOORTEN[0][0];
+  const st = $('#extra-st', b);
+  $$('[data-fsoort]', b).forEach(c => c.addEventListener('click', () => {
+    soort = c.dataset.fsoort;
+    $$('[data-fsoort]', b).forEach(d => d.classList.toggle('aan', d === c));
+  }));
+  $$('[data-fweg]', b).forEach(c => c.addEventListener('click', () => {
+    const n = +c.dataset.fweg;
+    app.bij(s => { const o = (s.items[id] ||= {}); o.fotos = extraFotos({ fotos: o.fotos }).filter((_, k) => k !== n); });
+    opnieuw();
+  }));
+  const in_ = $('#extra-in', b);
+  if (!in_) return;
+  in_.addEventListener('change', async e => {
+    const files = [...e.target.files];
+    for (const [n, f] of files.entries()) {
+      if (st) st.textContent = `Foto ${n + 1} van ${files.length} uploaden…`;
+      try {
+        const fid = 'f-' + Date.now().toString(36) + n;
+        const url = await upload(await verklein(f, 1400), 'griette-item-extra', `${id}_${fid}`);
+        app.bij(s => { const o = (s.items[id] ||= {}); (o.fotos ||= []).push({ id: fid, url, soort }); });
+      } catch (err) {
+        // Niet stil mislukken: anders denk je dat de foto erbij staat.
+        if (st) st.textContent = 'Uploaden lukte niet: ' + err.message + ' De foto is niet toegevoegd.';
+        return;
+      }
+    }
+    opnieuw();
+  });
+}
+
 export function detail(app, id, klaar) {
   const i = app.item(id);
   if (!i) return;
@@ -82,6 +146,7 @@ export function detail(app, id, klaar) {
   const b = blad(`
     ${i.foto ? `<img class="groot-foto" src="${esc(foto(i.foto, 900))}" alt="">` : ''}
     <h2>${esc(i.naam)}</h2>
+    ${extraFotosHtml(i)}
     <dl class="labels">
       <dt>Kleur</dt><dd>${i.kleur.map(k => stip(k) + ' ' + esc(k)).join(' &nbsp; ') || '—'}</dd>
       <dt>Soort</dt><dd>${esc([i.soort, i.snit, i.snit ? '' : i.pasvorm, TAILLE[i.taille], i.lengte].filter(Boolean).join(' · '))}</dd>
@@ -102,6 +167,10 @@ export function detail(app, id, klaar) {
     ${['boven', 'onder', 'laag'].includes(i.rol) ? `<div class="rij" style="margin-top:8px">${maatje
       ? '<button class="knop licht" data-a="set-los" type="button">Set losmaken</button>'
       : '<button class="knop licht" data-a="set" type="button">Maak een set met…</button>'}</div>` : ''}`, { opSluiten: klaar });
+
+  // Opnieuw tekenen is: dit venster sluiten en hetzelfde venster opnieuw
+  // openen. Zonder het sluiten stapelen ze op elkaar en tik je op het oude.
+  regelExtraFotos(b, app, id, () => { b.sluit(); detail(app, id, klaar); });
 
   b.addEventListener('click', e => {
     const a = e.target.closest('[data-a]'); if (!a) return;
