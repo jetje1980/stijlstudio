@@ -90,11 +90,32 @@ Materiaal alleen als het te zien is, anders "onbekend".` });
   return jsonUit(t);
 }
 
-export async function vertelOver(outfit, kleurNaam) {
+// Wat een foto kost. Claude rekent een beeld in blokjes van 28 bij 28 pixels:
+// ⌈breedte/28⌉ × ⌈hoogte/28⌉ visuele tokens. Deze app stuurt foto's door
+// `klein()` op maximaal 1200×1200, dus hoogstens 43×43 = 1849 tokens per foto.
+// Bij de prijs van het model dat hier rekent ($2 per miljoen invoertokens) is
+// dat ongeveer een derde cent per foto. Zie:
+// platform.claude.com/docs/en/build-with-claude/vision
+export const FOTO_TOKENS = 43 * 43;
+export const FOTO_CENT = 0.37;   // dollarcent per foto, afgerond naar boven
+
+// `fotos` zijn haar eigen stylingfoto's bij de stukken: hoe ze het draagt, of
+// hoe het ergens gestyled was. Die zeggen iets wat geen label kan zeggen —
+// maar ze kosten geld per aanvraag, dus ze gaan alleen mee als dat aan staat.
+export async function vertelOver(outfit, kleurNaam, fotos = []) {
   const lijst = outfit.items.map(i => `- ${i.naam} (${i.soort}, ${i.kleur.join('/')}, ${i.textuur}, ${i.pasvorm})`).join('\n');
-  const t = await vraag({ max: 2500, vraag:
+  const beelden = fotos.map(f => f.url);
+  const bijBeeld = fotos.length
+    ? `\nBij deze outfit zitten ${fotos.length} foto${fotos.length === 1 ? '' : "'s"} van haar eigen stukken, in deze volgorde: `
+      + fotos.map(f => `${f.naam} (${f.wat})`).join('; ')
+      + '.\nGebruik ze voor hoe het stuk valt en hoe zij het draagt. Het zijn losse stukken, geen '
+      + 'foto van deze outfit samen — doe dus geen uitspraak over hoe dit geheel eruitziet alsof je '
+      + 'dat hebt gezien. Zie je iets dat niet klopt met de labels, zeg dat dan.\n'
+    : '';
+  const t = await vraag({ max: 2500, beelden, vraag:
 `Deze outfit is samengesteld uit Griettes kast (kleurmanier: ${kleurNaam}):
 ${lijst}
+${bijBeeld}
 Geef als JSON: {"naam":"korte, sfeervolle naam (max 4 woorden)","waarom":"1-2 zinnen waarom dit bij haar werkt","tip":"één concrete stylingtip (instoppen, mouwen, riem, sieraad)"}` });
   return jsonUit(t);
 }

@@ -5,9 +5,9 @@ import { stelVoor, alternatieven, maakOutfit, slotVan, andereKleur, voegStukToe,
 import { METHODEN, info } from '../kleur.js';
 import { esc, $, $$, collage, foto, blad, melding, chips, stip, tegel, verklein } from '../ui.js';
 import { tekenKaart, deelOfBewaar } from '../kaart.js';
-import { vertelOver, spiegelcheck } from '../ai.js';
+import { vertelOver, spiegelcheck, FOTO_CENT } from '../ai.js';
 import { huidigeSmaak } from './inspo.js';
-import { detail as itemDetail } from './kast.js';
+import { detail as itemDetail, extraFotos, FOTO_SOORTEN } from './kast.js';
 
 const MANIEREN = ['tonsurton', 'mono', 'accent', 'analoog', 'split', 'colorblock', 'neutraal'];
 const KLEURKEUZE = ['donkerblauw', 'lichtblauw', 'bruin', 'camel', 'zwart', 'ecru', 'groen', 'olijf/khaki', 'rood', 'roze', 'paars', 'geel', 'oranje', 'turquoise'];
@@ -503,8 +503,17 @@ function toonVoorstellen(el, app) {
       if (a.dataset.a === 'vandaag') vandaagBijhouden(app, o);
       if (a.dataset.a === 'ai') {
         const p = kaart.querySelector('[data-waarom]');
-        p.textContent = 'De stylist kijkt…';
-        try { ai = await vertelOver(o, o.kleur.naam); p.innerHTML = `<b>${esc(ai.naam)}</b> — ${esc(ai.waarom)}${ai.tip ? `<br><span class="klein">${esc(ai.tip)}</span>` : ''}`; }
+        // Haar eigen stylingfoto's gaan mee als dat aan staat. Dat kost geld
+        // per foto, dus staat er bij wat er meegaat — vóór en na.
+        const fotos = stylingFotosVoor(app, o);
+        p.textContent = fotos.length
+          ? `De stylist kijkt, met ${fotos.length} van je foto's mee (${kostenZin(fotos.length)})…`
+          : 'De stylist kijkt…';
+        try {
+          ai = await vertelOver(o, o.kleur.naam, fotos);
+          p.innerHTML = `<b>${esc(ai.naam)}</b> — ${esc(ai.waarom)}${ai.tip ? `<br><span class="klein">${esc(ai.tip)}</span>` : ''}`
+            + (fotos.length ? `<br><span class="klein">Hij zag je foto's van ${esc(fotos.map(f => f.naam).join(', '))}. Dat kostte ${esc(kostenZin(fotos.length))}.</span>` : '');
+        }
         catch (err) { p.textContent = 'Dat lukte niet: ' + err.message; }
       }
     });
@@ -569,4 +578,36 @@ function spiegel(app) {
       uit.addEventListener('click', ev => { const t = ev.target.closest('[data-item]'); if (t) itemDetail(app, t.dataset.item); });
     } catch (err) { uit.innerHTML = `<p class="klein">Dat lukte niet: ${esc(err.message)}</p>`; }
   });
+}
+
+// ── JE EIGEN STYLINGFOTO'S MEE NAAR DE STYLIST ───────────────────────────────
+// "ja doe die foto mee naar de stylist en vermeld er dan bij dat het geld kost"
+//
+// Welke foto's: de stukken van déze outfit, en daarvan de soorten die iets
+// zeggen over hoe het valt of hoe jij het draagt. Een detailfoto van een
+// stiksel helpt hier niet. Hoogstens drie, want elke foto kost geld.
+const NUTTIG = ['gestyled', 'gedragen'];
+const MAX_FOTOS = 3;
+const soortWoord = s => (FOTO_SOORTEN.find(([k]) => k === s) || [, s])[1];
+
+export function stylingFotosVoor(app, o) {
+  const instel = app.staat().instel || {};
+  if (instel.stylingfotos === false) return [];
+  const uit = [];
+  for (const i of o.items) {
+    for (const f of extraFotos(i)) {
+      if (!NUTTIG.includes(f.soort)) continue;
+      uit.push({ url: f.url, naam: i.naam, wat: soortWoord(f.soort) });
+    }
+  }
+  return uit.slice(0, MAX_FOTOS);
+}
+
+// Wat het kost, in geld dat zij kan narekenen. Eén getal, met de bron erbij in
+// de code: een foto van maximaal 1200×1200 is 43×43 visuele tokens, en het
+// model dat hier rekent kost $2 per miljoen invoertokens.
+export function kostenZin(n) {
+  if (!n) return 'geen extra kosten';
+  const cent = (n * FOTO_CENT).toFixed(1).replace('.', ',');
+  return `ongeveer ${cent} dollarcent extra`;
 }

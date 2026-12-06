@@ -9,6 +9,7 @@ import { exporteer, wachtwoord, zetWachtwoord, probeerSync, syncStatus,
          duwNaarOpslag, haalUitOpslag, laatSyncenToe } from '../opslag.js';
 import { REGELS as BS_REGELS, BRONNEN as BS_BRONNEN, KENMERK_NAAM as BS_KENMERK,
          VORM_NAAM } from '../broek-schoen.js';
+import { FOTO_CENT } from '../ai.js';
 
 let deel = 'rapport';
 const DELEN = [['rapport', 'Rapport'], ['kleur', 'Kleur'], ['inspiratie', 'Inspiratie'], ['kennis', 'Kennis'], ['smaak', 'Jouw smaak']];
@@ -146,6 +147,16 @@ function kennis(el, app) {
         bij <code>GRIETTE_PRIVE_WACHTWOORD</code>. Zet daar een nieuw wachtwoord, en vul datzelfde hierboven in.</p>
         <p class="klein" style="margin:6px 0">Daarna laat ik eerst zien wat er aan beide kanten staat. Ik overschrijf niets
         zonder dat jij kiest.</p></details></div>
+    <div class="kaart"><b>Je stylingfoto's naar de stylist</b>
+      <p class="klein" style="margin:4px 0 8px">Als je bij "Waarom?" vraagt wat een outfit doet, gaan je eigen
+        foto's van die stukken mee — de soorten "zo gestyled" en "zoals ik het draagt", hoogstens drie.
+        Dan ziet de stylist hoe iets valt en hoe jij het draagt, in plaats van alleen de labels te lezen.
+        <b>Dat kost geld:</b> ongeveer ${esc((3 * FOTO_CENT).toFixed(1).replace('.', ','))} dollarcent
+        extra per vraag bij drie foto's (een foto is zo'n 1.800 tokens, het model kost $2 per miljoen).
+        Zonder foto's kost die vraag bijna niets.</p>
+      <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="sf"
+        ${(app.staat().instel || {}).stylingfotos === false ? '' : 'checked'}>
+        <span class="klein">Mijn foto's meesturen</span></label></div>
     <div class="rij"><button class="knop licht" id="backup" type="button">Backup bewaren</button></div>`;
   $('#nieuw').addEventListener('click', () => nieuweKennis(app, () => kennis(el, app)));
   $$('[data-weg]', el).forEach(b => b.addEventListener('click', () => {
@@ -186,6 +197,10 @@ function kennis(el, app) {
       try { await haalUitOpslag(); laatSyncenToe(); location.reload(); }
       catch (e) { $('#sy-st').textContent = 'Lukte niet: ' + e.message + ' Niets veranderd.'; }
     });
+  });
+  $('#sf').addEventListener('change', e => {
+    app.bij(s => { (s.instel ||= {}).stylingfotos = e.target.checked; });
+    melding(e.target.checked ? 'Je foto\'s gaan mee' : 'Je foto\'s blijven thuis');
   });
   $('#backup').addEventListener('click', async () => {
     const f = exporteer();
