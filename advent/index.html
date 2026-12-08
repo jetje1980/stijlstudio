@@ -610,6 +610,10 @@ body.bewerkt{overflow:hidden}
 .tk-links span{font-size:13px;color:#4a3a2a}.tk-klein{font-size:10px!important;letter-spacing:.16em;text-transform:uppercase;color:#a07a3a!important}
 .tk-rechts{width:76px;display:grid;place-items:center;align-content:center;gap:2px;font-family:var(--f-titel);color:#7c1d26}
 .tk-hart{font-size:30px;color:#b02438}
+.ticket.bst{background:#fff5f6;border-color:#141414;overflow:hidden}
+.ticket.bst .tk-links{border-right-color:#141414;padding-top:0}
+.ticket.bst .tk-klein{display:block;margin:0 -14px 8px -18px;padding:8px 14px 8px 18px;background:#ff8c9e;color:#141414!important;border-bottom:4px solid #141414;font-weight:700}
+.ticket.bst .tk-links b{color:#141414}.ticket.bst .tk-hart{color:#e6466a}.ticket.bst .tk-rechts{color:#141414}
 .vr-onthul{position:relative}
 .vr-konfetti{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .vr-konfetti i{position:absolute;top:-10px;left:var(--x);width:8px;height:5px;background:var(--k);animation:valt 2.4s ease-in var(--d) forwards}
@@ -1746,7 +1750,7 @@ function onthul(dag,nieuw,lijst){
 
 /* ===== Verrassing: eerst raden, dan krassen, dan het filmpje en het ticket ===== */
 function ticketHtml(it){ const tk=it.ticket||{};
-  return `<div class="ticket"><div class="tk-links"><span class="tk-klein">${esc(tk.boven||"")}</span><b>${esc(tk.titel||"")}</b>${(tk.regels||[]).map(r=>`<span>${esc(r)}</span>`).join("")}</div><div class="tk-rechts"><span class="tk-hart">♥</span><span>${esc(tk.aantal||"")}</span></div></div>`; }
+  return `<div class="ticket ${tk.stijl==="bst"?"bst":""}"><div class="tk-links"><span class="tk-klein">${esc(tk.boven||"")}</span><b>${esc(tk.titel||"")}</b>${(tk.regels||[]).map(r=>`<span>${esc(r)}</span>`).join("")}</div><div class="tk-rechts"><span class="tk-hart">♥</span><span>${esc(tk.aantal||"")}</span></div></div>`; }
 function verrassingHtml(it){
   return `<div class="verrassing" data-vr="${it.id}">
     <div class="vr-stap vr-vraag actief"><span class="kop2">Eerst raden</span><b class="hand vr-titel">${esc(it.vraag||"Waar gaan we heen?")}</b>
