@@ -1741,7 +1741,7 @@ function verrassingHtml(it){
       <div class="keuzes">${(it.keuzes||[]).map(k=>`<button type="button" class="keuze" data-vrkeuze="${esc(k)}">${esc(k)}</button>`).join("")}</div><p class="fout vr-fout"></p></div>
     <div class="vr-stap vr-kras"><span class="kop2">Goed. Kras maar.</span><div class="vr-krasvak">${ticketHtml(it)}<canvas></canvas></div><p class="uitleg" style="text-align:center">Met je vinger. Niet stoppen.</p></div>
     <div class="vr-stap vr-onthul">${filmVan(it)}${ticketHtml(it)}${it.tekst?`<div class="tekst">${esc(it.tekst)}</div>`:""}
-      ${it.link?`<a class="knop licht" href="${esc(it.link)}" target="_blank" rel="noopener">♪ Luister alvast</a>`:""}<div class="vr-konfetti"></div></div>
+      <div class="knoppen" style="justify-content:center">${it.link?`<a class="knop licht" href="${esc(it.link)}" target="_blank" rel="noopener">♪ Luister alvast</a>`:""}${it.link2?`<a class="knop licht" href="${esc(it.link2)}" target="_blank" rel="noopener">${esc(it.link2tekst||"💃 Oefen het dansje")}</a>`:""}</div><div class="vr-konfetti"></div></div>
   </div>`;
 }
 function verrassingKnoppen(root){
