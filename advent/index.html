@@ -596,6 +596,24 @@ body.bewerkt{overflow:hidden}
 .bewerkbaar{outline:1px dashed var(--goud-licht);outline-offset:4px;border-radius:2px;cursor:text}
 .bewerkbaar:focus{outline:2px solid var(--rood);background:#fff}
 .bewerkhint{font-size:12px;margin:6px 0 0}
+.verrassing{display:grid}
+.stap:has(.vr-vraag.actief) .reactie,.stap:has(.vr-kras.actief) .reactie{display:none}
+.vr-stap{display:none;gap:12px;justify-items:center;text-align:center}.vr-stap.actief{display:grid;animation:stapin .35s ease-out}
+.vr-titel{font-size:30px;line-height:1.1}
+.verrassing .keuzes{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.verrassing .keuze{font-size:16px;padding:10px 16px}.verrassing .keuze.goed{background:#2f5a47;color:#fff;border-color:#2f5a47}.verrassing .keuze.fout{opacity:.4;text-decoration:line-through}
+.vr-krasvak{position:relative;width:100%;max-width:360px;border-radius:12px;overflow:hidden;touch-action:none}
+.vr-krasvak canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab}
+.ticket{display:flex;width:100%;max-width:360px;background:#f6ecda;border:2px solid #c8a05a;border-radius:12px;box-shadow:0 10px 24px -14px rgba(0,0,0,.5);text-align:left;position:relative}
+.tk-links{flex:1;display:grid;gap:3px;padding:16px 14px 16px 18px;border-right:2px dashed #c8a05a}
+.tk-links b{font-family:var(--f-titel);font-size:24px;line-height:1.05;color:#7c1d26}
+.tk-links span{font-size:13px;color:#4a3a2a}.tk-klein{font-size:10px!important;letter-spacing:.16em;text-transform:uppercase;color:#a07a3a!important}
+.tk-rechts{width:76px;display:grid;place-items:center;align-content:center;gap:2px;font-family:var(--f-titel);color:#7c1d26}
+.tk-hart{font-size:30px;color:#b02438}
+.vr-onthul{position:relative}
+.vr-konfetti{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.vr-konfetti i{position:absolute;top:-10px;left:var(--x);width:8px;height:5px;background:var(--k);animation:valt 2.4s ease-in var(--d) forwards}
+@keyframes valt{to{transform:translateY(520px) rotate(540deg);opacity:0}}
 .reactie{display:grid;gap:6px;justify-items:center;margin-top:4px;padding-top:10px;border-top:1px dashed #d9cfbd}
 .ra-vraag{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--zacht)}
 .ra-knoppen{display:flex;gap:8px}
@@ -743,7 +761,7 @@ const LANTAARN = aan => `<svg class="lantaarn ${aan?'aan':''}" viewBox="0 0 40 1
 const BUS = `<svg viewBox="0 0 60 80"><rect x="27" y="42" width="6" height="36" fill="#8a5a36"/><path d="M6 10h40v34H6z" fill="#7c1d26" stroke="#b8924a" stroke-width="2"/><path d="M6 10q20-12 40 0" fill="#5e141c" stroke="#b8924a" stroke-width="2"/><rect x="14" y="20" width="24" height="4" rx="2" fill="#2b1013" stroke="#b8924a"/><text x="26" y="37" text-anchor="middle" font-family="Fraunces,serif" font-size="8" letter-spacing="1.5" fill="#d8bd7e">POST</text><g class="vlag"><rect x="46" y="20" width="3" height="22" fill="#b8924a"/><rect x="46" y="20" width="10" height="7" fill="#c22a33"/></g></svg>`;
 
 const SOORTKEUZE = ["santapost","briefje","gedicht","aanwijzing","cadeau","bon","uitje","liedje","foto","video","games","lootje"];
-const SOORTEN = {santapost:"Santapost", gedicht:"Gedichtje", film:"Sfeerfilmpje", uitje:"Uitje samen", games:"Crazy Christmas Games", lootje:"Wensenlijstjes Sinterklaas", briefje:"Lief briefje", liedje:"Liedje", aanwijzing:"Aanwijzing", foto:"Foto", video:"Filmpje", cadeau:"Verrassing", bon:"Bon om in te wisselen", stopmotion:"Kerstclipje"};
+const SOORTEN = {verrassing:"Verrassing", santapost:"Santapost", gedicht:"Gedichtje", film:"Sfeerfilmpje", uitje:"Uitje samen", games:"Crazy Christmas Games", lootje:"Wensenlijstjes Sinterklaas", briefje:"Lief briefje", liedje:"Liedje", aanwijzing:"Aanwijzing", foto:"Foto", video:"Filmpje", cadeau:"Verrassing", bon:"Bon om in te wisselen", stopmotion:"Kerstclipje"};
 const SPELLEN = {kras:"Goudpapier krassen", lintje:"Lintje lostrekken", waslijn:"Was ophangen aan de waslijn", wasmand:"Graven in de wasmand", sneeuw:"Sneeuw wegvegen, voetstapjes volgen", deurtje:"Aankloppen bij het deurtje", laatjes:"Laatjes van het kastje",
   warmkoud:"Warm of koud: zoek het in het kamertje", raden:"Raad het cadeau (letters)", zaklamp:"Zaklamp in het donker", schudden:"Schud het pakje (hints)", puzzel:"Puzzel: maak de foto heel", kluis:"Kluiscode kraken (speurtocht)"};
 const OPENMAKEN = ["kras","sneeuw","lintje","deurtje","laatjes","waslijn","wasmand"], ONTGRENDEL = ["raden","kluis","schudden","zaklamp","warmkoud","puzzel"];
@@ -1708,6 +1726,7 @@ function onthul(dag,nieuw,lijst){
     </div>`;
   p.innerHTML=`${scene}
     <div class="items">${l.length? l.map(it=>'<div class="stap">'+(()=>{
+      if(it.soort==="verrassing") return verrassingHtml(it);
       if(it.soort==="bon") return filmVan(it)+bonHtml(it);
       if(it.soort==="uitje") return filmVan(it)+uitjeHtml(it);
       if(it.soort==="games") return filmVan(it)+gamesHtml(it);
@@ -1721,8 +1740,48 @@ function onthul(dag,nieuw,lijst){
         ${it.beeld?`<img src="${esc(it.beeld)}" alt="">`:""}
       </div>`;})()+reactieHtml(it)+'</div>').join("") : `<p class="uitleg">Nog leeg. Griëtte is bezig. Niet opjagen.</p>`}
     </div>`;
-  startbeelden(p); spotifyKnoppen(p); laadMedia(p); reactieKnoppen(p); maakVerhaal(p); startFilms(p); bonKnoppen(p); uitjeKnoppen(p); gamesKnoppen(p); lootjeKnoppen(p, ()=>onthul(dag,false));
+  startbeelden(p); spotifyKnoppen(p); laadMedia(p); reactieKnoppen(p); verrassingKnoppen(p); maakVerhaal(p); startFilms(p); bonKnoppen(p); uitjeKnoppen(p); gamesKnoppen(p); lootjeKnoppen(p, ()=>onthul(dag,false));
   if(dag===25 && KERSTDINER){ const d=document.createElement("div"); d.style.marginTop="18px"; d.innerHTML=dinerHtml(); p.appendChild(d); dinerKnoppen(d, ()=>onthul(dag,false)); }
+}
+
+/* ===== Verrassing: eerst raden, dan krassen, dan het filmpje en het ticket ===== */
+function ticketHtml(it){ const tk=it.ticket||{};
+  return `<div class="ticket"><div class="tk-links"><span class="tk-klein">${esc(tk.boven||"")}</span><b>${esc(tk.titel||"")}</b>${(tk.regels||[]).map(r=>`<span>${esc(r)}</span>`).join("")}</div><div class="tk-rechts"><span class="tk-hart">♥</span><span>${esc(tk.aantal||"")}</span></div></div>`; }
+function verrassingHtml(it){
+  return `<div class="verrassing" data-vr="${it.id}">
+    <div class="vr-stap vr-vraag actief"><span class="kop2">Eerst raden</span><b class="hand vr-titel">${esc(it.vraag||"Waar gaan we heen?")}</b>
+      <div class="keuzes">${(it.keuzes||[]).map(k=>`<button type="button" class="keuze" data-vrkeuze="${esc(k)}">${esc(k)}</button>`).join("")}</div><p class="fout vr-fout"></p></div>
+    <div class="vr-stap vr-kras"><span class="kop2">Goed. Kras maar.</span><div class="vr-krasvak">${ticketHtml(it)}<canvas></canvas></div><p class="uitleg" style="text-align:center">Met je vinger. Niet stoppen.</p></div>
+    <div class="vr-stap vr-onthul">${filmVan(it)}${ticketHtml(it)}${it.tekst?`<div class="tekst">${esc(it.tekst)}</div>`:""}
+      ${it.link?`<a class="knop licht" href="${esc(it.link)}" target="_blank" rel="noopener">♪ Luister alvast</a>`:""}<div class="vr-konfetti"></div></div>
+  </div>`;
+}
+function verrassingKnoppen(root){
+  root.querySelectorAll("[data-vr]").forEach(w=>{
+    const it=S.inhoud.find(x=>x.id===w.dataset.vr)||{}, stap=n=>w.querySelectorAll(".vr-stap").forEach((x,i)=>x.classList.toggle("actief",i===n));
+    w.querySelectorAll("[data-vrkeuze]").forEach(b=>b.onclick=()=>{
+      if(b.dataset.vrkeuze.toLowerCase()===String(it.antwoord||"").toLowerCase()){ b.classList.add("goed"); try{ navigator.vibrate&&navigator.vibrate(20); }catch(_){} setTimeout(()=>{ stap(1); krasVak(); },500); }
+      else { b.classList.add("fout"); b.disabled=true; w.querySelector(".vr-fout").textContent=["Nee. Nog een keer.","Ook niet. Denk groter.","Echt niet. Eén over."][w.querySelectorAll(".keuze.fout").length-1]||"Nee."; }
+    });
+    function krasVak(){
+      const vak=w.querySelector(".vr-krasvak"), c=vak.querySelector("canvas"), r=vak.getBoundingClientRect(), dpr=devicePixelRatio||1;
+      c.width=r.width*dpr; c.height=r.height*dpr; const x=c.getContext("2d"); x.scale(dpr,dpr);
+      const g=x.createLinearGradient(0,0,r.width,r.height); g.addColorStop(0,"#b8924a"); g.addColorStop(.5,"#ecd9a6"); g.addColorStop(1,"#a8823c"); x.fillStyle=g; x.fillRect(0,0,r.width,r.height);
+      x.fillStyle="rgba(90,60,20,.55)"; x.font="600 15px system-ui"; x.textAlign="center"; x.fillText("✦  K R A S  ✦", r.width/2, r.height/2+5);
+      x.globalCompositeOperation="destination-out"; x.lineWidth=46; x.lineCap="round"; x.lineJoin="round"; let klaar=false, tel=0, vorig=null;
+      const kras=e=>{ if(klaar) return; const p=e.touches?e.touches[0]:e, b=c.getBoundingClientRect(), px=p.clientX-b.left, py=p.clientY-b.top; e.preventDefault();
+        x.beginPath(); x.moveTo(vorig?vorig[0]:px, vorig?vorig[1]:py); x.lineTo(px,py); x.stroke(); vorig=[px,py];
+        if(++tel%8) return; const d=x.getImageData(0,0,c.width,c.height).data; let leeg=0; for(let i=3;i<d.length;i+=64) if(d[i]===0) leeg++;
+        if(leeg/(d.length/64)>.5){ klaar=true; c.style.transition="opacity .5s"; c.style.opacity=0; setTimeout(onthul,550); } };
+      let neer=false; c.onpointerdown=e=>{ neer=true; vorig=null; kras(e); }; c.onpointermove=e=>{ if(neer) kras(e); }; window.addEventListener("pointerup",()=>{ neer=false; vorig=null; });
+      c.addEventListener("touchmove",kras,{passive:false});
+    }
+    function onthul(){
+      stap(2); try{ navigator.vibrate&&navigator.vibrate([30,50,30,50,120]); }catch(_){}
+      const k=w.querySelector(".vr-konfetti"); k.innerHTML=Array.from({length:40},(_,i)=>`<i style="--x:${Math.random()*100}%;--d:${(Math.random()*.8).toFixed(2)}s;--k:${["#ffd98a","#e98aa8","#f6ecda","#b02438"][i%4]}"></i>`).join("");
+      const v=w.querySelector(".vr-onthul video"); if(v){ v.play().catch(()=>{}); } else setTimeout(()=>{ const v2=w.querySelector(".vr-onthul video"); v2&&v2.play().catch(()=>{}); },1500);
+    }
+  });
 }
 
 /* ===== Reacties: wat deed dit met je? De anderen zien het bij 'Kijk bij de anderen' ===== */
@@ -1885,7 +1944,7 @@ function spotifyKnoppen(root){ root.querySelectorAll("[data-spotify]").forEach(b
 
 /* ===== Beheer: het planbord. Dagen onder elkaar, per kolom iedereen of één gezinslid.
    Tik op een kaartje = bewerken, + = toevoegen, vasthouden en slepen = verplaatsen. ===== */
-const SOORTICOON={santapost:"📮",briefje:"✉️",gedicht:"📜",aanwijzing:"🔎",cadeau:"🎁",bon:"🎟️",uitje:"🚶",liedje:"🎵",foto:"📷",video:"🎬",games:"🎲",lootje:"📝",film:"🎞️",stopmotion:"🎞️"};
+const SOORTICOON={verrassing:"🎟️",santapost:"📮",briefje:"✉️",gedicht:"📜",aanwijzing:"🔎",cadeau:"🎁",bon:"🎟️",uitje:"🚶",liedje:"🎵",foto:"📷",video:"🎬",games:"🎲",lootje:"📝",film:"🎞️",stopmotion:"🎞️"};
 function planKaart(x){
   const fn=filmNaam(x);
   const groep = Array.isArray(x.voor) && x.voor.length>1;
