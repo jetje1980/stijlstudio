@@ -19,14 +19,9 @@ const ok = (c, t) => { c ? goed++ : fout++; console.log((c ? '✓ ' : '✗ ') + 
   const sub = () => p.$$eval('.tab-kop .sub', x => x[1].textContent);
   ok(await tegels() <= 12, 'eerst hooguit 12 kaarten');
   ok(/0 ⭐/.test(await sub()), 'nog geen ⭐-outfits: ' + await sub());
-  ok(!!await p.$('#reizen-vraag'), 'vraag over voorbije reizen staat er');
-  // reizen archiveren: de board-mappen staan aangevinkt
-  await p.click('#reizen-ja'); await p.waitForSelector('#archiveer');
-  const aan = await p.$$eval('.blad [data-m]', x => x.filter(y => y.checked).length);
-  ok(aan === 4, `vier reismappen aangevinkt (${aan})`);
-  await p.click('#archiveer'); await p.waitForTimeout(500);
-  ok(!await p.$('#reizen-vraag'), 'de vraag komt niet terug');
-  ok(/in je archief/.test(await sub()), 'archief geteld: ' + await sub());
+  // voorbije reizen staan meteen in het archief (Jets keuze), zonder vraag
+  ok(!await p.$('#reizen-vraag'), 'geen vraag meer over voorbije reizen');
+  ok(/100 in je archief/.test(await sub()), 'vijf reismappen in het archief: ' + await sub());
   // rondje van 10
   await p.click('#rondje'); await p.waitForSelector('[data-r="ster"]');
   ok(/1 van 10/.test(await p.$eval('#rondje-in', x => x.textContent)), 'rondje begint bij 1 van 10');
@@ -40,7 +35,7 @@ const ok = (c, t) => { c ? goed++ : fout++; console.log((c ? '✓ ' : '✗ ') + 
   const inArch = await tegels();
   ok(inArch >= 12, `archief laat outfits zien (${inArch})`);
   await p.click('[data-terug-map]'); await p.waitForTimeout(300);
-  ok(await p.$$eval('[data-terug-map]', x => x.length) === 3, 'één reismap teruggehaald');
+  ok(await p.$$eval('[data-terug-map]', x => x.length) === 4, 'één reismap teruggehaald');
   // een favoriet uit- en weer aanzetten
   await p.click('[data-weergave] .chip[data-w="ster"]'); await p.waitForTimeout(300);
   await p.click('.outfit-tegel'); await p.waitForSelector('.blad [data-a="ster"]');

@@ -80,6 +80,15 @@ async function start() {
       for (const [d, ids] of Object.entries(outfits.gedragen || {})) s.gedragen[d] = ids;
     });
   }
+  // Eenmalig (18-12-2026, Jets keuze): haar voorbije reizen naar het archief.
+  // Terug te halen onder 🗄 Archief. Daarna vraagt de app het niet meer.
+  if (!opslag.lees().reizenGevraagd) {
+    const reizen = ['board-1775844024992', 'board-1775928890504', 'board-1779042790077', 'board-1784383500712', 'parijs'];
+    opslag.bij(s => {
+      s.reizenGevraagd = true;
+      for (const m of s.mappen || []) if (reizen.includes(m.id)) m.archief = true;
+    });
+  }
   // Eenmalige reparatie: een khaki broek stond als hakken in de kast ("hak" in
   // kHAKi). Wie dat stuk al had nagekeken, had die fout ook in de eigen labels.
   opslag.bij(s => {
