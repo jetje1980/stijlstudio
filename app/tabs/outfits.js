@@ -1,7 +1,7 @@
 // Outfits: je bewaarde looks, en de maker. In de maker kies je niets vooraf
 // als je dat niet wilt: dan krijg je drie voorstellen in drie verschillende
 // kleurmanieren, en stuur je daarna bij.
-import { stelVoor, alternatieven, maakOutfit, slotVan, andereKleur, voegStukToe, beoordeel, SFEREN, WENSEN, weerKlasse } from '../engine.js';
+import { stelVoor, alternatieven, maakOutfit, slotVan, andereKleur, voegStukToe, beoordeel, SFEREN, WENSEN, weerKlasse, geschatteTemp, outfitPastBijWeer } from '../engine.js';
 import { METHODEN, info } from '../kleur.js';
 import { esc, $, $$, collage, foto, blad, melding, chips, stip, tegel, verklein } from '../ui.js';
 import { tekenKaart, deelOfBewaar } from '../kaart.js';
@@ -30,6 +30,10 @@ export default function outfitsTab(el, app, [sub, arg]) {
 // Bovenaan de vraag waarvoor je de app meestal opent: wat trek ik vandaag aan?
 // Eén voorstel op basis van het weer; "Andere" geeft de volgende.
 let mapFilter = '';
+// 280 outfits onder elkaar is geen overzicht. Standaard zie je alleen wat bij
+// het weer van nu past, en daarvan eerst een handvol; de rest op verzoek.
+// Kies je een map (een reis), dan zie je die helemaal: die koos je bewust.
+let alleenWeer = true, zichtbaar = 12;
 let vandaagSeed = 0, vandaagOutfit = null, vandaagSleutel = '';
 const vandaagDatum = () => new Date().toISOString().slice(0, 10);
 
@@ -37,41 +41,51 @@ function lijst(el, app) {
   const outfits = app.outfits();
   const mappen = app.mappen().filter(m => outfits.some(o => o.map === m.id));
   const perId = Object.fromEntries(app.kast().map(i => [i.id, i]));
-  const zicht = outfits.filter(o => !mapFilter || o.map === mapFilter).slice().reverse();
+  const klasse = weerInfo ? weerInfo.klasse : weerKlasse(null);
+  const inMap = outfits.filter(o => !mapFilter || o.map === mapFilter).slice().reverse();
+  const weerFilter = alleenWeer && !mapFilter;
+  const passend = inMap.filter(o => outfitPastBijWeer(o.items.map(id => perId[id]).filter(Boolean), klasse));
+  const alles = weerFilter ? passend : inMap;
+  const zicht = alles.slice(0, zichtbaar);
   const gedragen = (app.staat().gedragen[vandaagDatum()] || []).map(id => perId[id]).filter(Boolean);
   el.innerHTML = `
-    <div class="tab-kop"><div><h1>Vandaag</h1><p class="sub" id="vandaag-weer">${weerInfo ? `${weerInfo.temp}° · ${esc(weerInfo.klasse)}` : 'Weer ophalen…'}</p></div></div>
+    <div class="tab-kop"><div><h1>Vandaag</h1><p class="sub" id="vandaag-weer">${weerInfo ? esc(weerTekst(weerInfo)) : 'Weer ophalen…'}</p></div></div>
     <div class="kaart" id="vandaag">${gedragen.length ? `<p class="klein">Vandaag bijgehouden: ${esc(gedragen.map(i => i.naam).join(', '))}</p>` : ''}<p class="klein">Ik zoek iets voor vandaag…</p></div>
-    <div class="tab-kop" style="margin-top:22px"><div><h2 style="margin:0">Outfits</h2><p class="sub">${outfits.length} bewaard</p></div></div>
+    <div class="tab-kop" style="margin-top:22px"><div><h2 style="margin:0">Outfits</h2><p class="sub">${outfits.length} bewaard${weerFilter ? ` · ${passend.length} passen bij ${esc(klasse)} weer` : ''}</p></div></div>
     <div class="rij" style="margin-bottom:12px">
       <a class="knop" href="#outfits/maak">Nieuwe outfit</a>
       <button class="knop licht" id="spiegel" type="button">Spiegelcheck</button>
       <button class="knop licht" id="opruimen" type="button">Opruimen</button>
     </div>
+    ${mapFilter ? '' : `<div class="chips"><button class="chip${alleenWeer ? ' aan' : ''}" data-weer-filter="1" type="button">Past bij dit weer</button><button class="chip${alleenWeer ? '' : ' aan'}" data-weer-filter="0" type="button">Alle seizoenen</button></div>`}
     ${chips('map', [['', 'Alles']].concat(mappen.map(m => [m.id, `${m.emoji || ''} ${esc(m.naam)}`])), mapFilter)}
     <div class="outfit-lijst">${zicht.map(o => {
       const its = o.items.map(id => perId[id]).filter(Boolean);
       return `<button class="outfit-tegel" data-o="${esc(o.id)}" type="button">
         ${o.afbeelding ? `<img src="${esc(foto(o.afbeelding, 400))}" alt="" style="border-radius:10px;aspect-ratio:4/5;object-fit:cover;width:100%">` : collage(its)}
         <b>${esc(o.naam)}</b>${o.methode ? `<span class="label-manier">${esc(METHODEN[o.methode]?.naam || '')}</span>` : ''}</button>`;
-    }).join('') || '<p class="leeg-melding">Nog geen outfits in deze map.</p>'}</div>`;
-  $$('[data-chips="map"] .chip', el).forEach(b => b.addEventListener('click', () => { mapFilter = b.dataset.w; lijst(el, app); }));
+    }).join('') || `<p class="leeg-melding">${weerFilter && inMap.length ? 'Geen bewaarde outfit past bij dit weer.' : 'Nog geen outfits in deze map.'}</p>`}</div>
+    ${alles.length > zicht.length ? `<button class="knop licht vol" id="meer-outfits" type="button" style="margin-top:12px">Laat er meer zien (nog ${alles.length - zicht.length})</button>` : ''}`;
+  $$('[data-chips="map"] .chip', el).forEach(b => b.addEventListener('click', () => { mapFilter = b.dataset.w; zichtbaar = 12; lijst(el, app); }));
+  $$('[data-weer-filter]', el).forEach(b => b.addEventListener('click', () => { alleenWeer = b.dataset.weerFilter === '1'; zichtbaar = 12; lijst(el, app); }));
+  const meer = $('#meer-outfits', el);
+  if (meer) meer.addEventListener('click', () => { const y = window.scrollY; zichtbaar += 24; lijst(el, app); window.scrollTo(0, y); });
   $$('[data-o]', el).forEach(b => b.addEventListener('click', () => toonBewaard(app, b.dataset.o, () => lijst(el, app))));
   $('#spiegel').addEventListener('click', () => spiegel(app));
   $('#opruimen').addEventListener('click', () => opruimen(app, () => lijst(el, app)));
-  if (!weerInfo) haalWeer().then(() => { const w = $('#vandaag-weer'); if (w) w.textContent = `${weerInfo.temp}° · ${weerInfo.klasse}`; vandaag(el, app, true); })
-    .catch(() => { const w = $('#vandaag-weer'); if (w) w.textContent = 'Geen weer; ik ga uit van mild'; });
+  // Het echte weer binnen: de lijst opnieuw, want wat past kan veranderen.
+  if (!weerInfo) haalWeer().then(() => { if ($('#vandaag', el)) { vandaagOutfit = null; lijst(el, app); } });
   setTimeout(() => vandaag(el, app), 30);
 }
 
 function vandaagCtx(app) {
-  return { rapport: app.data.rapport, weer: weerInfo ? weerInfo.klasse : 'mild', geheugen: app.staat().geheugen, seed: vandaagSeed, smaak: huidigeSmaak(app) };
+  return { rapport: app.data.rapport, weer: weerInfo ? weerInfo.klasse : weerKlasse(null), geheugen: app.staat().geheugen, seed: vandaagSeed, smaak: huidigeSmaak(app) };
 }
 
 function vandaag(el, app, opnieuw) {
   const plek = $('#vandaag', el);
   if (!plek) return;
-  const sleutel = `${vandaagDatum()}|${vandaagSeed}|${weerInfo ? weerInfo.klasse : 'mild'}`;
+  const sleutel = `${vandaagDatum()}|${vandaagSeed}|${weerInfo ? weerInfo.klasse : weerKlasse(null)}`;
   if (opnieuw || !vandaagOutfit || vandaagSleutel !== sleutel) {
     // Eén voorstel, maar uit een ruimere top: met "Andere" schuif je door.
     const lijst = stelVoor(app.kast(), { ...vandaagCtx(app), seed: 0 }, 8);
@@ -152,7 +166,7 @@ export function vanIds(app, ids, ctx) {
 
 function context(app) {
   return {
-    rapport: app.data.rapport, weer: keuze.weer || (weerInfo ? weerInfo.klasse : 'mild'),
+    rapport: app.data.rapport, weer: keuze.weer || (weerInfo ? weerInfo.klasse : weerKlasse(null)),
     sfeer: keuze.sfeer, sjiek: keuze.schuif ? keuze.sjiek : null, contrast: keuze.contrast, printMix: keuze.printMix, smaak: huidigeSmaak(app), methode: keuze.methode, kleur: keuze.kleur,
     wensen: keuze.wensen, anker: keuze.anker, geheugen: app.staat().geheugen, seed: keuze.seed,
   };
@@ -354,8 +368,17 @@ function vandaagBijhouden(app, o) {
 }
 
 // ── De maker ────────────────────────────────────────────────────────────────
+// Geen locatie of geen verbinding? Dan de gewone temperatuur van deze maand,
+// en dat zeggen we er eerlijk bij. Zo'n schatting bewaren we niet: de
+// volgende keer proberen we het echte weer weer.
+const MAANDEN = ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'];
+const weerTekst = w => w.geschat ? `Geen locatie: in ${MAANDEN[new Date().getMonth()]} is het meestal zo'n ${w.temp}° · ${w.klasse}` : `${w.temp}° · ${w.klasse}`;
 async function haalWeer() {
   if (weerInfo) return weerInfo;
+  try { return await haalEchtWeer(); }
+  catch (e) { const temp = geschatteTemp(); return (weerInfo = { temp, klasse: weerKlasse(temp), geschat: true, t: Date.now() }); }
+}
+async function haalEchtWeer() {
   try {
     const bewaard = JSON.parse(sessionStorage.getItem('weer') || 'null');
     if (bewaard && Date.now() - bewaard.t < 3 * 3600e3) return (weerInfo = bewaard);
@@ -394,7 +417,7 @@ function maker(el, app) {
     <div class="rij">${anker.map(i => `<button class="chip aan" data-anker-weg="${esc(i.id)}" type="button">${esc(i.naam)} ×</button>`).join('')}
       <button class="chip" id="kies-anker" type="button">＋ stuk kiezen</button></div>
 
-    <label class="lab">Weer${weerInfo ? ` · ${weerInfo.temp}° vandaag` : ''}</label>
+    <label class="lab">Weer${weerInfo ? ` · ${weerInfo.temp}° ${weerInfo.geschat ? 'geschat' : 'vandaag'}` : ''}</label>
     ${chips('weer', [['koud', 'Koud'], ['fris', 'Fris'], ['mild', 'Mild'], ['warm', 'Warm']], weerNu)}
 
     <details class="bijsturen"${keuze.open ? ' open' : ''}>

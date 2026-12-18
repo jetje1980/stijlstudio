@@ -1,7 +1,7 @@
 // De tas. Jij zegt alleen waar je heen gaat en wat je doet; de app rekent de
 // koffer uit die de meeste goede outfits geeft, met verschillende kleurmanieren
 // erin. Daarna stuur je bij: meer van een manier, of een stuk wisselen.
-import { pakTas, uitSelectie, compact, meerVan, maakOutfit, voegStukToe, extraOutfits, uitJeTas, slotVan, stelSamen, lichter, laatThuis, verrasMe, SFEREN, WENSEN, ACTIVITEITEN, herkenActiviteit } from '../engine.js';
+import { pakTas, uitSelectie, compact, meerVan, maakOutfit, voegStukToe, extraOutfits, uitJeTas, slotVan, stelSamen, lichter, laatThuis, verrasMe, SFEREN, WENSEN, ACTIVITEITEN, herkenActiviteit, geschatteTemp } from '../engine.js';
 import { METHODEN } from '../kleur.js';
 import { esc, $, $$, foto, blad, melding, chips, stip, tegel, collage } from '../ui.js';
 import { outfitHtml, wissel, vanIds, andereKleurBlad, contrastSchuif, stukErbij, oordeelBlad } from './outfits.js';
@@ -115,7 +115,7 @@ export default function tasTab(el, app) {
     <div id="dagen">${tas.dagen.map((d, n) => `<div class="dag" data-d="${n}">
       <div class="dag-kop"><b style="flex:1">${esc(d.naam)} <span class="klein">${esc(d.datum.slice(8))}-${esc(d.datum.slice(5, 7))}</span></b>
         <span class="klein">${d.temp == null ? '' : d.tempBron === 'zelf' ? 'zelf' : d.tempBron === 'voorspeld' ? 'voorspeld' : ''}</span>
-        <input class="veld temp" type="number" inputmode="numeric" placeholder="°C" value="${d.temp ?? ''}" data-temp="${n}" aria-label="Temperatuur ${esc(d.naam)}"></div>
+        <input class="veld temp" type="number" inputmode="numeric" placeholder="~${geschatteTemp(d.datum)}°" title="Leeg = de gewone temperatuur in Nederland voor deze maand" value="${d.temp ?? ''}" data-temp="${n}" aria-label="Temperatuur ${esc(d.naam)}"></div>
       ${chips('m' + n, MOMENTEN, d.momenten, { meer: true }).replace('class="chips"', 'class="chips wrap"')}
       ${d.momenten.filter(m => m !== 'actief' && m !== 'reis').map(m => doenRij(d, n, m)).join('')}</div>`).join('')}</div>
 

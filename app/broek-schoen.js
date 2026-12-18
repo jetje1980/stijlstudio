@@ -66,7 +66,8 @@ export function schoenKenmerken(i) {
   if (grofWoord(i)) k.add('grof');
   if (puntWoord(i)) k.add('punt');
   if (i.soort === 'hakken') k.add('hak');
-  if (i.soort === 'laarzen') {
+  if (i.soort === 'laarzen' && i.hoogte) k.add(i.hoogte === 'hoog' ? 'schacht' : 'enkelhoog');
+  else if (i.soort === 'laarzen') {
     // Staat de hoogte er echt ("hoge schacht"), dan gaat dat voor het
     // verkleinwoord: "afzaklaarsjes met hoge schacht" is geen enkellaars.
     if (hoogWoord(i)) k.add('schacht');
@@ -78,6 +79,17 @@ export function schoenKenmerken(i) {
   if (/ballerina|ballet|muil|mule|slipper/i.test(`${i.naam || ''} ${i.beschrijving || ''}`)) k.add('laagopvoet');
   if (i.soort === 'sneakers') { k.add('sneaker'); if (slankWoord(i) && !k.has('grof')) k.add('slank'); }
   return [...k];
+}
+
+// Jets eigen regel: hoge laarzen bij een rok of jurk, nooit bij een broek.
+// Hier geen "weet ik niet": een laars waarvan de hoogte nergens staat, telt
+// als hoog. Liever een keer lage laarsjes te weinig dan hoge onder een jeans.
+// Zet je bij het stuk "enkel", dan mag hij weer overal onder.
+export function isHogeLaars(i) {
+  if (!i || i.soort !== 'laarzen') return false;
+  if (i.hoogte) return i.hoogte === 'hoog';
+  if (hoogWoord(i)) return true;
+  return !enkelWoord(i);
 }
 
 export const KENMERK_NAAM = {

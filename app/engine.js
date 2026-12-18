@@ -2,7 +2,7 @@
 // sfeer, wensen en weer. Alles wat hier gebeurt is na te rekenen, dus elke
 // outfit komt echt uit de kast en houdt zich aan wat je koos.
 import { info, herken, METHODEN, ZWAAR } from './kleur.js';
-import { keur as keurBroekSchoen } from './broek-schoen.js';
+import { keur as keurBroekSchoen, isHogeLaars } from './broek-schoen.js';
 import { verhouding, verhoudingUitDelen, verhoudingVanStukken, verhoudingLijkt,
          silhouetVan, silhouetLijkt, stofVan, stofLijkt } from './vorm.js';
 import { SOORT_ROL } from './labels.js';
@@ -100,8 +100,16 @@ export function herkenActiviteit(tekst) {
 }
 
 // ── WEER ─────────────────────────────────────────────────────────────────────
-export function weerKlasse(temp) {
-  if (temp == null) return 'mild';
+// Gemiddelde middagtemperatuur in Nederland per maand (KNMI, De Bilt,
+// afgerond). Weet de app het echte weer niet, dan rekent hij hiermee in
+// plaats van altijd 'mild': anders krijg je in december een linnen broek.
+const NORMAAL = [6, 7, 10, 14, 18, 21, 23, 22, 19, 14, 10, 7];
+export function geschatteTemp(datum) {
+  const d = datum ? new Date(String(datum).slice(0, 10) + 'T12:00:00') : new Date();
+  return NORMAAL[isNaN(d) ? new Date().getMonth() : d.getMonth()];
+}
+export function weerKlasse(temp, datum) {
+  if (temp == null || temp === '') temp = geschatteTemp(datum);
   if (temp < 10) return 'koud';
   if (temp < 16) return 'fris';
   if (temp < 23) return 'mild';
@@ -112,6 +120,11 @@ export function weerKlasse(temp) {
 const open = i => i.open || i.soort === 'sandalen' || (i.rol === 'schoen' && /sandal|slipper|mule|slingback/i.test(i.naam));
 // teenslippers en badslippers: voor het strand en luieren, niet voor de stad
 export const isSlipper = i => i.rol === 'schoen' && /slipper|flipflop|haivanas|teenslipper/i.test(i.naam);
+// Past een bewaarde outfit bij dit weer? Alleen de kleding en schoenen tellen;
+// een jas of tas maakt een outfit niet te warm of te koud.
+export function outfitPastBijWeer(items, klasse) {
+  return items.filter(i => ['boven', 'onder', 'heel', 'laag', 'schoen', 'zwem'].includes(i.rol)).every(i => pastBijWeer(i, klasse));
+}
 function pastBijWeer(i, klasse) {
   if (klasse === 'koud') {
     if (open(i) || ['short', 'zwemkleding'].includes(i.soort)) return false;
@@ -229,6 +242,11 @@ export function controleer(o, rapport, ctx = {}) {
     if (mix && mix.ok) { o.printMix = true; tips.push(`Print op print (trend, buiten je rapport): ${mix.waarom}`); }
     else problemen.push({ regel: 'prints', tekst: 'Meer dan één print (' + prints.map(i => i.print).join(' + ') + ').' + (mix ? ' ' + mix.waarom : '') });
   }
+
+  // Jouw regel: hoge laarzen bij een rok of jurk, niet bij een broek of jeans.
+  // Een short laat ik vrij: daar zegt je regel niets over.
+  if (onder && ['broek', 'jeans', 'pantalon', 'legging'].includes(onder.soort) && isHogeLaars(o.slots.schoen))
+    problemen.push({ regel: 'laarzen', tekst: `Hoge laarzen (${o.slots.schoen.naam}) horen bij een rok of jurk, niet onder een broek.` });
 
   // Welke schoen onder welke broek: stylingtheorie, dus binnen je rapport en
   // nooit erboven. Weten we de snit of de lengte van de broek niet, dan zegt
@@ -969,7 +987,7 @@ export function momenten(dagen) {
   dagen.forEach((d, n) => {
     for (const m of d.momenten) {
       const act = m === 'actief' ? 'sport' : herkenActiviteit((d.doen || {})[m]);
-      uit.push({ dag: d.naam || `Dag ${n + 1}`, moment: m, weer: weerKlasse(d.temp), reis: m === 'reis',
+      uit.push({ dag: d.naam || `Dag ${n + 1}`, moment: m, weer: weerKlasse(d.temp, d.datum), reis: m === 'reis',
                  activiteit: act, doen: (d.doen || {})[m] || null });
     }
   });
