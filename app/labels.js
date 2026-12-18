@@ -42,6 +42,10 @@ export function formulier(item, kleuren) {
       <label class="lab">Taille</label>${knoppen('taille', [['hoog', 'hoog'], ['midden', 'midden'], ['laag', 'laag']], item.taille)}
       <label class="lab">Lengte</label>${knoppen('lengte', (item.soort === 'rok' ? ['mini', 'midi', 'maxi'] : ['cropped', 'volle lengte']).map(x => [x, x]), item.lengte || (item.soort === 'rok' ? '' : 'volle lengte'))}
     </div>
+    <div data-laars${item.soort === 'laarzen' ? '' : ' hidden'}>
+      <label class="lab">Hoe hoog</label>${knoppen('hoogte', [['enkel', 'enkel'], ['hoog', 'tot de kuit of knie']], item.hoogte)}
+      <p class="klein">Hoge laarzen stel ik alleen voor bij een rok of jurk, nooit bij een broek.</p>
+    </div>
     <label class="lab">Warmte</label>${knoppen('warmte', [[1, 'licht'], [2, 'midden'], [3, 'warm']], item.warmte)}
     <label class="lab">Hoe net</label>${knoppen('formeel', [[1, 'heel casual'], [2, 'casual'], [3, 'net casual'], [4, 'netjes'], [5, 'chic']], item.formeel)}
     <label class="lab">Comfort</label>${knoppen('comfort', [[1, 'stijf'], [2, '·'], [3, 'gewoon'], [4, '·'], [5, 'heerlijk']], item.comfort)}
@@ -53,6 +57,8 @@ export function koppel(root) {
   const soort = root.querySelector('.labelform [name="soort"]');
   const onder = root.querySelector('.labelform [data-onder]');
   if (soort && onder) soort.addEventListener('change', () => { onder.hidden = SOORT_ROL[soort.value] !== 'onder'; });
+  const laars = root.querySelector('.labelform [data-laars]');
+  if (soort && laars) soort.addEventListener('change', () => { laars.hidden = soort.value !== 'laarzen'; });
   root.querySelectorAll('.labelform [data-veld] .chip').forEach(b => b.addEventListener('click', () => {
     b.parentElement.querySelectorAll('.chip').forEach(c => c.classList.remove('aan'));
     b.classList.add('aan');
@@ -80,5 +86,6 @@ export function leesFormulier(root) {
     const taille = knop('taille'); if (taille) uit.taille = taille;
     const lengte = knop('lengte'); if (lengte && lengte !== 'volle lengte') uit.lengte = lengte;
   }
+  if (soort === 'laarzen') { const h = knop('hoogte'); if (h) uit.hoogte = h; }
   return uit;
 }
