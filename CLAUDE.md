@@ -40,4 +40,5 @@ Taal in code, commentaar en UI: Nederlands, informeel (je/jij).
 - `node tests/namaken-exact.test.mjs` — "maak na" vindt het stuk dat je écht hebt, en zegt het als er iets uitvalt.
 - `node tests/inloggen.test.cjs` — inloggen met een mailtje: link aanvragen, terugkomen, verversen, uitloggen.
 - `node tests/laarzen-weer.test.mjs` — hoge laarzen nooit onder een broek, en zonder weer rekenen met de maand.
+- `node tests/outfit-overzicht.test.cjs` — je ⭐-outfits, rondjes van 10 en het archief voor voorbije reizen.
 - `node tools/check.mjs` — laadt elke module echt in. `node --check` leest een .js als script en mist daardoor een backtick in een prompttekst, die de string stilletjes afsluit.

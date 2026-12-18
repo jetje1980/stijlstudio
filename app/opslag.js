@@ -70,6 +70,7 @@ export const leeg = () => ({
   // stylingfoto's meesturen naar de stylist staat aan: zij vroeg erom, en bij
   // de knop staat wat het kost.
   instel: { stylingfotos: true },
+  reizenGevraagd: false, // de vraag "voorbije reizen naar je archief?" is beantwoord
 });
 
 let staat = leeg();
