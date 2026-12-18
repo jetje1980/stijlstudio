@@ -33,44 +33,75 @@ let mapFilter = '';
 // 280 outfits onder elkaar is geen overzicht. Standaard zie je alleen wat bij
 // het weer van nu past, en daarvan eerst een handvol; de rest op verzoek.
 // Kies je een map (een reis), dan zie je die helemaal: die koos je bewust.
-let alleenWeer = true, zichtbaar = 12;
+// Welke outfits zie je? Standaard je ⭐-outfits (die je zelf koos), en zolang
+// je er nog geen hebt: wat bij het weer van nu past. Voorbije reizen en wat
+// je archiveert staan apart, en zijn met één tik terug te halen.
+// Kies je een map (een reis), dan zie je die helemaal: die koos je bewust.
+let weergave = null, zichtbaar = 12;
+export const inArchief = (o, mappen) => !!o.archief || mappen.some(m => m.archief && m.id === o.map);
 let vandaagSeed = 0, vandaagOutfit = null, vandaagSleutel = '';
 const vandaagDatum = () => new Date().toISOString().slice(0, 10);
 
 function lijst(el, app) {
-  const outfits = app.outfits();
-  const mappen = app.mappen().filter(m => outfits.some(o => o.map === m.id));
+  const outfits = app.outfits(), alleMappen = app.mappen();
+  const actief = outfits.filter(o => !inArchief(o, alleMappen));
+  const archief = outfits.filter(o => inArchief(o, alleMappen));
+  const sterren = actief.filter(o => o.ster);
+  const mappen = alleMappen.filter(m => !m.archief && actief.some(o => o.map === m.id));
+  if (mapFilter && !mappen.some(m => m.id === mapFilter)) mapFilter = '';
   const perId = Object.fromEntries(app.kast().map(i => [i.id, i]));
   const klasse = weerInfo ? weerInfo.klasse : weerKlasse(null);
-  const inMap = outfits.filter(o => !mapFilter || o.map === mapFilter).slice().reverse();
-  const weerFilter = alleenWeer && !mapFilter;
-  const passend = inMap.filter(o => outfitPastBijWeer(o.items.map(id => perId[id]).filter(Boolean), klasse));
-  const alles = weerFilter ? passend : inMap;
+  const w = weergave || (sterren.length ? 'ster' : 'weer');
+  const past = o => outfitPastBijWeer(o.items.map(id => perId[id]).filter(Boolean), klasse);
+  const bron = w === 'archief' ? archief : mapFilter ? actief.filter(o => o.map === mapFilter)
+    : w === 'ster' ? sterren : w === 'weer' ? actief.filter(past) : actief;
+  const alles = bron.slice().reverse();
   const zicht = alles.slice(0, zichtbaar);
+  const teGaan = actief.filter(o => !o.ster).length;
+  // Reismappen die je zelf maakte (board-…) en nog niet in het archief staan.
+  const reizen = alleMappen.filter(m => !m.archief && /^board-/.test(m.id) && actief.some(o => o.map === m.id));
   const gedragen = (app.staat().gedragen[vandaagDatum()] || []).map(id => perId[id]).filter(Boolean);
+  const leeg = w === 'ster' && !mapFilter ? 'Nog geen ⭐-outfits. Tik op "Kies in rondjes van 10".'
+    : w === 'archief' ? 'Je archief is leeg.' : w === 'weer' && !mapFilter ? 'Geen bewaarde outfit past bij dit weer.' : 'Nog geen outfits in deze map.';
   el.innerHTML = `
     <div class="tab-kop"><div><h1>Vandaag</h1><p class="sub" id="vandaag-weer">${weerInfo ? esc(weerTekst(weerInfo)) : 'Weer ophalen…'}</p></div></div>
     <div class="kaart" id="vandaag">${gedragen.length ? `<p class="klein">Vandaag bijgehouden: ${esc(gedragen.map(i => i.naam).join(', '))}</p>` : ''}<p class="klein">Ik zoek iets voor vandaag…</p></div>
-    <div class="tab-kop" style="margin-top:22px"><div><h2 style="margin:0">Outfits</h2><p class="sub">${outfits.length} bewaard${weerFilter ? ` · ${passend.length} passen bij ${esc(klasse)} weer` : ''}</p></div></div>
+    <div class="tab-kop" style="margin-top:22px"><div><h2 style="margin:0">Outfits</h2><p class="sub">${sterren.length} ⭐ · ${actief.length} in je overzicht${archief.length ? ` · ${archief.length} in je archief` : ''}</p></div></div>
     <div class="rij" style="margin-bottom:12px">
       <a class="knop" href="#outfits/maak">Nieuwe outfit</a>
       <button class="knop licht" id="spiegel" type="button">Spiegelcheck</button>
       <button class="knop licht" id="opruimen" type="button">Opruimen</button>
     </div>
-    ${mapFilter ? '' : `<div class="chips"><button class="chip${alleenWeer ? ' aan' : ''}" data-weer-filter="1" type="button">Past bij dit weer</button><button class="chip${alleenWeer ? '' : ' aan'}" data-weer-filter="0" type="button">Alle seizoenen</button></div>`}
-    ${chips('map', [['', 'Alles']].concat(mappen.map(m => [m.id, `${m.emoji || ''} ${esc(m.naam)}`])), mapFilter)}
+    ${reizen.length && !app.staat().reizenGevraagd ? `<div class="kaart" id="reizen-vraag"><b>${reizen.reduce((n, m) => n + actief.filter(o => o.map === m.id).length, 0)} outfits van voorbije reizen</b>
+      <p class="klein" style="margin:4px 0 8px">${esc(reizen.map(m => m.naam).join(', '))}. Naar je archief? Ze blijven bewaard.</p>
+      <div class="rij"><button class="knop" id="reizen-ja" type="button">Kies welke</button><button class="knop licht" id="reizen-nee" type="button">Nee, laat staan</button></div></div>` : ''}
+    ${teGaan ? `<button class="knop vol" id="rondje" type="button" style="margin-bottom:10px">⭐ Kies in rondjes van 10 (nog ${teGaan})</button>` : ''}
+    <div class="chips" data-weergave>${[['ster', `⭐ Mijn outfits (${sterren.length})`], ['weer', 'Past bij dit weer'], ['alles', 'Alles'], ['archief', `🗄 Archief (${archief.length})`]]
+      .map(([k, t]) => `<button class="chip${!mapFilter && w === k ? ' aan' : ''}" data-w="${k}" type="button">${t}</button>`).join('')}</div>
+    ${w === 'archief' ? alleMappen.filter(m => m.archief).map(m => `<div class="rij" style="align-items:center;margin:4px 0"><span class="klein" style="flex:1">${esc(`${m.emoji || ''} ${m.naam}`)}</span><button class="chip" data-terug-map="${esc(m.id)}" type="button">Haal terug</button></div>`).join('')
+      : !(w === 'alles' || mapFilter) ? '' : chips('map', [['', 'Alle mappen']].concat(mappen.map(m => [m.id, `${m.emoji || ''} ${esc(m.naam)}`])), mapFilter)}
     <div class="outfit-lijst">${zicht.map(o => {
       const its = o.items.map(id => perId[id]).filter(Boolean);
       return `<button class="outfit-tegel" data-o="${esc(o.id)}" type="button">
         ${o.afbeelding ? `<img src="${esc(foto(o.afbeelding, 400))}" alt="" style="border-radius:10px;aspect-ratio:4/5;object-fit:cover;width:100%">` : collage(its)}
-        <b>${esc(o.naam)}</b>${o.methode ? `<span class="label-manier">${esc(METHODEN[o.methode]?.naam || '')}</span>` : ''}</button>`;
-    }).join('') || `<p class="leeg-melding">${weerFilter && inMap.length ? 'Geen bewaarde outfit past bij dit weer.' : 'Nog geen outfits in deze map.'}</p>`}</div>
+        <b>${o.ster ? '⭐ ' : ''}${esc(o.naam)}</b>${o.methode ? `<span class="label-manier">${esc(METHODEN[o.methode]?.naam || '')}</span>` : ''}</button>`;
+    }).join('') || `<p class="leeg-melding">${leeg}</p>`}</div>
     ${alles.length > zicht.length ? `<button class="knop licht vol" id="meer-outfits" type="button" style="margin-top:12px">Laat er meer zien (nog ${alles.length - zicht.length})</button>` : ''}`;
-  $$('[data-chips="map"] .chip', el).forEach(b => b.addEventListener('click', () => { mapFilter = b.dataset.w; zichtbaar = 12; lijst(el, app); }));
-  $$('[data-weer-filter]', el).forEach(b => b.addEventListener('click', () => { alleenWeer = b.dataset.weerFilter === '1'; zichtbaar = 12; lijst(el, app); }));
+  const opnieuw = () => lijst(el, app);
+  $$('[data-chips="map"] .chip', el).forEach(b => b.addEventListener('click', () => { mapFilter = b.dataset.w; zichtbaar = 12; opnieuw(); }));
+  $$('[data-weergave] .chip', el).forEach(b => b.addEventListener('click', () => { weergave = b.dataset.w; mapFilter = ''; zichtbaar = 12; opnieuw(); }));
+  $$('[data-terug-map]', el).forEach(b => b.addEventListener('click', () => {
+    app.bij(s => { const m = s.mappen.find(x => x.id === b.dataset.terugMap); if (m) delete m.archief; });
+    melding('Terug in je overzicht'); opnieuw();
+  }));
   const meer = $('#meer-outfits', el);
-  if (meer) meer.addEventListener('click', () => { const y = window.scrollY; zichtbaar += 24; lijst(el, app); window.scrollTo(0, y); });
-  $$('[data-o]', el).forEach(b => b.addEventListener('click', () => toonBewaard(app, b.dataset.o, () => lijst(el, app))));
+  if (meer) meer.addEventListener('click', () => { const y = window.scrollY; zichtbaar += 24; opnieuw(); window.scrollTo(0, y); });
+  const rondjeKnop = $('#rondje', el);
+  if (rondjeKnop) rondjeKnop.addEventListener('click', () => rondje(app, klasse, opnieuw));
+  const ja = $('#reizen-ja', el), nee = $('#reizen-nee', el);
+  if (ja) ja.addEventListener('click', () => reizenArchiveren(app, opnieuw));
+  if (nee) nee.addEventListener('click', () => { app.bij(s => { s.reizenGevraagd = true; }); opnieuw(); });
+  $$('[data-o]', el).forEach(b => b.addEventListener('click', () => toonBewaard(app, b.dataset.o, opnieuw)));
   $('#spiegel').addEventListener('click', () => spiegel(app));
   $('#opruimen').addEventListener('click', () => opruimen(app, () => lijst(el, app)));
   // Het echte weer binnen: de lijst opnieuw, want wat past kan veranderen.
@@ -147,6 +178,67 @@ function opruimen(app, klaar) {
   });
 }
 
+// ── Rondjes van 10: jij kiest je ⭐-outfits ─────────────────────────────────
+// Eén kaart tegelijk, tien per keer: dat is te doen. Wat bij het weer van nu
+// past komt eerst. Niets gaat weg: archief is terug te halen.
+function rondje(app, klasse, klaar) {
+  const perId = Object.fromEntries(app.kast().map(i => [i.id, i]));
+  const its = o => o.items.map(id => perId[id]).filter(Boolean);
+  const mappen = app.mappen();
+  const open = app.outfits().filter(o => !inArchief(o, mappen) && !o.ster).reverse();
+  const rij = open.filter(o => outfitPastBijWeer(its(o), klasse)).concat(open.filter(o => !outfitPastBijWeer(its(o), klasse))).slice(0, 10);
+  let n = 0, bewaard = 0, weg = 0;
+  const b = blad('<div id="rondje-in"></div>', { opSluiten: klaar });
+  const teken = () => {
+    const plek = $('#rondje-in', b);
+    if (n >= rij.length) {
+      const nog = app.outfits().filter(o => !inArchief(o, app.mappen()) && !o.ster).length;
+      plek.innerHTML = `<h2>Rondje klaar</h2>
+        <p class="sub">${bewaard} ⭐ erbij, ${weg} naar je archief.${nog ? ` Nog ${nog} te gaan, wanneer jij wilt.` : ' Alles gehad!'}</p>
+        <div class="rij" style="margin-top:12px">${nog ? '<button class="knop" data-r="nog" type="button">Nog een rondje</button>' : ''}<button class="knop licht" data-r="klaar" type="button">Klaar</button></div>`;
+      return;
+    }
+    const o = rij[n], map = mappen.find(m => m.id === o.map);
+    plek.innerHTML = `<p class="klein">${n + 1} van ${rij.length}${map ? ` · ${esc(`${map.emoji || ''} ${map.naam}`)}` : ''}</p>
+      <h2>${esc(o.naam)}</h2>
+      ${o.afbeelding ? `<img class="groot-foto" src="${esc(foto(o.afbeelding, 900))}" alt="">` : `<div style="max-width:320px;margin:0 auto">${collage(its(o))}</div>`}
+      <p class="klein">${esc(its(o).map(i => i.naam).join(' · '))}</p>
+      <div class="rij" style="margin-top:12px">
+        <button class="knop" data-r="ster" type="button">⭐ Bewaren</button>
+        <button class="knop licht" data-r="archief" type="button">Archief</button>
+        <button class="knop licht" data-r="sla" type="button">Weet ik niet</button>
+      </div>`;
+  };
+  teken();
+  b.addEventListener('click', e => {
+    const a = e.target.closest('[data-r]'); if (!a) return;
+    const r = a.dataset.r, o = rij[n];
+    if (r === 'klaar') return b.sluit();
+    if (r === 'nog') { b.sluit(); return setTimeout(() => rondje(app, klasse, klaar), 260); }
+    if (r === 'ster') { app.bij(s => { const x = s.outfits.find(y => y.id === o.id); if (x) x.ster = true; }); bewaard++; }
+    if (r === 'archief') { app.bij(s => { const x = s.outfits.find(y => y.id === o.id); if (x) x.archief = true; }); weg++; }
+    n++; teken();
+  });
+}
+
+// Voorbije reizen in één keer naar het archief. Jij vinkt aan welke.
+function reizenArchiveren(app, klaar) {
+  const outfits = app.outfits();
+  const mappen = app.mappen().filter(m => !m.archief && outfits.some(o => o.map === m.id && !o.archief));
+  const tel = m => outfits.filter(o => o.map === m.id && !o.archief).length;
+  const b = blad(`<h2>Naar je archief</h2>
+    <p class="sub">Vink de mappen aan die je nu niet nodig hebt. Ze blijven bewaard en je haalt ze terug onder 🗄 Archief.</p>
+    ${mappen.map(m => `<label class="rij" style="align-items:center;margin:8px 0;gap:10px"><input type="checkbox" data-m="${esc(m.id)}"${/^board-/.test(m.id) ? ' checked' : ''}>
+      <span style="flex:1">${esc(`${m.emoji || ''} ${m.naam}`)}</span><span class="klein">${tel(m)}</span></label>`).join('')}
+    <button class="knop vol" id="archiveer" type="button" style="margin-top:12px">Naar het archief</button>`, { opSluiten: klaar });
+  $('#archiveer', b).addEventListener('click', () => {
+    const ids = $$('[data-m]', b).filter(x => x.checked).map(x => x.dataset.m);
+    app.bij(s => { s.reizenGevraagd = true; for (const m of s.mappen) if (ids.includes(m.id)) m.archief = true; });
+    const n = outfits.filter(o => ids.includes(o.map) && !o.archief).length;
+    b.sluit(); melding(`${n} outfits naar je archief`);
+  });
+}
+
 // Een bewaarde outfit weer tot leven: met wisselen en de kaart.
 export function vanIds(app, ids, ctx) {
   const slots = { extra: [] };
@@ -190,6 +282,10 @@ function toonBewaard(app, id, klaar) {
         <button class="knop licht" data-a="kleur" type="button">Andere kleur</button>
         <button class="knop licht" data-a="naam" type="button">Naam wijzigen</button>
         <button class="knop licht" data-a="weg" type="button">Verwijderen</button>
+      </div>
+      <div class="rij" style="margin-top:8px">
+        <button class="knop licht" data-a="ster" type="button">${o.ster ? '⭐ Geen favoriet meer' : '⭐ Favoriet'}</button>
+        <button class="knop licht" data-a="archief" type="button">${o.archief ? 'Uit je archief' : 'Naar je archief'}</button>
       </div>`;
   };
   teken();
@@ -203,6 +299,13 @@ function toonBewaard(app, id, klaar) {
     const a = e.target.closest('[data-a]'); if (!a) return;
     if (a.dataset.a === 'kaart') bewaarKaart(o.naam, uit, o.waarom || o.notitie);
     if (a.dataset.a === 'vandaag') vandaagBijhouden(app, uit);
+    if (a.dataset.a === 'ster' || a.dataset.a === 'archief') {
+      const veld = a.dataset.a, aan = !o[veld];
+      app.bij(s => { const x = s.outfits.find(y => y.id === id); if (aan) x[veld] = true; else delete x[veld]; });
+      if (aan) o[veld] = true; else delete o[veld];
+      melding(veld === 'ster' ? (aan ? '⭐ Bij je favorieten' : 'Geen favoriet meer') : (aan ? 'Naar je archief' : 'Terug in je overzicht'));
+      teken();
+    }
     if (a.dataset.a === 'kleur') andereKleurBlad(app, uit, context(app), [], nieuw => {
       Object.assign(uit, nieuw);
       app.bij(s => { const x = s.outfits.find(y => y.id === id); x.items = nieuw.items.map(i => i.id); x.afbeelding = null; x.methode = nieuw.kleur.methode; });
@@ -516,7 +619,7 @@ function toonVoorstellen(el, app) {
         const id = 'o-' + Date.now().toString(36);
         app.bij(s => {
           if (!s.mappen.some(m => m.id === 'nieuw')) s.mappen.unshift({ id: 'nieuw', naam: 'Nieuw', emoji: '✨' });
-          s.outfits.push({ id, naam, items: o.items.map(i => i.id), map: 'nieuw', methode: o.kleur.methode,
+          s.outfits.push({ id, naam, items: o.items.map(i => i.id), map: 'nieuw', methode: o.kleur.methode, ster: true,
             datum: new Date().toISOString().slice(0, 10), waarom: ai && ai.waarom, notitie: ai && ai.tip });
         });
         o.items.forEach(i => app.onthoud(i.id, 'gekozen'));
