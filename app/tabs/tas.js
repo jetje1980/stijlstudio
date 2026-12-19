@@ -54,14 +54,38 @@ function laadConcept(app) {
     tas.uitkomst = vanPlan(app, c.plan);
     tas.uitkomst.ookMee = (c.ookMee || []).map(x => ({ item: app.item(x.id), waarom: x.waarom })).filter(x => x.item);
   }
-  // Een bewaarde reis die al voorbij is, schuift op naar vandaag.
-  else if (tas.start < vandaag()) { tas.start = vandaag(); tas.dagen = maakDagen(tas.start, tas.dagen.length, tas.dagen); vergeetWeer(); }
+  // Een bewaarde reis die al voorbij is: niet stilletjes naar vandaag
+  // schuiven (dan stond Ameland ineens deze week), maar vragen wat je wilt.
+  else if (laatsteDag(tas) < vandaag()) tas.voorbij = { bestemming: tas.bestemming, start: tas.start };
   else if (c.plan && tas.modus === 'kies') tas.herstel = c.plan;
   else if (c.plan) {
     tas.uitkomst = vanPlan(app, c.plan);
     tas.uitkomst.ookMee = (c.ookMee || []).map(x => ({ item: app.item(x.id), waarom: x.waarom })).filter(x => x.item);
   }
 }
+function laatsteDag(t) {
+  const d = new Date((t.start || vandaag()) + 'T12:00:00');
+  d.setDate(d.getDate() + Math.max(0, ((t.dagen && t.dagen.length) || 1) - 1));
+  return d.toISOString().slice(0, 10);
+}
+const datumNL = d => new Date(d + 'T12:00:00').toLocaleDateString('nl-NL', { day: 'numeric', month: 'long' });
+function voorbijScherm(el, app) {
+  const v = tas.voorbij;
+  el.innerHTML = `<h1>Tas</h1>
+    <div class="kaart" id="voorbij"><b>Je tas${v.bestemming ? ' voor ' + esc(v.bestemming) : ''} is voorbij</b>
+      <p class="klein" style="margin:4px 0 10px">Die begon op ${esc(datumNL(v.start))}. Begin je een nieuwe tas, of gebruik je deze nog een keer, vanaf vandaag?</p>
+      <div class="rij"><button class="knop" id="nieuwe-tas" type="button">Nieuwe tas</button><button class="knop licht" id="opnieuw-tas" type="button">Deze opnieuw, vanaf vandaag</button></div></div>`;
+  $('#nieuwe-tas').addEventListener('click', () => {
+    Object.assign(tas, { bestemming: '', start: vandaag(), dagen: maakDagen(vandaag(), 3), moetMee: [], thuis: [], sfeer: [], bord: [],
+      afgevinkt: [], uitkomst: null, herstel: null, vast: false, seed: 1, filter: null, ruil: null, meer: [], voorbij: null });
+    vergeetWeer(); bewaarConcept(app); tasTab(el, app);
+  });
+  $('#opnieuw-tas').addEventListener('click', () => {
+    tas.start = vandaag(); tas.dagen = maakDagen(tas.start, tas.dagen.length, tas.dagen); tas.voorbij = null;
+    vergeetWeer(); bewaarConcept(app); tasTab(el, app);
+  });
+}
+
 function bewaarConcept(app) {
   const c = Object.fromEntries(BEWAAR.map(k => [k, tas[k]]));
   if (!tas.uitkomst && tas.herstel) c.plan = tas.herstel;
@@ -94,10 +118,13 @@ function vergeetWeer() {
   for (const d of tas.dagen) if (d.tempBron !== 'zelf') { d.temp = null; d.tempBron = null; }
 }
 
+// Meer instellingen staat dicht, tenzij je er iets in gebruikt of hem opende.
+let meerOpen = false;
 export default function tasTab(el, app) {
   laadConcept(app);
   if (tas.vast && tas.uitkomst) return toonVast(el, app);
   if (!tas.dagen) tas.dagen = maakDagen(tas.start, 3);
+  if (tas.voorbij) return voorbijScherm(el, app);
   bewaarConcept(app);
   const opgeslagen = app.staat().tassen || [];
   const kies = tas.modus === 'kies';
@@ -130,6 +157,8 @@ export default function tasTab(el, app) {
     <div class="rij">${tas.moetMee.map(id => app.item(id)).filter(Boolean).map(i => `<button class="chip aan" data-mm="${esc(i.id)}" type="button">${esc(i.naam)} ×</button>`).join('')}
       <button class="chip" id="kies-mm" type="button">＋ ${kies ? 'stukken kiezen' : 'stuk'}</button>${tas.moetMee.length > 1 ? '<button class="chip" id="wis-mm" type="button">Alles weg</button>' : ''}</div>
     ${tas.moetMee.length ? '<p class="klein" style="margin-top:0">Tik op een stuk om het weg te halen.</p>' : ''}
+    <details class="bijsturen" id="meer-inst"${meerOpen || tas.sfeer.length || tas.schuif || tas.contrast != null || tas.printMix || tas.bord.length ? ' open' : ''}>
+    <summary>Meer instellingen <span class="klein">sfeer, comfy of sjiek, print, inspiratie</span></summary>
     <label class="lab">Sfeer (mag leeg, meer mag ook)</label>
     ${chips('sfeer', Object.entries(SFEREN).map(([k, v]) => [k, v.naam]), tas.sfeer, { meer: true }).replace('class="chips"', 'class="chips wrap"')}
     ${tas.sfeer.length > 1 ? `<div class="chips"><button class="chip${!tas.afwisselen ? ' aan' : ''}" data-afw="0" type="button">Mengen in elke outfit</button><button class="chip${tas.afwisselen ? ' aan' : ''}" data-afw="1" type="button">Per moment afwisselen</button></div>` : ''}
@@ -138,10 +167,12 @@ export default function tasTab(el, app) {
     <div class="chips"><button class="chip${tas.printMix ? ' aan' : ''}" id="printmix" type="button">Print op print</button></div>
     <label class="lab">Inspiratie voor deze reis (mag leeg)</label>
     <div class="rij">${bordHtml(app)}<button class="chip" id="bord" type="button">${tas.bord.length ? 'Aanpassen' : '＋ Kies beelden'}</button></div>
+    </details>
     <button class="knop vol" id="pak" type="button" style="margin-top:14px">${kies ? 'Laat alle outfits zien' : 'Pak mijn tas'}</button>
     <div id="uitkomst" style="margin-top:18px">${melding_ && !tas.uitkomst ? `<p class="klein">${esc(melding_)}</p>` : ''}</div>
     ${opgeslagen.length ? `<h3>Bewaarde tassen</h3><div class="chips wrap">${opgeslagen.slice().reverse().map(t => `<span class="rij" style="gap:2px;flex-wrap:nowrap"><button class="chip" data-tas="${esc(t.id)}" type="button">${esc(t.naam)} · ${esc(t.datum)}</button><button class="chip" data-tasnaam="${esc(t.id)}" type="button" aria-label="${esc(t.naam)} een andere naam geven">✎</button><button class="chip" data-tasweg="${esc(t.id)}" type="button" aria-label="${esc(t.naam)} verwijderen">×</button></span>`).join('')}</div>` : ''}`;
 
+  $('#meer-inst').addEventListener('toggle', e => { meerOpen = e.target.open; });
   // Bestemming en datum ingevuld: het weer komt vanzelf.
   let wacht;
   $('#best').addEventListener('input', e => { tas.bestemming = e.target.value; clearTimeout(wacht); wacht = setTimeout(() => haalWeer(el, app, true), 900); });
@@ -318,6 +349,13 @@ function reken(el, app, daarna, ingepakt = []) {
       if (was && oud.plan[n].moment === p.moment && was.items.every(i => tas.moetMee.includes(i.id) || tas.uitkomst.erbij.includes(i.id) || i.rol === 'tas')) p.outfit = was;
     });
     tas.meer = [];
+    // Nog niets gekozen? Dan kiest de app per moment één outfit, met zo weinig
+    // mogelijk stukken. Twaalf bijna gelijke opties per moment is te veel
+    // kiezen; wisselen kan per moment met "Andere kiezen".
+    if (kies && !tas.uitkomst.plan.some(p => p.outfit)) {
+      const vast = tas.uitkomst.plan.filter(p => !p.extra && p.opties.length);
+      compact(vast).forEach((o, n) => { if (o) vast[n].outfit = o; });
+    }
     // extra outfits die je al koos, blijven erbij
     if (oud) tas.uitkomst.plan.push(...oud.plan.filter(p => p.extra && p.outfit).map(p => ({ ...p, opties: [] })));
     tas.afgevinkt = [];
@@ -840,9 +878,10 @@ function toonKeuze(el, app) {
   };
   plek.innerHTML = `
     <h2>${gekozen.length} van ${u.plan.length} gekozen</h2>
-    <p class="sub">Tik per moment de outfit aan die je wilt. Wat in geen enkele gekozen outfit zit, kan thuisblijven.</p>
-    <div class="rij"><button class="knop" id="compact" type="button">Kies voor mij, zo compact mogelijk</button>
-      ${gekozen.length ? '<button class="knop licht" id="wis" type="button">Opnieuw kiezen</button>' : ''}</div>
+    <p class="sub">${gekozen.length === u.plan.length ? 'Ik koos per moment één outfit, met zo weinig mogelijk stukken. Wil je ergens iets anders? Tik daar op "Andere kiezen".'
+      : 'Tik per moment de outfit aan die je wilt. Wat in geen enkele gekozen outfit zit, kan thuisblijven.'}</p>
+    <div class="rij"><button class="knop${gekozen.length === u.plan.length ? ' licht' : ''}" id="compact" type="button">${gekozen.length ? 'Opnieuw voor me kiezen' : 'Kies voor mij, zo compact mogelijk'}</button>
+      ${gekozen.length ? '<button class="knop licht" id="wis" type="button">Alles zelf kiezen</button>' : ''}</div>
 
     <h3>Per moment</h3>
     ${u.plan.map((p, i) => {

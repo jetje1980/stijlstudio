@@ -100,6 +100,9 @@ async function start() {
     }
   });
   opslag.luister(() => { const el = $('.sync'); if (el) el.textContent = opslag.syncStatus; });
+  // Kwam er bij het opslaan iets van elders bij (je laptop, je stylist)? Dan
+  // het scherm opnieuw, behalve als je net iets open hebt staan.
+  opslag.naSamenvoegen(() => { if (!document.querySelector('.blad-achter')) toon(); });
   window.addEventListener('hashchange', toon);
   toon();
 }

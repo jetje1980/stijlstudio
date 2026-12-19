@@ -39,19 +39,22 @@ const plus = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.t
   const aantal = await p.$$eval('[data-mm]', x => x.length);
   ok(aantal >= 6, 'meerdere stukken gekozen (' + aantal + ')');
 
-  await p.click('#pak'); await p.waitForSelector('[data-kies]', { timeout: 20000 });
+  await p.click('#pak'); await p.waitForSelector('#uitkomst [data-p] .stukken', { timeout: 20000 });
   const momenten = await p.$$eval('#uitkomst [data-p]', x => x.length);
-  const metOpties = await p.$$eval('#uitkomst [data-p]', x => x.filter(k => k.querySelector('[data-kies]')).length);
-  ok(momenten > 0 && metOpties === momenten, `elk moment heeft opties (${metOpties}/${momenten})`);
+  const metOutfit = await p.$$eval('#uitkomst [data-p]', x => x.filter(k => k.querySelector('.stukken')).length);
+  ok(momenten > 0 && metOutfit === momenten, `de app kiest meteen per moment één outfit (${metOutfit}/${momenten})`);
+  ok(/zo weinig mogelijk stukken/.test(await p.textContent('#uitkomst .sub')), 'en zegt dat erbij');
   const regels = await p.$$eval('.stuk-rij', x => x.map(y => y.textContent.replace(/\s+/g, ' ').trim()));
   ok(regels.some(t => /uit je kast erbij/.test(t)), 'schoenen of jas komen uit de kast erbij, en dat staat erbij');
   ok(regels.every(t => /in \d+ outfit|past nergens bij/.test(t)), 'per stuk staat in hoeveel outfits het kan');
-  ok(!(await p.$('.paklijst')), 'nog geen paklijst zolang je niets koos');
+  ok(await p.$('.paklijst li'), 'de paklijst staat er meteen');
 
-  // zelf kiezen
+  // zelf een ander kiezen voor één moment
+  await p.click('[data-los="0"]'); await p.waitForTimeout(150);
+  ok(await p.$('[data-p="0"] [data-kies]') && !(await p.$('[data-p="1"] [data-kies]')), '"Andere kiezen" laat alleen bij dat moment de opties zien');
+  ok(new RegExp(`${momenten - 1} van ${momenten}`).test(await p.textContent('#uitkomst h2')), 'teller telt mee');
   await p.click('[data-p="0"] [data-kies]'); await p.waitForTimeout(150);
-  ok(await p.$('[data-p="0"] .stukken') && /1 van/.test(await p.textContent('#uitkomst h2')), 'gekozen outfit staat er, teller 1');
-  ok(await p.$('.paklijst li'), 'paklijst verschijnt met je keuze');
+  ok(await p.$('[data-p="0"] .stukken') && new RegExp(`${momenten} van ${momenten}`).test(await p.textContent('#uitkomst h2')), 'zelf gekozen outfit staat er');
 
   // compact
   await p.click('#compact'); await p.waitForTimeout(200);

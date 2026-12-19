@@ -70,7 +70,7 @@ const JPG = Buffer.from('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP/////////////////////
   ok(await p.$$eval('.raster .tegel', x => x.length) === voor + 1, 'het nieuwe stuk staat in de kast');
 
   // 3. Spiegelcheck
-  await p.goto('http://127.0.0.1:8769/#outfits'); await p.waitForSelector('#spiegel');
+  await p.goto('http://127.0.0.1:8769/#vandaag'); await p.waitForSelector('#spiegel');
   await p.click('#spiegel');
   await p.setInputFiles('#sf', { name: 'ik.jpg', mimeType: 'image/jpeg', buffer: JPG });
   await p.waitForSelector('#sr .kaart', { timeout: 10000 });
@@ -99,12 +99,14 @@ const JPG = Buffer.from('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP/////////////////////
   ok(/Sabbi/.test(await p.textContent('.blad')) && await p.$$eval('.blad .kaart .stukken', x => x.length) >= 1, 'maak na: je eigen camo-jas en outfits');
 
   // tas met een eigen inspiratiebord
-  await p.goto('http://127.0.0.1:8769/#tas'); await p.waitForSelector('#bord');
+  await p.goto('http://127.0.0.1:8769/#tas'); await p.waitForSelector('#bord', { state: 'attached' });
+  await p.evaluate(() => { document.querySelector('#meer-inst').open = true; });
   await p.click('#bord'); await p.waitForSelector('#bord-r [data-b]');
   await p.click('#bord-r [data-b]'); await p.click('#bord-ok'); await p.waitForTimeout(300);
   ok(await p.$$eval('#bord ~ img, .rij img', x => x.length) >= 1 && JSON.parse(await p.evaluate(() => localStorage.getItem('stijlstudio-v2'))).tasConcept.bord.length === 1, 'tas: inspiratiebord gekozen en bewaard');
 
   // nieuwe screenshots in het tasbord staan er meteen, ook als je de check wegklikt
+  await p.evaluate(() => { const d = document.querySelector('#meer-inst'); if (d) d.open = true; });
   await p.click('#bord'); await p.waitForSelector('#bord-in', { state: 'attached' });
   const voorB = await p.$$eval('#bord-r [data-b]', x => x.length);
   await p.setInputFiles('#bord-in', [{ name: 'b.jpg', mimeType: 'image/jpeg', buffer: JPG }]);
