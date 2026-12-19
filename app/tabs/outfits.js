@@ -1,6 +1,7 @@
 // Outfits: je bewaarde looks, en de maker. In de maker kies je niets vooraf
 // als je dat niet wilt: dan krijg je drie voorstellen in drie verschillende
 // kleurmanieren, en stuur je daarna bij.
+import { planKaart, koppelPlan, planBlad, komendePlannen, heeftPlan, overHoeveel } from './plan.js';
 import { stelVoor, alternatieven, maakOutfit, slotVan, andereKleur, voegStukToe, beoordeel, SFEREN, WENSEN, weerKlasse, geschatteTemp, outfitPastBijWeer } from '../engine.js';
 import { METHODEN, info } from '../kleur.js';
 import { esc, $, $$, collage, foto, blad, melding, chips, stip, tegel, verklein } from '../ui.js';
@@ -24,6 +25,8 @@ export default function outfitsTab(el, app, [sub, arg]) {
     return maker(el, app);
   }
   deel = 'outfits';
+  // #outfits/plan/<id>: meteen dat plan open (vanaf Vandaag)
+  if (sub === 'plan' && arg) { mapFilter = arg; zoek = ''; zichtbaar = 12; }
   lijst(el, app);
 }
 
@@ -71,7 +74,7 @@ function lijst(el, app) {
   const actief = outfits.filter(o => !inArchief(o, alleMappen));
   const archief = outfits.filter(o => inArchief(o, alleMappen));
   const sterren = actief.filter(o => o.ster);
-  const mappen = alleMappen.filter(m => !m.archief && actief.some(o => o.map === m.id));
+  const mappen = alleMappen.filter(m => !m.archief && (heeftPlan(m) || actief.some(o => o.map === m.id)));
   if (mapFilter && !mappen.some(m => m.id === mapFilter)) mapFilter = '';
   const perId = Object.fromEntries(app.kast().map(i => [i.id, i]));
   const klasse = weerInfo ? weerInfo.klasse : weerKlasse(null);
@@ -82,16 +85,20 @@ function lijst(el, app) {
     : w === 'archief' ? archief : mapFilter ? actief.filter(o => o.map === mapFilter)
     : w === 'ster' ? sterren : w === 'weer' ? actief.filter(past) : actief;
   const alles = bron.slice().reverse();
+  const planMap = mapFilter ? alleMappen.find(m => m.id === mapFilter && heeftPlan(m)) : null;
   const zicht = alles.slice(0, zichtbaar);
   const teGaan = actief.filter(o => !o.ster).length;
   // Reismappen die je zelf maakte (board-…) en nog niet in het archief staan.
   const reizen = alleMappen.filter(m => !m.archief && /^board-/.test(m.id) && actief.some(o => o.map === m.id));
   const gedragen = (app.staat().gedragen[vandaagDatum()] || []).map(id => perId[id]).filter(Boolean);
   const leeg = zoek.trim() ? `Niets gevonden voor "${esc(zoek.trim())}".` : w === 'ster' && !mapFilter ? 'Nog geen ⭐-outfits. Tik op "Kies in rondjes van 10".'
-    : w === 'archief' ? 'Je archief is leeg.' : w === 'weer' && !mapFilter ? 'Geen bewaarde outfit past bij dit weer.' : 'Nog geen outfits in deze map.';
+    : planMapLeeg(mapFilter, alleMappen) ? 'Nog geen looks voor dit plan.' : w === 'archief' ? 'Je archief is leeg.' : w === 'weer' && !mapFilter ? 'Geen bewaarde outfit past bij dit weer.' : 'Nog geen outfits in deze map.';
   el.innerHTML = deel === 'vandaag' ? `
     <div class="tab-kop"><div><h1>Vandaag</h1><p class="sub" id="vandaag-weer">${weerInfo ? esc(weerTekst(weerInfo)) : 'Weer ophalen…'}</p></div></div>
     <div class="kaart" id="vandaag">${gedragen.length ? `<p class="klein">Vandaag bijgehouden: ${esc(gedragen.map(i => i.naam).join(', '))}</p>` : ''}<p class="klein">Ik zoek iets voor vandaag…</p></div>
+    ${komendePlannen(app).map(m => `<a class="kaart plan-kaart" href="#outfits/plan/${encodeURIComponent(m.id)}" style="display:block;text-decoration:none;color:inherit;margin-top:12px">
+      <b>${esc(`${m.emoji || ''} ${m.naam}`)}</b> <span class="klein">· ${esc(overHoeveel(m.plan.datum))}</span>
+      <span class="klein" style="display:block">${nogTeDoen(m) ? `Nog ${nogTeDoen(m)} ${nogTeDoen(m) === 1 ? 'ding' : 'dingen'} te regelen · ` : ''}je looks en het plan →</span></a>`).join('')}
     <div class="rij" style="margin-top:12px">
       <button class="knop licht" id="spiegel" type="button">Spiegelcheck</button>
       <a class="knop licht" href="#outfits">Mijn outfits →</a>
@@ -99,6 +106,7 @@ function lijst(el, app) {
     <div class="tab-kop"><div><h1>Outfits</h1><p class="sub">${sterren.length} ⭐ · ${actief.length} in je overzicht${archief.length ? ` · ${archief.length} in je archief` : ''}</p></div></div>
     <div class="rij" style="margin-bottom:12px">
       <a class="knop" href="#outfits/maak">Nieuwe outfit</a>
+      <button class="knop licht" id="nieuw-plan" type="button">＋ Plan</button>
       <button class="knop licht" id="opruimen" type="button">Opruimen</button>
     </div>
     ${reizen.length && !app.staat().reizenGevraagd ? `<div class="kaart" id="reizen-vraag"><b>${reizen.reduce((n, m) => n + actief.filter(o => o.map === m.id).length, 0)} outfits van voorbije reizen</b>
@@ -110,6 +118,7 @@ function lijst(el, app) {
       .map(([k, t]) => `<button class="chip${!mapFilter && !zoek && w === k ? ' aan' : ''}" data-w="${k}" type="button">${t}</button>`).join('')}</div>
     ${w === 'archief' ? alleMappen.filter(m => m.archief).map(m => `<div class="rij" style="align-items:center;margin:4px 0"><span class="klein" style="flex:1">${esc(`${m.emoji || ''} ${m.naam}`)}</span><button class="chip" data-terug-map="${esc(m.id)}" type="button">Haal terug</button></div>`).join('')
       : chips('map', [['', 'Alle gelegenheden']].concat(mappen.map(m => [m.id, `${m.emoji || ''} ${esc(m.naam)}`])), mapFilter)}
+    ${planMap && !zoek.trim() ? planKaart(planMap, bron.length) : ''}
     <div class="outfit-lijst">${zicht.map(o => {
       const its = o.items.map(id => perId[id]).filter(Boolean);
       return `<button class="outfit-tegel" data-o="${esc(o.id)}" type="button">
@@ -145,9 +154,14 @@ function lijst(el, app) {
   if (nee) nee.addEventListener('click', () => { app.bij(s => { s.reizenGevraagd = true; }); opnieuw(); });
   $$('[data-o]', el).forEach(b => b.addEventListener('click', () => toonBewaard(app, b.dataset.o, opnieuw)));
   $('#opruimen').addEventListener('click', () => opruimen(app, () => lijst(el, app)));
+  $('#nieuw-plan').addEventListener('click', () => planBlad(app, null, id => { mapFilter = id; zoek = ''; opnieuw(); }));
+  if (planMap) koppelPlan(el, app, planMap, opnieuw);
   // Het echte weer binnen: de lijst opnieuw, want wat past kan veranderen.
   if (!weerInfo) haalWeer().then(() => { if ($('#opruimen', el)) lijst(el, app); });
 }
+
+const nogTeDoen = m => (m.plan.lijst || []).filter(x => !x.klaar).length;
+const planMapLeeg = (id, mappen) => !!id && mappen.some(m => m.id === id && heeftPlan(m));
 
 function vandaagCtx(app) {
   return { rapport: app.data.rapport, weer: weerInfo ? weerInfo.klasse : weerKlasse(null), geheugen: app.staat().geheugen, seed: vandaagSeed, smaak: huidigeSmaak(app) };
@@ -326,9 +340,18 @@ function toonBewaard(app, id, klaar) {
       <div class="rij" style="margin-top:8px">
         <button class="knop licht" data-a="ster" type="button">${o.ster ? '⭐ Geen favoriet meer' : '⭐ Favoriet'}</button>
         <button class="knop licht" data-a="archief" type="button">${o.archief ? 'Uit je archief' : 'Naar je archief'}</button>
-      </div>`;
+      </div>
+      <label class="lab">Naar map of plan</label>
+      <select class="veld" id="naar-map">${app.mappen().filter(m => !m.archief || m.id === o.map).map(m => `<option value="${esc(m.id)}"${m.id === o.map ? ' selected' : ''}>${esc(`${m.emoji || ''} ${m.naam}`)}</option>`).join('')}${o.map ? '' : '<option value="" selected>(geen map)</option>'}</select>`;
   };
   teken();
+  b.addEventListener('change', e => {
+    if (e.target.id !== 'naar-map' || !e.target.value) return;
+    const naar = e.target.value;
+    app.bij(s => { const x = s.outfits.find(y => y.id === id); if (x) x.map = naar; });
+    o.map = naar; const m = app.mappen().find(x => x.id === naar);
+    melding(`Naar ${m ? m.naam : 'de map'}`);
+  });
   b.addEventListener('click', async e => {
     const st = e.target.closest('[data-slot]');
     if (st) return wissel(app, uit, st.dataset.slot, nieuw => {
