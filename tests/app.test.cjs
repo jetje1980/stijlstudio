@@ -56,7 +56,7 @@ await p.click('[data-chips="niet"] .chip[data-w="rok"]');
 await p.selectOption('[data-doen="1|avond"]','pizzeria');
 await p.selectOption('[data-doen="1|dag"]','anders');await p.fill('[data-doen-tekst="1|dag"]','hardloopwedstrijd');await p.press('[data-doen-tekst="1|dag"]','Tab');await p.waitForTimeout(200);
 console.log('herkend:',await p.$eval('.doen input + .klein',x=>x.textContent));
-await p.click('[data-chips="sfeer"] .chip[data-w="cosy"]');await p.click('[data-chips="sfeer"] .chip[data-w="street"]');
+await p.click('#meer-inst summary');await p.click('[data-chips="sfeer"] .chip[data-w="cosy"]');await p.click('[data-chips="sfeer"] .chip[data-w="street"]');
 await p.click('[data-afw="1"]');await p.fill('[data-temp="0"]','12');await p.fill('[data-temp="1"]','13');await p.fill('[data-temp="2"]','11');
 await p.click('#pak');await p.waitForSelector('.paklijst li',{timeout:20000});
 await p.click('[data-kleur="0"]');await p.waitForSelector('.blad [data-k]');await p.click('.blad [data-k="rood"]');await p.waitForTimeout(300);

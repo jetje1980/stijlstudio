@@ -89,8 +89,18 @@ const plus = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.t
 
   // een reis in het verleden schuift op naar vandaag
   await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('stijlstudio-v2')); s.tasConcept.start = '2020-01-01'; localStorage.setItem('stijlstudio-v2', JSON.stringify(s)); });
-  await p.goto('about:blank'); await p.goto(url); await p.waitForSelector('#pak');
-  ok(await p.inputValue('#start') === plus(0), 'datum in het verleden wordt vandaag');
+  await p.goto('about:blank'); await p.goto(url); await p.waitForSelector('#voorbij');
+  ok(/voorbij/.test(await p.textContent('#voorbij')) && !(await p.$('#pak')), 'een voorbije reis schuift niet stil op: de app vraagt het');
+  await p.click('#opnieuw-tas'); await p.waitForSelector('#pak');
+  ok(await p.inputValue('#start') === plus(0), '"Deze opnieuw": de reis begint vandaag');
+  const mmOud = await p.$$eval('[data-mm]', x => x.length);
+  // en "Nieuwe tas" begint leeg
+  await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('stijlstudio-v2')); s.tasConcept.start = '2020-01-01'; localStorage.setItem('stijlstudio-v2', JSON.stringify(s)); });
+  await p.goto('about:blank'); await p.goto(url); await p.waitForSelector('#nieuwe-tas');
+  await p.click('#nieuwe-tas'); await p.waitForSelector('#pak');
+  ok(await p.inputValue('#best') === '' && await p.$$eval('[data-mm]', x => x.length) === 0 && await p.inputValue('#start') === plus(0), `"Nieuwe tas" begint leeg, vanaf vandaag (had ${mmOud} stukken)`);
+  // extra instellingen staan ingeklapt
+  ok(!(await p.$eval('#meer-inst', x => x.open)), 'sfeer, schuifjes en inspiratie staan onder "Meer instellingen", dicht');
   ok(!errs.length, 'geen fouten ' + errs.join(' '));
   await b.close(); server.close(); process.exit(fout ? 1 : 0);
 })().catch(e => { console.error(e); server.close(); process.exit(1); });
