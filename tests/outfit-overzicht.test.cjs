@@ -56,8 +56,39 @@ const ok = (c, t) => { c ? goed++ : fout++; console.log((c ? '✓ ' : '✗ ') + 
   await p.fill('#zoek-outfit', ''); await p.waitForTimeout(300);
   ok(await tegels() === 2, 'zoekveld leeg: weer je ⭐-outfits');
   ok(await p.$$eval('[data-chips="map"] .chip', x => x.length) > 1, 'gelegenheden (mappen) staan er altijd als knopjes');
+  // een plan maken: feest met datum, link, notitie en een lijstje
+  const over = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+  await p.click('#nieuw-plan'); await p.waitForSelector('#pl-naam');
+  await p.fill('#pl-naam', 'Themafeest Winterspelen'); await p.fill('#pl-emoji', '🏅'); await p.fill('#pl-datum', over(12));
+  await p.fill('#pl-link', 'javascript:alert(1)'); await p.click('#pl-ok'); await p.waitForTimeout(200);
+  ok(await p.$('#pl-naam'), 'een link die niet met https:// begint, wordt geweigerd');
+  await p.fill('#pl-link', 'https://claude.ai/artifact/voorbeeld');
+  await p.fill('#pl-notitie', 'Families strijden om medailles, vuurwerk is het olympisch vuur.');
+  await p.fill('#pl-lijst', 'Chocolade medailles\nSchmink in de ringkleuren');
+  await p.click('#pl-ok'); await p.waitForSelector('#plan-kaart');
+  const kaart = await p.textContent('#plan-kaart');
+  ok(/Themafeest Winterspelen/.test(kaart) && /over 12 dagen/.test(kaart) && /0 van 2 klaar/.test(kaart), 'het plan staat er, met datum en lijstje');
+  ok(await p.$eval('#plan-kaart a', x => x.href) === 'https://claude.ai/artifact/voorbeeld', 'met de link naar het hele plan');
+  ok(/Nog geen looks voor dit plan/.test(await p.textContent('.outfit-lijst')), 'nog zonder looks');
+  await p.click('[data-plan-punt]'); await p.waitForTimeout(200);
+  ok(/1 van 2 klaar/.test(await p.textContent('#plan-kaart')), 'afvinken werkt');
+  // een outfit naar het plan
+  await p.click('[data-weergave] .chip[data-w="ster"]'); await p.waitForTimeout(300);
+  await p.click('.outfit-tegel'); await p.waitForSelector('#naar-map');
+  const planId = await p.$eval('#naar-map', s => [...s.options].find(o => /Winterspelen/.test(o.textContent)).value);
+  await p.selectOption('#naar-map', planId); await p.waitForTimeout(200);
+  await p.click('.blad-dicht'); await p.waitForTimeout(300);
+  await p.click(`[data-chips="map"] .chip[data-w="${planId}"]`); await p.waitForSelector('#plan-kaart');
+  ok(await tegels() === 1 && /1 look hieronder/.test(await p.textContent('#plan-kaart')), 'de outfit staat nu bij het plan');
+  // Vandaag laat zien wat eraan komt
+  await p.click('.tabs a[data-tab="vandaag"]'); await p.waitForSelector('a.plan-kaart');
+  ok(/Winterspelen/.test(await p.textContent('a.plan-kaart')) && /Nog 1 ding te regelen/.test(await p.textContent('a.plan-kaart')), 'Vandaag: het plan komt eraan, met wat nog moet');
+  await p.click('a.plan-kaart'); await p.waitForSelector('#plan-kaart');
+  ok(true, 'vanaf Vandaag meteen naar het plan');
+  await p.click('[data-weergave] .chip[data-w="ster"]'); await p.waitForTimeout(300);
+
   // blijft na herladen
-  await p.reload(); await p.waitForSelector('.outfit-tegel', { timeout: 15000 }); await p.waitForTimeout(500);
+  await p.goto('http://127.0.0.1:8767/#outfits'); await p.reload(); await p.waitForSelector('.outfit-tegel', { timeout: 15000 }); await p.waitForTimeout(500);
   ok(/^2 ⭐/.test(await sub()) && await tegels() === 2, 'na opnieuw openen nog steeds 2 ⭐');
   ok(!errs.length, 'geen fouten ' + errs.join(' | '));
   console.log(`\n${goed} goed, ${fout} fout`);
