@@ -862,7 +862,8 @@ function toonKeuze(el, app) {
     <p class="klein" style="margin-top:0">Hoeveel outfits er met elk stuk kunnen. Weinig? Dan is het een kandidaat om thuis te laten.</p>
     <div>${u.stukken.map(x => `<div class="stuk-rij">${x.item.foto ? `<img src="${esc(foto(x.item.foto, 120))}" alt="">` : `<span class="leeg">${stip(x.item.kleur[0], 20)}</span>`}
       <span>${esc(x.item.naam)}${x.erbij ? ' <span class="klein">· uit je kast erbij</span>' : ''}</span>
-      <span class="keer">${x.kan ? `in ${x.kan} outfit${x.kan > 1 ? 's' : ''}` : 'past nergens bij'}</span></div>`).join('')}</div>
+      <span class="keer">${x.kan ? `in ${x.kan} outfit${x.kan > 1 ? 's' : ''}` : 'past nergens bij'}</span></div>
+      ${!x.kan && x.waarom ? `<p class="klein" style="margin:-2px 0 8px 58px">Waarom: ${esc(x.waarom)}</p>` : ''}`).join('')}</div>
 
     ${gekozen.length ? `<div class="moment-kop"><h3>Paklijst</h3><span class="klein" id="ingepakt">${k.filter(x => tas.afgevinkt.includes(x.item.id)).length} van ${k.length} ingepakt</span></div>
     <ul class="paklijst klikbaar">${k.map(x => `<li><input type="checkbox" data-v="${esc(x.item.id)}"${tas.afgevinkt.includes(x.item.id) ? ' checked' : ''} aria-label="${esc(x.item.naam)} ingepakt">

@@ -23,8 +23,17 @@ export default function outfitsTab(el, app, [sub, arg]) {
     if (arg && !keuze.anker.includes(arg)) { keuze.anker = [arg]; keuze.seed = 0; }
     return maker(el, app);
   }
+  deel = 'outfits';
   lijst(el, app);
 }
+
+// Vandaag en je outfits zijn twee knoppen in de onderbalk: onder "Vandaag"
+// stonden je outfits onder het dagvoorstel, en daar vond Jet ze niet.
+export function vandaagTab(el, app) {
+  deel = 'vandaag';
+  lijst(el, app);
+}
+let deel = 'vandaag';
 
 // ── Het overzicht ───────────────────────────────────────────────────────────
 // Bovenaan de vraag waarvoor je de app meestal opent: wat trek ik vandaag aan?
@@ -37,7 +46,22 @@ let mapFilter = '';
 // je er nog geen hebt: wat bij het weer van nu past. Voorbije reizen en wat
 // je archiveert staan apart, en zijn met één tik terug te halen.
 // Kies je een map (een reis), dan zie je die helemaal: die koos je bewust.
-let weergave = null, zichtbaar = 12;
+let weergave = null, zichtbaar = 12, zoek = '';
+// Zoeken op woord: de naam van de outfit, de map (gelegenheid of reis), de
+// stukken erin (naam, soort, kleur, print, stof) en wat de stylist erbij zei.
+// Zo vind je "stippenjurk", "kerst", "bruin" of "cosy" terug.
+const zonderAccent = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+export function zoekTekst(o, perId, mappen) {
+  const map = mappen.find(m => m.id === o.map);
+  const its = (o.items || []).map(id => perId[id]).filter(Boolean);
+  return zonderAccent([o.naam, map && map.naam, o.notitie, o.waarom, METHODEN[o.methode]?.naam, o.sfeer,
+    ...its.flatMap(i => [i.naam, i.soort, ...(i.kleur || []), i.print, i.textuur, i.materiaal])].filter(Boolean).join(' '));
+}
+export function zoekOutfits(outfits, woorden, perId, mappen) {
+  const delen = zonderAccent(woorden).split(/\s+/).filter(Boolean);
+  if (!delen.length) return outfits;
+  return outfits.filter(o => { const t = zoekTekst(o, perId, mappen); return delen.every(d => t.includes(d)); });
+}
 export const inArchief = (o, mappen) => !!o.archief || mappen.some(m => m.archief && m.id === o.map);
 let vandaagSeed = 0, vandaagOutfit = null, vandaagSleutel = '';
 const vandaagDatum = () => new Date().toISOString().slice(0, 10);
@@ -53,7 +77,9 @@ function lijst(el, app) {
   const klasse = weerInfo ? weerInfo.klasse : weerKlasse(null);
   const w = weergave || (sterren.length ? 'ster' : 'weer');
   const past = o => outfitPastBijWeer(o.items.map(id => perId[id]).filter(Boolean), klasse);
-  const bron = w === 'archief' ? archief : mapFilter ? actief.filter(o => o.map === mapFilter)
+  // Zoek je, dan zoek je overal: ook in je archief (dat staat er dan bij).
+  const bron = zoek.trim() ? zoekOutfits(mapFilter ? outfits.filter(o => o.map === mapFilter) : actief.concat(archief), zoek, perId, alleMappen)
+    : w === 'archief' ? archief : mapFilter ? actief.filter(o => o.map === mapFilter)
     : w === 'ster' ? sterren : w === 'weer' ? actief.filter(past) : actief;
   const alles = bron.slice().reverse();
   const zicht = alles.slice(0, zichtbaar);
@@ -61,35 +87,51 @@ function lijst(el, app) {
   // Reismappen die je zelf maakte (board-…) en nog niet in het archief staan.
   const reizen = alleMappen.filter(m => !m.archief && /^board-/.test(m.id) && actief.some(o => o.map === m.id));
   const gedragen = (app.staat().gedragen[vandaagDatum()] || []).map(id => perId[id]).filter(Boolean);
-  const leeg = w === 'ster' && !mapFilter ? 'Nog geen ⭐-outfits. Tik op "Kies in rondjes van 10".'
+  const leeg = zoek.trim() ? `Niets gevonden voor "${esc(zoek.trim())}".` : w === 'ster' && !mapFilter ? 'Nog geen ⭐-outfits. Tik op "Kies in rondjes van 10".'
     : w === 'archief' ? 'Je archief is leeg.' : w === 'weer' && !mapFilter ? 'Geen bewaarde outfit past bij dit weer.' : 'Nog geen outfits in deze map.';
-  el.innerHTML = `
+  el.innerHTML = deel === 'vandaag' ? `
     <div class="tab-kop"><div><h1>Vandaag</h1><p class="sub" id="vandaag-weer">${weerInfo ? esc(weerTekst(weerInfo)) : 'Weer ophalen…'}</p></div></div>
     <div class="kaart" id="vandaag">${gedragen.length ? `<p class="klein">Vandaag bijgehouden: ${esc(gedragen.map(i => i.naam).join(', '))}</p>` : ''}<p class="klein">Ik zoek iets voor vandaag…</p></div>
-    <div class="tab-kop" style="margin-top:22px"><div><h2 style="margin:0">Outfits</h2><p class="sub">${sterren.length} ⭐ · ${actief.length} in je overzicht${archief.length ? ` · ${archief.length} in je archief` : ''}</p></div></div>
+    <div class="rij" style="margin-top:12px">
+      <button class="knop licht" id="spiegel" type="button">Spiegelcheck</button>
+      <a class="knop licht" href="#outfits">Mijn outfits →</a>
+    </div>` : `
+    <div class="tab-kop"><div><h1>Outfits</h1><p class="sub">${sterren.length} ⭐ · ${actief.length} in je overzicht${archief.length ? ` · ${archief.length} in je archief` : ''}</p></div></div>
     <div class="rij" style="margin-bottom:12px">
       <a class="knop" href="#outfits/maak">Nieuwe outfit</a>
-      <button class="knop licht" id="spiegel" type="button">Spiegelcheck</button>
       <button class="knop licht" id="opruimen" type="button">Opruimen</button>
     </div>
     ${reizen.length && !app.staat().reizenGevraagd ? `<div class="kaart" id="reizen-vraag"><b>${reizen.reduce((n, m) => n + actief.filter(o => o.map === m.id).length, 0)} outfits van voorbije reizen</b>
       <p class="klein" style="margin:4px 0 8px">${esc(reizen.map(m => m.naam).join(', '))}. Naar je archief? Ze blijven bewaard.</p>
       <div class="rij"><button class="knop" id="reizen-ja" type="button">Kies welke</button><button class="knop licht" id="reizen-nee" type="button">Nee, laat staan</button></div></div>` : ''}
     ${teGaan ? `<button class="knop vol" id="rondje" type="button" style="margin-bottom:10px">⭐ Kies in rondjes van 10 (nog ${teGaan})</button>` : ''}
+    <input class="veld" id="zoek-outfit" type="search" placeholder="Zoek: stippenjurk, kerst, bruin, trui…" value="${esc(zoek)}" autocomplete="off" style="margin-bottom:8px">
     <div class="chips" data-weergave>${[['ster', `⭐ Mijn outfits (${sterren.length})`], ['weer', 'Past bij dit weer'], ['alles', 'Alles'], ['archief', `🗄 Archief (${archief.length})`]]
-      .map(([k, t]) => `<button class="chip${!mapFilter && w === k ? ' aan' : ''}" data-w="${k}" type="button">${t}</button>`).join('')}</div>
+      .map(([k, t]) => `<button class="chip${!mapFilter && !zoek && w === k ? ' aan' : ''}" data-w="${k}" type="button">${t}</button>`).join('')}</div>
     ${w === 'archief' ? alleMappen.filter(m => m.archief).map(m => `<div class="rij" style="align-items:center;margin:4px 0"><span class="klein" style="flex:1">${esc(`${m.emoji || ''} ${m.naam}`)}</span><button class="chip" data-terug-map="${esc(m.id)}" type="button">Haal terug</button></div>`).join('')
-      : !(w === 'alles' || mapFilter) ? '' : chips('map', [['', 'Alle mappen']].concat(mappen.map(m => [m.id, `${m.emoji || ''} ${esc(m.naam)}`])), mapFilter)}
+      : chips('map', [['', 'Alle gelegenheden']].concat(mappen.map(m => [m.id, `${m.emoji || ''} ${esc(m.naam)}`])), mapFilter)}
     <div class="outfit-lijst">${zicht.map(o => {
       const its = o.items.map(id => perId[id]).filter(Boolean);
       return `<button class="outfit-tegel" data-o="${esc(o.id)}" type="button">
         ${o.afbeelding ? `<img src="${esc(foto(o.afbeelding, 400))}" alt="" style="border-radius:10px;aspect-ratio:4/5;object-fit:cover;width:100%">` : collage(its)}
-        <b>${o.ster ? '⭐ ' : ''}${esc(o.naam)}</b>${o.methode ? `<span class="label-manier">${esc(METHODEN[o.methode]?.naam || '')}</span>` : ''}</button>`;
+        <b>${o.ster ? '⭐ ' : ''}${zoek && inArchief(o, alleMappen) ? '🗄 ' : ''}${esc(o.naam)}</b>${o.methode ? `<span class="label-manier">${esc(METHODEN[o.methode]?.naam || '')}</span>` : ''}</button>`;
     }).join('') || `<p class="leeg-melding">${leeg}</p>`}</div>
     ${alles.length > zicht.length ? `<button class="knop licht vol" id="meer-outfits" type="button" style="margin-top:12px">Laat er meer zien (nog ${alles.length - zicht.length})</button>` : ''}`;
   const opnieuw = () => lijst(el, app);
+  if (deel === 'vandaag') {
+    $('#spiegel').addEventListener('click', () => spiegel(app));
+    if (!weerInfo) haalWeer().then(() => { if ($('#vandaag', el)) { vandaagOutfit = null; lijst(el, app); } });
+    setTimeout(() => vandaag(el, app), 30);
+    return;
+  }
   $$('[data-chips="map"] .chip', el).forEach(b => b.addEventListener('click', () => { mapFilter = b.dataset.w; zichtbaar = 12; opnieuw(); }));
-  $$('[data-weergave] .chip', el).forEach(b => b.addEventListener('click', () => { weergave = b.dataset.w; mapFilter = ''; zichtbaar = 12; opnieuw(); }));
+  $$('[data-weergave] .chip', el).forEach(b => b.addEventListener('click', () => { weergave = b.dataset.w; mapFilter = ''; zoek = ''; zichtbaar = 12; opnieuw(); }));
+  // Zoeken terwijl je typt; de cursor blijft in het veld staan.
+  const veld = $('#zoek-outfit', el);
+  if (veld) veld.addEventListener('input', () => {
+    zoek = veld.value; zichtbaar = 12; opnieuw();
+    const n = $('#zoek-outfit', el); n.focus(); n.setSelectionRange(n.value.length, n.value.length);
+  });
   $$('[data-terug-map]', el).forEach(b => b.addEventListener('click', () => {
     app.bij(s => { const m = s.mappen.find(x => x.id === b.dataset.terugMap); if (m) delete m.archief; });
     melding('Terug in je overzicht'); opnieuw();
@@ -102,11 +144,9 @@ function lijst(el, app) {
   if (ja) ja.addEventListener('click', () => reizenArchiveren(app, opnieuw));
   if (nee) nee.addEventListener('click', () => { app.bij(s => { s.reizenGevraagd = true; }); opnieuw(); });
   $$('[data-o]', el).forEach(b => b.addEventListener('click', () => toonBewaard(app, b.dataset.o, opnieuw)));
-  $('#spiegel').addEventListener('click', () => spiegel(app));
   $('#opruimen').addEventListener('click', () => opruimen(app, () => lijst(el, app)));
   // Het echte weer binnen: de lijst opnieuw, want wat past kan veranderen.
-  if (!weerInfo) haalWeer().then(() => { if ($('#vandaag', el)) { vandaagOutfit = null; lijst(el, app); } });
-  setTimeout(() => vandaag(el, app), 30);
+  if (!weerInfo) haalWeer().then(() => { if ($('#opruimen', el)) lijst(el, app); });
 }
 
 function vandaagCtx(app) {

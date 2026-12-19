@@ -1282,6 +1282,10 @@ export function uitSelectie(kast, opties) {
   const sferen = sfeerLijst(sfeer);
   // Sportspullen apart: een hardloopjack hoort niet bij het diner.
   let erbij = [], sportErbij = [];
+  // Alle outfits die kunnen, niet alleen de twaalf die je per moment ziet:
+  // anders heet een trui "past nergens bij" terwijl hij er alleen net buiten viel.
+  const alle = new Map();
+  let eersteCtx = null;
   const plan = mom.map((m, n) => {
     const { mctx, act } = momentCtx(m, n, ctx, sferen);
     // wat eerder al uit de kast kwam, mag hier ook weer
@@ -1307,6 +1311,8 @@ export function uitSelectie(kast, opties) {
     }
     const gezien = new Set(os.map(sleutel));
     for (const v of varianten) if (!gezien.has(sleutel(v))) { gezien.add(sleutel(v)); os.push(v); }
+    for (const o of os) alle.set(sleutel(o), o);
+    if (!eersteCtx && !mctx.sport) eersteCtx = mctx;
     // jouw eigen stukken eerst; iets uit de kast alleen als het echt beter is
     const eigen = new Set(selectie);
     const straf = o => o.items.filter(i => !eigen.has(i) && i.rol !== 'tas').length * 2;
@@ -1316,14 +1322,42 @@ export function uitSelectie(kast, opties) {
   erbij = erbij.concat(sportErbij.filter(i => !erbij.includes(i)));
   // Per stuk: in hoeveel verschillende outfits kan het? Wat in weinig zit,
   // is de eerste kandidaat om thuis te laten.
-  const uniek = new Map();
-  for (const p of plan) for (const o of p.opties) uniek.set(sleutel(o), o);
   const tel = new Map(selectie.map(i => [i.id, 0]));
-  for (const o of uniek.values()) for (const i of o.items) tel.set(i.id, (tel.get(i.id) || 0) + 1);
+  for (const o of alle.values()) for (const i of o.items) tel.set(i.id, (tel.get(i.id) || 0) + 1);
+  const koffer = selectie.concat(erbij);
   return {
     keuze: true, plan, erbij: erbij.map(i => i.id), ookMee: ookMee(kast, mom, moetMee, uitsluiten),
-    stukken: selectie.concat(erbij).map(i => ({ item: i, kan: tel.get(i.id) || 0, erbij: erbij.includes(i) })).sort((a, b) => b.kan - a.kan),
+    stukken: koffer.map(i => {
+      const kan = tel.get(i.id) || 0;
+      // Past het nergens bij, zeg dan ook waarom: dan weet je wat je kunt doen.
+      const waarom = !kan && eersteCtx && ROLLEN_KLEDING.concat(['schoen']).includes(i.rol) ? waaromNergens(i, koffer, eersteCtx) : null;
+      return { item: i, kan, erbij: erbij.includes(i), waarom };
+    }).sort((a, b) => b.kan - a.kan),
   };
+}
+
+// Waarom kan een stuk met niets uit je tas? Probeer het met elk ander stuk en
+// noem de regel die het vaakst in de weg zit (twee prints, wijd op wijd, …).
+export function waaromNergens(item, koffer, ctx) {
+  if (!pastBijWeer(item, ctx.weer || 'mild')) return 'te luchtig of te warm voor dit weer';
+  const pk = pools(koffer.filter(i => i !== item), { ...ctx, uitsluiten: [] });
+  const rol = item.rol === 'laag' ? 'boven' : item.rol;
+  const lijven = rol === 'boven' ? pk.onder.map(o => ({ boven: item, onder: o }))
+    : rol === 'onder' ? pk.boven.map(b => ({ boven: b, onder: item }))
+    : rol === 'heel' ? [{ heel: item }]
+    : pk.boven.flatMap(b => pk.onder.map(o => ({ boven: b, onder: o }))).concat(pk.heel.map(h => ({ heel: h })));
+  if (!lijven.length) return rol === 'boven' ? 'er zit geen broek of rok in je tas om het mee te dragen'
+    : rol === 'onder' ? 'er zit geen bovenstuk in je tas om het mee te dragen' : 'er zit nog geen outfit in je tas om het onder te dragen';
+  const jassen = rol === 'jas' ? [item] : pk.jas.length ? pk.jas : [null];
+  const schoenen = rol === 'schoen' ? [item] : pk.schoen.length ? pk.schoen : [null];
+  const tellen = new Map();
+  for (const l of lijven.slice(0, 12)) for (const j of jassen.slice(0, 3)) for (const sch of schoenen.slice(0, 3)) {
+    const o = maakOutfit({ ...l, jas: j, schoen: sch }, ctx);
+    if (o.check.ok) continue;
+    for (const pr of o.check.problemen || []) if (!pr.zacht && pr.tekst) tellen.set(pr.tekst, (tellen.get(pr.tekst) || 0) + 1);
+  }
+  const top = [...tellen.entries()].sort((a, b) => b[1] - a[1])[0];
+  return top ? top[0] : 'het scoort steeds lager dan de rest, maar kan wel';
 }
 
 // Elke jas en elk paar schoenen dat je klaarlegde, komt in de eerste vier
