@@ -4,11 +4,11 @@ import { zetRapport } from './ai.js';
 import * as opslag from './opslag.js';
 import { $, $$ } from './ui.js';
 import kastTab from './tabs/kast.js';
-import outfitsTab from './tabs/outfits.js';
+import outfitsTab, { vandaagTab } from './tabs/outfits.js';
 import tasTab from './tabs/tas.js';
 import stijlTab from './tabs/stijl.js';
 
-const TABS = { kast: kastTab, outfits: outfitsTab, tas: tasTab, stijl: stijlTab };
+const TABS = { vandaag: vandaagTab, kast: kastTab, outfits: outfitsTab, tas: tasTab, stijl: stijlTab };
 
 export const app = {
   data: {},
@@ -106,9 +106,9 @@ async function start() {
 
 let huidig = null;
 function toon() {
-  // De app opent bij Outfits, met bovenaan het voorstel voor vandaag.
-  const [tab, ...rest] = (location.hash.slice(1) || 'outfits').split('/');
-  const t = TABS[tab] ? tab : 'outfits';
+  // De app opent bij Vandaag: het voorstel voor vandaag.
+  const [tab, ...rest] = (location.hash.slice(1) || 'vandaag').split('/');
+  const t = TABS[tab] ? tab : 'vandaag';
   $$('.tabs a').forEach(a => a.classList.toggle('aan', a.dataset.tab === t));
   const scherm = $('#scherm');
   // Een open venster hoort bij het vorige scherm: weg ermee, zonder het

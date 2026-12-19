@@ -48,7 +48,8 @@ const grofWoord = i => /chun?c?ky|platform|plateau|lug|tractor|grof|dad|hiking|w
   .test(`${i.naam || ''} ${i.beschrijving || ''}`);
 const puntWoord = i => /punt|spits|pointed|slingback|pump|stiletto|kitten|amandel|almond/i
   .test(`${i.naam || ''} ${i.beschrijving || ''}`);
-const enkelWoord = i => /enkel|ankle|bootie|chelsea|veterlaars|laarsje/i
+// "mini": een UGG (Ultra) Mini komt tot net boven je enkel.
+const enkelWoord = i => /enkel|ankle|bootie|chelsea|veterlaars|laarsje|\bmini\b/i
   .test(`${i.naam || ''} ${i.beschrijving || ''}`);
 const hoogWoord = i => /knie|knee|overknee|hoge schacht|lange laars|kuithoog/i
   .test(`${i.naam || ''} ${i.beschrijving || ''}`);
