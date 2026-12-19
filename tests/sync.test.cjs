@@ -226,6 +226,62 @@ async function nieuweApp(b, poort, lokaal) {
     await p.close();
   }
 
+  // 8. De app staat open, en ondertussen zet je stylist iets in de opslag.
+  //    Daarna tik je zelf iets aan. Vroeger overschreef je telefoon dan wat de
+  //    stylist erin zette; nu voegt hij het samen.
+  {
+    const t = 1766000000000;
+    const begin = staat(5, t, { outfits: [{ id: 'oud', naam: 'Oud', items: [] }, { id: 'weg-ermee', naam: 'Mag weg', items: [] }] });
+    const poort = maakPoort(begin);
+    const { p, errs } = await nieuweApp(b, poort, { staat: begin, ww: 'ww' });
+    await p.waitForTimeout(1500);
+    // de stylist (andere kant) voegt een outfit toe en zet een maat bij een stuk
+    const daar = JSON.parse(poort.waarde);
+    daar.outfits.push({ id: 'van-stylist', naam: 'Kerstlook', items: ['it-1'] });
+    daar.items['it-2'] = { nagekeken: true, maat: 'M' };
+    daar.bijgewerkt = t + 5000;
+    poort.waarde = JSON.stringify(daar);
+    // jij, op je telefoon die nog open stond: een outfit erbij en een weg
+    await p.evaluate(async () => {
+      const o = await import('/app/opslag.js');
+      o.bij(s => { s.outfits.push({ id: 'van-telefoon', naam: 'Mijn look', items: [] }); s.outfits = s.outfits.filter(x => x.id !== 'weg-ermee'); });
+    });
+    await p.waitForTimeout(2800);
+    const nu = JSON.parse(poort.waarde);
+    const ids = nu.outfits.map(o => o.id);
+    ok(ids.includes('van-stylist'), 'de outfit van de stylist blijft staan', ids.join(','));
+    ok(ids.includes('van-telefoon'), 'jouw nieuwe outfit staat er ook', ids.join(','));
+    ok(!ids.includes('weg-ermee'), 'wat jij weghaalde blijft weg', ids.join(','));
+    ok(nu.items['it-2'] && nu.items['it-2'].maat === 'M', 'de maat van de stylist is er nog');
+    const lokaal = await p.evaluate(() => JSON.parse(localStorage.getItem('stijlstudio-v2')).outfits.map(o => o.id));
+    ok(lokaal.includes('van-stylist'), 'en je telefoon heeft hem nu ook', lokaal.join(','));
+    // Bij de volgende keer opstarten: online is gelijk aan wat de telefoon
+    // laatst schreef, dus gewoon gesynchroniseerd.
+    await p.reload(); await p.waitForTimeout(1500);
+    const sy = await p.evaluate(async () => (await import('/app/opslag.js')).syncStatus);
+    ok(sy === 'gesynchroniseerd', 'na opnieuw openen gewoon gesynchroniseerd', sy);
+    ok(!errs.length, 'geen fouten', errs.join(' | '));
+    await p.close();
+  }
+
+  // 9. Telefoon een tijd dicht geweest met een wijziging die nog niet online
+  //    stond, en intussen veranderde de opslag: bij opstarten samenvoegen.
+  {
+    const t = 1767000000000;
+    const begin = staat(5, t, { outfits: [{ id: 'a', naam: 'A', items: [] }] });
+    const hier = JSON.parse(begin); hier.outfits.push({ id: 'hier', naam: 'Hier', items: [] }); hier.bijgewerkt = t + 1000;
+    const daar = JSON.parse(begin); daar.outfits.push({ id: 'daar', naam: 'Daar', items: [] }); daar.bijgewerkt = t + 2000;
+    const poort = maakPoort(JSON.stringify(daar));
+    const p = await b.newPage({ viewport: { width: 390, height: 844 } });
+    await p.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
+    await p.route(/functions\/v1\/griette-prive/, poort.route);
+    await p.addInitScript(([h, bs]) => { if (!sessionStorage.getItem('gezet')) { localStorage.setItem('stijlstudio-v2', h); localStorage.setItem('stijlstudio-v2-basis', bs); localStorage.setItem('stijlstudio-wachtwoord', 'ww'); sessionStorage.setItem('gezet', '1'); } }, [JSON.stringify(hier), begin]);
+    await p.goto('http://127.0.0.1:8771/#kast'); await p.waitForTimeout(2500);
+    const ids = JSON.parse(poort.waarde).outfits.map(o => o.id);
+    ok(ids.includes('hier') && ids.includes('daar') && ids.includes('a'), 'bij opstarten allebei de kanten bewaard', ids.join(','));
+    await p.close();
+  }
+
   await b.close();
   server.close();
   console.log(fout ? '\n' + fout + ' fout' : '\nalles goed');

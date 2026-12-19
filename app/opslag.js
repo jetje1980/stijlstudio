@@ -4,9 +4,20 @@
 
 import { BASIS, SLEUTEL as PUBLIEK, token, ingelogd, start as startInloggen,
          stuurLink, verifieerCode, uitloggen, wie, haalGebruiker } from './inloggen.js';
+import { samenvoegen, gelijk } from './samenvoegen.js';
 export { stuurLink, verifieerCode, uitloggen, wie, haalGebruiker, ingelogd };
 
 const SLEUTEL = 'stijlstudio-v2';
+// Wat er online stond toen dit toestel het laatst keek of schreef. Daarmee zie
+// je wat er sindsdien elders veranderde (op je laptop, of door je stylist), en
+// voeg je dat samen in plaats van het te overschrijven.
+const BASIS_SLEUTEL = SLEUTEL + '-basis';
+let basis = null;
+function zetBasis(b) {
+  basis = b ? JSON.parse(JSON.stringify(b)) : null;
+  try { b ? localStorage.setItem(BASIS_SLEUTEL, JSON.stringify(b)) : localStorage.removeItem(BASIS_SLEUTEL); } catch (e) {}
+}
+function bewaarLokaal() { try { localStorage.setItem(SLEUTEL, JSON.stringify(staat)); } catch (e) {} }
 // Ingelogd? Dan praat de app rechtstreeks met de tabel, met jouw eigen token.
 // Row level security laat je dan alleen je eigen rijen zien. Dat is de weg
 // zonder wachtwoord.
@@ -112,6 +123,7 @@ export async function laad() {
   try {
     const lokaal = JSON.parse(localStorage.getItem(SLEUTEL) || 'null');
     if (lokaal) staat = { ...leeg(), ...lokaal };
+    basis = JSON.parse(localStorage.getItem(BASIS_SLEUTEL) || 'null');
   } catch (e) { /* lege of geblokkeerde opslag: verder met leeg */ }
   // Net teruggekomen van een inloglink? Die wordt hier opgevangen.
   const link = startInloggen();
@@ -124,9 +136,26 @@ export async function laad() {
     const d = (await viaLogin('lees')) || (await poort('lees'));
     const ver = d.value && JSON.parse(d.value);
     opslagKant = { tel: telStaat(ver), staat: ver };
-    if (ver && ver.bijgewerkt > (staat.bijgewerkt || 0)) {
+    const hierVeranderd = !basis || !gelijk(staat, basis);
+    if (ver && basis && hierVeranderd && !gelijk(ver, basis)) {
+      // Allebei iets veranderd sinds dit toestel het laatst keek: samenvoegen,
+      // en het resultaat meteen weer online zetten.
+      staat = { ...leeg(), ...samenvoegen(basis, staat, ver), bijgewerkt: Date.now() };
+      bewaarLokaal();
+      zetBasis(ver);
+      mogenDuwen = true;
+      syncStatus = 'samengevoegd';
+      clearTimeout(wachtrij);
+      wachtrij = setTimeout(stuurNaarSupabase, 300);
+    } else if (ver && (ver.bijgewerkt > (staat.bijgewerkt || 0) || (basis && !hierVeranderd))) {
       staat = { ...leeg(), ...ver };
-      try { localStorage.setItem(SLEUTEL, JSON.stringify(staat)); } catch (e) {}
+      bewaarLokaal();
+      zetBasis(ver);
+      mogenDuwen = true;
+      syncStatus = 'gesynchroniseerd';
+    } else if (ver && basis && gelijk(ver, basis)) {
+      // Online staat nog wat dit toestel het laatst zag: alleen hier is iets
+      // veranderd, dus dat mag gewoon omhoog.
       mogenDuwen = true;
       syncStatus = 'gesynchroniseerd';
     } else if (!ver) {
@@ -145,6 +174,7 @@ export async function laad() {
       // vangnet voor twee uiteengelopen versies. Dan stond het automatisch
       // doorsturen stil en bleef een nieuw stuk op je toestel staan.
       mogenDuwen = true;
+      zetBasis(ver);
       syncStatus = 'gesynchroniseerd';
     } else {
       // Beide kanten hebben iets dat de andere niet heeft. Niet zelf kiezen:
@@ -171,12 +201,30 @@ async function stuurNaarSupabase() {
     return;
   }
   try {
+    // Eerst kijken wat er nu online staat. Veranderde daar iets sinds dit
+    // toestel het laatst keek (je laptop, je stylist), dan voegen we dat
+    // samen. Zonder deze stap overschreef je telefoon het gewoon.
+    let samen = false;
+    if (basis) {
+      const d = (await viaLogin('lees')) || (await poort('lees'));
+      const ver = d.value && JSON.parse(d.value);
+      if (ver && !gelijk(ver, basis)) {
+        staat = { ...leeg(), ...samenvoegen(basis, staat, ver), bijgewerkt: Date.now() };
+        bewaarLokaal();
+        samen = true;
+      }
+    }
     const online = { value: JSON.stringify(staat) };
     if (!(await viaLogin('schrijf', online))) await poort('schrijf', online);
-    syncStatus = 'gesynchroniseerd';
+    zetBasis(staat);
+    syncStatus = samen ? 'samengevoegd' : 'gesynchroniseerd';
+    if (samen) samengevoegdLuisteraars.forEach(l => l(staat));
   } catch (e) { syncStatus = 'sync: ' + e.message; }
   luisteraars.forEach(l => l(staat));
 }
+// Kwam er bij het opslaan iets van elders bij? Dan mag het scherm opnieuw.
+const samengevoegdLuisteraars = [];
+export const naSamenvoegen = fn => samengevoegdLuisteraars.push(fn);
 
 // Hoeveel zit er in een staat? Om twee kanten naast elkaar te kunnen zetten
 // zonder één van de twee te openen. Zo zie je of de opslag meer of minder
@@ -226,6 +274,7 @@ export async function probeerSync() {
 export async function duwNaarOpslag() {
   const online = { value: JSON.stringify(staat) };
   if (!(await viaLogin('schrijf', online))) await poort('schrijf', online);
+  zetBasis(staat);
   syncStatus = 'gesynchroniseerd';
   opslagKant = { tel: telStaat(staat), staat: staat };
   luisteraars.forEach(l => l(staat));
@@ -239,6 +288,7 @@ export async function haalUitOpslag() {
   if (!kant.staat) throw new Error('er staat niets in de opslag');
   staat = { ...leeg(), ...kant.staat };
   try { localStorage.setItem(SLEUTEL, JSON.stringify(staat)); } catch (e) {}
+  zetBasis(kant.staat);
   syncStatus = 'gesynchroniseerd';
   luisteraars.forEach(l => l(staat));
   return telStaat(staat);
