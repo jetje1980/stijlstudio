@@ -4,6 +4,7 @@
 // draaiboek), een korte notitie en een lijstje om af te vinken. De looks zijn
 // gewoon outfits in die map.
 import { esc, $, $$, blad, melding } from '../ui.js';
+import { markdown } from '../markdown.js';
 
 export const heeftPlan = m => !!(m && m.plan);
 const vandaag = () => new Date().toISOString().slice(0, 10);
@@ -25,6 +26,7 @@ export function planKaart(m, aantalLooks) {
       <button class="chip" id="plan-bewerk" type="button">Bewerken</button></div>
     ${p.datum ? `<p class="klein" style="margin:2px 0 6px">${esc(datumNL(p.datum))} · ${esc(overHoeveel(p.datum))}</p>` : ''}
     ${p.notitie ? `<p style="margin:6px 0">${esc(p.notitie)}</p>` : ''}
+    ${p.tekst ? `<details class="plan-tekst" id="plan-tekst"><summary>Lees het plan</summary><div class="md">${markdown(p.tekst)}</div></details>` : ''}
     ${link ? `<p style="margin:6px 0"><a href="${esc(link)}" target="_blank" rel="noopener">Open het hele plan ↗</a></p>` : ''}
     ${lijst.length ? `<p class="klein" style="margin:10px 0 4px"><b>Nog regelen</b> · ${klaar} van ${lijst.length} klaar</p>
       <ul class="paklijst klikbaar">${lijst.map(x => `<li><input type="checkbox" data-plan-punt="${esc(x.id)}"${x.klaar ? ' checked' : ''} aria-label="${esc(x.tekst)}"><span>${esc(x.tekst)}</span></li>`).join('')}</ul>` : ''}
@@ -51,6 +53,7 @@ export function planBlad(app, bestaand, klaar) {
       <div style="flex:1"><label class="lab">Datum</label><input class="veld" type="date" id="pl-datum" value="${esc(p.datum || '')}"></div></div>
     <label class="lab">Link naar het hele plan (mag leeg)</label><input class="veld" id="pl-link" type="url" value="${esc(p.link || '')}" placeholder="https://…">
     <label class="lab">In het kort (mag leeg)</label><textarea class="veld" id="pl-notitie" rows="3">${esc(p.notitie || '')}</textarea>
+    <label class="lab">Het plan zelf (mag leeg; kopjes met #, vet met **, lijstjes met -)</label><textarea class="veld" id="pl-tekst" rows="8">${esc(p.tekst || '')}</textarea>
     <label class="lab">Nog regelen, één per regel (mag leeg)</label><textarea class="veld" id="pl-lijst" rows="4">${esc((p.lijst || []).map(x => x.tekst).join('\n'))}</textarea>
     <button class="knop vol" id="pl-ok" type="button" style="margin-top:14px">${bestaand ? 'Bewaren' : 'Maak het plan'}</button>`, { opSluiten: klaar });
   $('#pl-ok', b).addEventListener('click', () => {
@@ -61,7 +64,7 @@ export function planBlad(app, bestaand, klaar) {
     const oud = new Map((p.lijst || []).map(x => [x.tekst, x]));
     const lijst = $('#pl-lijst', b).value.split('\n').map(t => t.trim()).filter(Boolean)
       .map((t, n) => oud.get(t) || { id: 'p-' + Date.now().toString(36) + n, tekst: t, klaar: false });
-    const plan = { datum: $('#pl-datum', b).value || null, link: link || null, notitie: $('#pl-notitie', b).value.trim() || null, lijst };
+    const plan = { datum: $('#pl-datum', b).value || null, link: link || null, notitie: $('#pl-notitie', b).value.trim() || null, tekst: $('#pl-tekst', b).value.trim() || null, lijst };
     const emoji = $('#pl-emoji', b).value.trim() || '🎉';
     let id = bestaand && bestaand.id;
     app.bij(s => {
