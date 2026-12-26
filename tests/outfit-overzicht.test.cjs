@@ -27,7 +27,13 @@ const ok = (c, t) => { c ? goed++ : fout++; console.log((c ? '✓ ' : '✗ ') + 
   ok(!await p.$('#reizen-vraag'), 'geen vraag meer over voorbije reizen');
   ok(/100 in je archief/.test(await sub()), 'vijf reismappen in het archief: ' + await sub());
   // rondje van 10
-  await p.click('#rondje'); await p.waitForSelector('[data-r="ster"]');
+  const boven = await p.$eval('.outfit-tegel', x => x.getBoundingClientRect().top);
+  ok(boven < 260, `je eerste look staat bovenin (${Math.round(boven)})`);
+  // "Vandaag — Werkdag" heeft een naam waaraan je hem herkent
+  const na = await p.evaluate(() => JSON.parse(localStorage.getItem('stijlstudio-v2')).outfits);
+  const om = na.filter(o => o.oudeNaam);
+  ok(om.length > 30 && !na.some(o => /^Vandaag/.test(o.naam)) && new Set(om.map(o => o.naam)).size === om.length, `${om.length} looks kregen een eigen naam, zoals "${om[3].naam}"`);
+  await p.click('#outfit-meer'); await p.click('.blad #rondje'); await p.waitForSelector('[data-r="ster"]');
   ok(/1 van 10/.test(await p.$eval('#rondje-in', x => x.textContent)), 'rondje begint bij 1 van 10');
   for (let i = 0; i < 10; i++) { await p.click(i < 3 ? '[data-r="ster"]' : i < 5 ? '[data-r="archief"]' : '[data-r="sla"]'); await p.waitForTimeout(60); }
   ok(/3 ⭐ erbij, 2 naar je archief/.test(await p.$eval('#rondje-in', x => x.textContent)), 'samenvatting na het rondje');
@@ -55,10 +61,13 @@ const ok = (c, t) => { c ? goed++ : fout++; console.log((c ? '✓ ' : '✗ ') + 
   ok(await tegels() === 0 && /Niets gevonden/.test(await p.textContent('.outfit-lijst')), 'alle woorden moeten kloppen, en anders zegt hij dat');
   await p.fill('#zoek-outfit', ''); await p.waitForTimeout(300);
   ok(await tegels() === 2, 'zoekveld leeg: weer je ⭐-outfits');
-  ok(await p.$$eval('[data-chips="map"] .chip', x => x.length) > 1, 'gelegenheden (mappen) staan er altijd als knopjes');
+  await p.click('#kies-map'); await p.waitForSelector('.blad [data-chips="map"]');
+  ok(await p.$$eval('[data-chips="map"] [data-w]', x => x.length) > 3, 'gelegenheden (mappen) staan onder één knop');
+  await p.click('[data-chips="map"] [data-w="werk"], [data-chips="map"] [data-w]:nth-child(2)'); await p.waitForTimeout(400);
+  ok(await tegels() > 0 && await p.$eval('#kies-map', x => x.classList.contains('aan') && !/Gelegenheid/.test(x.textContent)), 'gekozen: je ziet alleen die, en de knop zegt welke');
   // een plan maken: feest met datum, link, notitie en een lijstje
   const over = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
-  await p.click('#nieuw-plan'); await p.waitForSelector('#pl-naam');
+  await p.click('#outfit-meer'); await p.click('.blad #nieuw-plan'); await p.waitForSelector('#pl-naam');
   await p.fill('#pl-naam', 'Themafeest Winterspelen'); await p.fill('#pl-emoji', '🏅'); await p.fill('#pl-datum', over(12));
   await p.fill('#pl-link', 'javascript:alert(1)'); await p.click('#pl-ok'); await p.waitForTimeout(200);
   ok(await p.$('#pl-naam'), 'een link die niet met https:// begint, wordt geweigerd');
@@ -84,7 +93,7 @@ const ok = (c, t) => { c ? goed++ : fout++; console.log((c ? '✓ ' : '✗ ') + 
   const planId = await p.$eval('#naar-map', s => [...s.options].find(o => /Winterspelen/.test(o.textContent)).value);
   await p.selectOption('#naar-map', planId); await p.waitForTimeout(200);
   await p.click('.blad-dicht'); await p.waitForTimeout(300);
-  await p.click(`[data-chips="map"] .chip[data-w="${planId}"]`); await p.waitForSelector('#plan-kaart');
+  await p.click('#kies-map'); await p.click(`[data-chips="map"] [data-w="${planId}"]`); await p.waitForSelector('#plan-kaart');
   ok(await tegels() === 1 && /1 look hieronder/.test(await p.textContent('#plan-kaart')), 'de outfit staat nu bij het plan');
   // Vandaag laat zien wat eraan komt
   await p.click('.tabs a[data-tab="vandaag"]'); await p.waitForSelector('a.plan-kaart');

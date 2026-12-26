@@ -61,7 +61,7 @@ const ok = (c, t, extra) => { console.log((c ? '✓ ' : '✗ ') + t + (!c && ext
   await p.goto(url + '?x=2#outfits/plan/feest'); await p.waitForSelector('text=Kunstschaatsster');
   await p.click('.outfit-tegel:has-text("Kunstschaatsster")'); await p.waitForSelector('#outfit-in');
   ok(/Schaatspak/.test(await p.textContent('#outfit-in')), 'je feestlook laat het pak nog zien');
-  await p.goto(url + '?x=3#outfits'); await p.waitForSelector('#opruimen'); await p.click('#opruimen'); await p.waitForSelector('.blad-achter.open');
+  await p.goto(url + '?x=3#outfits'); await p.waitForSelector('#outfit-meer'); await p.click('#outfit-meer'); await p.click('#opruimen'); await p.waitForTimeout(400);
   ok(!/Kunstschaatsster/.test(await p.textContent('.blad-achter.open')), 'opruimen ziet hem niet als onvolledig');
 
   // Heen en terug.

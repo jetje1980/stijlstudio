@@ -193,6 +193,14 @@ label.lab { display: block; font-size: 12px; letter-spacing: .1em; text-transfor
 #melding.met-knop.zicht { pointer-events: auto; }
 #melding button { border: 0; background: none; color: inherit; font-weight: 500; text-decoration: underline; padding: 6px 0; white-space: nowrap; }
 
+/* Outfits: zoeken met één knop voor de rest, en een lijst om uit te kiezen */
+.zoekrij { display: flex; gap: 8px; margin-bottom: 8px; }
+.zoekrij .veld { flex: 1; min-width: 0; }
+.zoekrij .knop { flex: none; padding: 0 16px; font-size: 20px; }
+.tab-kop > .knop { flex: none; margin-bottom: 14px; }
+.keuzes button { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; border: 0; border-bottom: 1px solid var(--lijn); background: none; padding: 14px 2px; text-align: left; }
+.keuzes b { font-weight: 500; }
+
 /* Bijhouden wat je draagt */
 .dragen { position: relative; display: flex; align-items: center; gap: 14px; }
 .dragen > div:not(.dragen-look) { flex: 1; min-width: 0; margin: 0; }
