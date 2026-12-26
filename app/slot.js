@@ -1,6 +1,7 @@
 // Het slot op de voordeur. Wie nog niet ingelogd is, ziet alleen een
 // wachtwoordveld. Jets wachtwoord opent de hele app; Laurens wachtwoord opent
-// alleen haar eigen pagina: kijken, en foto's en nieuwe stukken toevoegen.
+// alleen haar eigen pagina: foto's en nieuwe stukken toevoegen, en kiezen of
+// iets te klein is, naar Vinted gaat, verkocht of weg is.
 //
 // Eerlijk over wat dit slot doet: wat online bewaard wordt (jouw staat, Laurens
 // stukken) geeft de server alleen met het juiste wachtwoord. De bestanden in
@@ -27,9 +28,11 @@ async function haalLauren(w) {
   return (await r.json()).stukken || [];
 }
 
-// Wat de pagina van Lauren nodig heeft van `app`. Zij kan een stuk toevoegen
-// en de extra foto's bij haar stukken veranderen; alleen dat gaat naar de
-// server. Lukt dat niet, dan staat ook haar scherm weer zoals het was.
+// Wat de pagina van Lauren nodig heeft van `app`. Zij kan een stuk toevoegen,
+// de extra foto's bij haar stukken veranderen en kiezen waar een stuk heen gaat;
+// alleen dat gaat naar de server. Lukt dat niet, dan staat ook haar scherm weer zoals het was.
+const KEUZE = ['teKlein', 'waar', 'gekozen'];
+const keuzeVan = s => JSON.stringify(KEUZE.map(v => s[v] || null));
 export function laurenApp(stukken, w, opnieuw) {
   const staat = { lauren: { stukken } };
   let rij = Promise.resolve();   // één voor één, anders kan een oude lijst een nieuwere overschrijven
@@ -47,20 +50,32 @@ export function laurenApp(stukken, w, opnieuw) {
     vernieuw(nieuw) { if (open) return false; staat.lauren.stukken = nieuw; zet(KOPIE, JSON.stringify(nieuw)); return true; },
     staat: () => staat,
     bij(fn) {
-      const oud = new Map(staat.lauren.stukken.map(s => [s.id, JSON.stringify(s.fotos || [])]));
+      const oud = new Map(staat.lauren.stukken.map(s => [s.id, { fotos: JSON.stringify(s.fotos || []), keuze: keuzeVan(s) }]));
       fn(staat);
       zet(KOPIE, JSON.stringify(staat.lauren.stukken));
       for (const s of staat.lauren.stukken) {
-        const was = oud.get(s.id), wordt = JSON.stringify(s.fotos || []);
-        if (was === undefined) {
+        const eerst = oud.get(s.id);
+        if (!eerst) {
           stuur({ actie: 'stuk', stuk: JSON.parse(JSON.stringify(s)) },
             () => { staat.lauren.stukken = staat.lauren.stukken.filter(x => x.id !== s.id); },
             `${s.naam} bewaren lukte niet. Probeer het zo nog eens.`);
-        } else if (was !== wordt) {
+          continue;
+        }
+        const was = eerst.fotos, wordt = JSON.stringify(s.fotos || []);
+        if (was !== wordt) {
           stuur({ actie: 'fotos', id: s.id, fotos: JSON.parse(wordt) },
             // Intussen al iets anders gewijzigd? Dan niet terugdraaien.
             () => { if (JSON.stringify(s.fotos || []) === wordt) s.fotos = JSON.parse(was); },
             "De foto's bewaren lukte niet. Probeer het zo nog eens.");
+        }
+        const koos = keuzeVan(s);
+        if (eerst.keuze !== koos) {
+          stuur({ actie: 'keuze', id: s.id, teKlein: !!s.teKlein, waar: s.waar || '' },
+            () => {
+              if (keuzeVan(s) !== koos) return;
+              JSON.parse(eerst.keuze).forEach((w, n) => { if (w) s[KEUZE[n]] = w; else delete s[KEUZE[n]]; });
+            },
+            `Je keuze voor ${s.naam} bewaren lukte niet. Probeer het zo nog eens.`);
         }
       }
     },

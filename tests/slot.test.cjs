@@ -33,7 +33,7 @@ const SITE = 'http://stijl.test:8787/';
       if (!online) return r.abort();
       if (r.request().method() === 'OPTIONS') return json(r, {});
       const v = JSON.parse(r.request().postData());
-      if (v.actie && bewaarLukt) { if (v.actie === 'stuk') opServer.push(v.stuk); else (opServer.find(x => x.id === v.id) || {}).fotos = v.fotos; }
+      if (v.actie && bewaarLukt) { if (v.actie === 'stuk') opServer.push(v.stuk); else if (v.actie === 'fotos') (opServer.find(x => x.id === v.id) || {}).fotos = v.fotos; else Object.assign(opServer.find(x => x.id === v.id), { teKlein: v.teKlein, waar: v.waar, gekozen: { door: 'Lauren', op: '2026-12-26' } }); }
       if (v.actie) { bewaard.push(v); return bewaarLukt ? json(r, { ok: true }) : json(r, { fout: 'x' }, 502); }
       return v.wachtwoord === laurenWw
         ? json(r, { stukken: opServer })
@@ -65,7 +65,7 @@ const SITE = 'http://stijl.test:8787/';
   ok(await p.$('#l-ww') === null, 'en zonder het wachtwoord te kunnen veranderen');
   ok(/＋ foto/.test(await p.textContent('#l-raster .tegel')) && await p.isVisible('#l-nieuw'), "op de pagina zelf staat dat ze foto's en stukken kan toevoegen");
   await p.click('#l-raster .tegel'); await p.waitForSelector('.blad h2');
-  ok(await p.$('.blad [data-a]') === null, 'ook niet in het stuk zelf');
+  ok(await p.$('.blad [data-a="bewerk"]') === null, 'naam en maat aanpassen doet Jet');
   // Wel haar foto's: via de knop, met een nagebootste Cloudinary.
   await p.route(/api\.cloudinary\.com/, r => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ secure_url: 'https://res.cloudinary.com/dhggari0g/image/upload/v1/s.jpg' }) }));
   const jpg = { name: 's.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=', 'base64') };
@@ -95,6 +95,19 @@ const SITE = 'http://stijl.test:8787/';
     await p.goto(SITE + '?h=' + h.slice(1) + h); await p.waitForSelector('#l-raster .tegel');
     ok(await p.$eval('h1', x => x.textContent) === 'Lauren' && !(await p.isVisible('.tabs')), h + ' brengt haar ook op haar eigen pagina');
   }
+  // Dezelfde keuzes als Jet, en altijd terug.
+  const kiest = async k => { await p.click('#l-raster .tegel:has-text("Roze trui")'); await p.click(`.blad [data-a="${k}"]`); await p.waitForTimeout(500); };
+  await kiest('vinted');
+  ok(JSON.stringify(bewaard.map(({ wachtwoord, ...r }) => r)) === JSON.stringify([{ actie: 'keuze', id: 'lauren-1', teKlein: false, waar: 'vinted' }]), 'naar Vinted: alleen die keuze gaat naar de server', JSON.stringify(bewaard));
+  ok(!/Roze trui/.test(await p.textContent('#l-raster')), 'en het stuk is uit haar kast');
+  await p.reload(); await p.waitForSelector('#l-raster .tegel'); await p.click('[data-w="vinted"]');
+  ok(/Roze trui/.test(await p.textContent('#l-raster')), 'na opnieuw openen staat het nog bij Vinted');
+  bewaarLukt = false; await kiest('terug');
+  await p.click('[data-w="vinted"]');
+  ok(/Roze trui/.test(await p.textContent('#l-raster')), 'lukt terugzetten niet, dan blijft het bij Vinted staan');
+  bewaarLukt = true; await kiest('terug');
+  ok(/Roze trui/.test(await p.textContent('#l-raster')) && await p.$('[data-w="vinted"]') === null, 'en anders hangt het weer in de kast');
+  bewaard.length = 0;
   // Foto's erbij: alleen dat veld van dat stuk gaat naar de server.
   const probeer = () => p.evaluate(async () => {
     const { laurenApp } = await import('./app/slot.js');

@@ -47,7 +47,7 @@ const ok = (c, t, extra) => { console.log((c ? '✓ ' : '✗ ') + t + (!c && ext
   await p.click('#l-raster .tegel'); await p.waitForSelector('[data-a="klein"]');
   await p.click('[data-a="klein"]'); await p.waitForTimeout(400);
   ok((await tegels()).length === 1 && /trui/.test((await tegels())[0]), 'te klein: weg uit de gewone lijst');
-  await p.click('#l-klein');
+  await p.click('[data-w="klein"]');
   ok(/jeans/.test((await tegels())[0]), 'en terug te vinden onder Te klein');
 
   await p.click('#l-raster .tegel'); await p.waitForSelector('[data-a="bewerk"]');
@@ -63,7 +63,22 @@ const ok = (c, t, extra) => { console.log((c ? '✓ ' : '✗ ') + t + (!c && ext
   ok((await tegels()).length === 1, 'staat er nog na opnieuw openen');
   await p.click('#l-raster .tegel'); await p.waitForSelector('[data-a="weg"]');
   await p.click('[data-a="weg"]'); await p.waitForTimeout(400);
-  ok((await stukken()).length === 1, 'verwijderen haalt er precies één weg');
+  ok((await stukken()).length === 2 && (await tegels()).length === 0, 'weg: uit de kast, maar niet gewist');
+  const naar = async (lijst, knop) => {
+    await p.click(`[data-chips="l-lijst"] [data-w="${lijst}"]`); await p.click('#l-raster .tegel');
+    await p.click(`.blad [data-a="${knop}"]`); await p.waitForTimeout(400);
+  };
+  const trui = async () => (await stukken()).find(x => x.soort === 'trui');
+  await naar('weg', 'vinted');
+  ok((await trui()).waar === 'vinted', 'van Weg naar Vinted');
+  await naar('vinted', 'verkocht');
+  ok((await trui()).waar === 'verkocht' && (await trui()).gekozen.door === 'Jet', 'en verkocht, met wie het koos');
+  await naar('verkocht', 'terug');
+  ok(!('waar' in await trui()) && !('gekozen' in await trui()) && (await tegels()).length === 1, 'terugzetten kan altijd');
+  await naar('klein', 'vinted');
+  await naar('vinted', 'terug');
+  const jeans = (await stukken()).find(x => x.soort === 'jeans');
+  ok(jeans.teKlein && !jeans.waar, 'een te klein stuk van Vinted terug staat weer bij Te klein', JSON.stringify(jeans));
 
   ok(errs.length === 0, 'geen fouten', errs.join(' | '));
   await b.close(); server.close();

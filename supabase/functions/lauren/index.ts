@@ -2,10 +2,11 @@
 //
 // Lauren logt in met een eigen wachtwoord en krijgt alleen haar eigen stukken
 // terug. Niet Jets kast, outfits of notities, en ook geen prijzen of
-// bestelnummers. Schrijven kan ze twee dingen: de extra foto's bij een eigen
-// stuk (actie "fotos") en een nieuw stuk (actie "stuk"). Het wachtwoord staat
-// bij de gegevens zelf (lauren.wachtwoord), zodat Jet het in de app kan
-// veranderen; het gaat nooit mee terug.
+// bestelnummers. Schrijven kan ze drie dingen: de extra foto's bij een eigen
+// stuk (actie "fotos"), een nieuw stuk (actie "stuk"), en of een stuk te klein
+// is, naar Vinted gaat, verkocht of weg is (actie "keuze"). Echt wissen kan
+// niet. Het wachtwoord staat bij de gegevens zelf (lauren.wachtwoord), zodat
+// Jet het in de app kan veranderen; het gaat nooit mee terug.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
 const CORS = {
@@ -13,7 +14,7 @@ const CORS = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
-const VELDEN = ["id", "naam", "maat", "winkel", "soort", "kleur", "foto", "besteld", "teKlein", "fotos"];
+const VELDEN = ["id", "naam", "maat", "winkel", "soort", "kleur", "foto", "besteld", "teKlein", "fotos", "waar", "gekozen"];
 // De oude openbare opslag, en haar eigen map in de afgesloten fotomap.
 const FOTO_BRONNEN = ["https://res.cloudinary.com/dhggari0g/", "kluis:griette-lauren/"];
 const vanOns = (u: string) => FOTO_BRONNEN.some((b) => u.startsWith(b));
@@ -47,6 +48,13 @@ function keurStuk(s: Record<string, unknown> | undefined) {
   return { id, naam, maat: tekst(s?.maat, 20), winkel: tekst(s?.winkel, 40), soort, kleur: tekst(s?.kleur, 30), foto: foto || null };
 }
 
+// Waar een stuk heen gaat. Leeg = gewoon in de kast. Null = niet goed.
+function keurKeuze(v: Record<string, unknown>) {
+  if (typeof v.teKlein !== "boolean" || !["", "vinted", "verkocht", "weg"].includes(v.waar as string)) return null;
+  return { teKlein: v.teKlein, waar: v.waar as string };
+}
+const vandaag = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Amsterdam" });
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return antwoord({ fout: "alleen POST" }, 405);
@@ -75,10 +83,11 @@ Deno.serve(async (req: Request) => {
       await new Promise((ok) => setTimeout(ok, 500)); // gokken mag niet snel gaan
       return antwoord({ fout: "Dat wachtwoord klopt niet." }, 401);
     }
-    if (vraag.actie === "fotos" || vraag.actie === "stuk") {
+    if (vraag.actie === "fotos" || vraag.actie === "stuk" || vraag.actie === "keuze") {
       const fotos = vraag.actie === "fotos" ? keurFotos(vraag.fotos) : null;
       const nieuw = vraag.actie === "stuk" ? keurStuk(vraag.stuk as Record<string, unknown>) : null;
-      if (!fotos && !nieuw) return antwoord({ fout: "dit kan ik niet bewaren" }, 400);
+      const keuze = vraag.actie === "keuze" ? keurKeuze(vraag) : null;
+      if (!fotos && !nieuw && !keuze) return antwoord({ fout: "dit kan ik niet bewaren" }, 400);
       // Jets app kan tegelijk iets bewaren. Alleen schrijven als er sinds het
       // lezen niets veranderde, anders opnieuw lezen en nog eens.
       for (let keer = 0; keer < 4; keer++) {
@@ -90,7 +99,12 @@ Deno.serve(async (req: Request) => {
           stukken.push(nieuw);
         } else {
           if (!stuk) return antwoord({ fout: "dit stuk staat er niet meer" }, 404);
-          stuk.fotos = fotos;
+          if (keuze) {
+            delete stuk.teKlein; delete stuk.waar; delete stuk.gekozen;
+            if (keuze.teKlein) stuk.teKlein = true;
+            if (keuze.waar) stuk.waar = keuze.waar;
+            if (keuze.teKlein || keuze.waar) stuk.gekozen = { door: "Lauren", op: vandaag() };
+          } else stuk.fotos = fotos;
         }
         staat.bijgewerkt = Date.now();
         const w = await fetch(`${tabel}&updated_at=eq.${encodeURIComponent(sinds)}`, {
