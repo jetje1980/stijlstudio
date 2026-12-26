@@ -6,7 +6,12 @@
 // Het is een nagemaakt beeld: de app zegt dat er ook bij.
 //
 // Vereiste secret in Supabase:  GEMINI_API_KEY
-//   {gezicht: pad, lijf: pad, stukken: [{pad?, wat}]}  → {beeld: data-url}
+//   {nr, gezicht: pad, lijf: pad, stukken: [{pad?, wat}]}  → {beeld: data-url}
+//   {ophalen: nr}  → {beeld} of {} (nog niet klaar)
+//   {klaar: nr}    → de app heeft het beeld bewaard, het klaargelegde mag weg
+//
+// Het beeld wordt ook even klaargelegd in de fotomap onder aan-mij/<nr>.jpg.
+// Zo is het niet kwijt als de app dichtgaat terwijl hij wacht.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
 const CORS = {
@@ -58,7 +63,9 @@ function googleSleutel() {
     "| sleutel als naam ingevuld:", namen.some((n) => /^(AIza|AQ[._])/.test(n)));
 }
 
-Deno.serve(async (req: Request) => {
+const NR = /^[a-z0-9]{8,30}$/;
+
+async function verwerk(req: Request) {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return antwoord({ fout: "alleen POST" }, 405);
   const url = Deno.env.get("SUPABASE_URL"), service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -88,10 +95,21 @@ Deno.serve(async (req: Request) => {
       return antwoord({ fout: "Geen toegang." }, 401);
     }
     const sleutel = googleSleutel();
-    if (!sleutel) return antwoord({ fout: "De sleutel van Google staat er nog niet goed in." }, 503);
-
     let v: Record<string, unknown>;
     try { v = (await req.json()) || {}; } catch { return antwoord({ fout: "onleesbare aanvraag" }, 400); }
+    const klaargelegd = (nr: unknown) => `${url}/storage/v1/object/${BUCKET}/aan-mij/${nr}.jpg`;
+    const nummer = v.ophalen ?? v.klaar ?? v.nr;
+    if (nummer !== undefined && !NR.test(String(nummer))) return antwoord({ fout: "onbekend beeld" }, 400);
+    if (v.ophalen) {
+      const r = await fetch(klaargelegd(v.ophalen), { headers: koppen });
+      if (!r.ok) return antwoord({});
+      return antwoord({ beeld: "data:image/jpeg;base64," + base64(new Uint8Array(await r.arrayBuffer())) });
+    }
+    if (v.klaar) {
+      await fetch(klaargelegd(v.klaar), { method: "DELETE", headers: koppen });
+      return antwoord({});
+    }
+    if (!sleutel) return antwoord({ fout: "De sleutel van Google staat er nog niet goed in." }, 503);
     const mag = (p: unknown): p is string => typeof p === "string" && PAD.test(p);
     if (!mag(v.gezicht) || !mag(v.lijf)) return antwoord({ fout: "Kies eerst twee foto's van jezelf." }, 400);
     const stukken = (Array.isArray(v.stukken) ? v.stukken : []).slice(0, MAX_STUKKEN)
@@ -130,9 +148,22 @@ Deno.serve(async (req: Request) => {
     const blokken = (d.steps || []).filter((s: { type?: string }) => s.type === "model_output").flatMap((s: { content?: unknown[] }) => s.content || []);
     const uit = blokken.filter((b: { type?: string; data?: string }) => b.type === "image" && b.data).pop() as { data: string; mime_type?: string } | undefined;
     if (!uit) return antwoord({ fout: "Google maakte er geen beeld van. Probeer het nog eens." }, 502);
+    if (v.nr) {
+      const b = Uint8Array.from(atob(uit.data), (c) => c.charCodeAt(0));
+      const w = await fetch(klaargelegd(v.nr), { method: "POST", headers: { ...koppen, "Content-Type": "image/jpeg" }, body: b }).catch(() => null);
+      if (!w?.ok) console.error("klaarleggen lukte niet", w?.status);
+    }
     return antwoord({ beeld: `data:${uit.mime_type || "image/jpeg"};base64,${uit.data}` });
   } catch (e) {
     console.error((e as Error).name, veilig((e as Error).message));
     return antwoord({ fout: (e as Error).name === "TimeoutError" ? "Het duurde te lang. Probeer het nog eens." : "Het beeld maken lukte niet." }, 502);
   }
+}
+
+// waitUntil: ook als de app intussen dichtgaat, maakt de server het beeld af.
+Deno.serve((req: Request) => {
+  const werk = verwerk(req);
+  // @ts-ignore: bestaat alleen bij Supabase
+  globalThis.EdgeRuntime?.waitUntil(werk);
+  return werk;
 });

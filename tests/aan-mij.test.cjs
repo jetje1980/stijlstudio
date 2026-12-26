@@ -13,14 +13,17 @@ let fout = 0; const ok = (c, t, x) => { console.log((c ? '✓ ' : '✗ ') + t + 
 (async () => {
   const b = await chromium.launch();
   const p = await b.newPage({ viewport: { width: 390, height: 844 } });
-  const errs = []; p.on('pageerror', e => errs.push(e.message));
+  const errs = []; p.on('pageerror', e => { errs.push(e.message); console.log('  fout in de app:', e.message); });
   await p.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
   await require('./fotomap.cjs')(p);
-  const vragen = []; let mis = '';
+  const vragen = [], overig = []; let mis = '', klaar = '', weg = false;
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
   await p.route(/functions\/v1\/aan-mij$/, async r => {
     if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 200, headers: cors });
-    vragen.push(r.request().postDataJSON()); await new Promise(k => setTimeout(k, 400));
+    const v = r.request().postDataJSON(), geef = d => r.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify(d) });
+    if (v.ophalen || v.klaar) { overig.push(v); return geef(v.ophalen && v.ophalen === klaar ? { beeld: 'data:image/jpeg;base64,' + JPG.toString('base64') } : {}); }
+    vragen.push(v); if (weg) return r.abort();
+    await new Promise(k => setTimeout(k, 400));
     r.fulfill({ status: mis ? 502 : 200, contentType: 'application/json', headers: cors, body: JSON.stringify(mis ? { fout: mis } : { beeld: 'data:image/jpeg;base64,' + JPG.toString('base64') }) });
   });
   const staat = () => p.evaluate(() => JSON.parse(localStorage.getItem('stijlstudio-v2')));
@@ -59,6 +62,37 @@ let fout = 0; const ok = (c, t, x) => { console.log((c ? '✓ ' : '✗ ') + t + 
   ok(!(await staat()).beelden.length, 'weghalen kan ook');
   await p.goto('http://127.0.0.1:8796/#outfits/maak'); await p.waitForSelector('#voorstellen [data-mij]');
   ok(true, 'ook bij een nieuwe outfit staat de knop');
+
+  // al je beelden bij elkaar, en een beeld dat klaarkomt terwijl de app dicht is
+  mis = ''; weg = true;
+  await p.click('#voorstellen [data-mij="maak"]'); await p.waitForFunction(() => JSON.parse(localStorage.getItem('stijlstudio-v2')).mijBezig?.length);
+  await p.waitForTimeout(600);
+  ok(!(await staat()).beelden.length && await p.$('#voorstellen .mij.wacht'), 'verbinding weg: hij blijft wachten in plaats van een fout');
+  await p.goto('http://127.0.0.1:8796/#outfits/aanmij'); await p.reload(); await p.waitForSelector('#mij-lijst .mij.wacht');
+  ok(true, 'na opnieuw openen zie je dat er nog een beeld komt');
+  klaar = (await staat()).mijBezig[0].nr; const n = vragen.length;
+  await p.reload(); await p.waitForSelector('#mij-lijst .mij-tegel');
+  let t = await staat();
+  ok(t.beelden.length === 1 && !t.mijBezig.length && vragen.length === n, 'het beeld wordt opgehaald zonder opnieuw te betalen', t.mijBezig);
+  await p.waitForTimeout(200); ok(overig.some(v => v.klaar === klaar), 'het klaargelegde beeld wordt opgeruimd');
+  if (process.env.FOTO) await p.screenshot({ path: process.env.FOTO + '/lijst.png' });
+  await p.click('.mij-tegel'); await p.waitForSelector('.blad .stuk');
+  if (process.env.FOTO) { await p.waitForTimeout(500); await p.screenshot({ path: process.env.FOTO + '/blad.png' }); }
+  const voor = t.outfits.length; await p.click('[data-k="bewaar"]'); t = await staat();
+  ok(t.outfits.length === voor + 1 && [...t.outfits.at(-1).items].sort().join('|') === t.beelden[0].id && t.outfits.at(-1).ster, 'de look bewaren bij je outfits', t.outfits.at(-1));
+  await p.waitForFunction(() => /bij je outfits/.test(document.querySelector('.mij-tegel').textContent));
+  await p.waitForTimeout(400); await p.click('.mij-tegel'); await p.click('[data-k="open"]'); await p.waitForSelector('#outfit-in .look-rij.met');
+  ok(true, 'en vanaf je beeld open je de outfit');
+  await p.click('.blad-dicht'); await p.waitForTimeout(500);
+  await p.click('.mij-tegel'); await p.click('[data-k="weg"]'); await p.waitForFunction(() => !document.querySelector('.mij-tegel'));
+  await p.click('#melding button'); await p.waitForSelector('.mij-tegel');
+  ok((await staat()).beelden.length === 1, 'weghalen kun je ongedaan maken');
+  await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('stijlstudio-v2')); s.mijBezig = [{ id: s.beelden[0].id + 'x', nr: 'nooitklaar', sinds: Date.now() - 6 * 60e3 }]; localStorage.setItem('stijlstudio-v2', JSON.stringify(s)); });
+  await p.reload(); await p.waitForFunction(() => !JSON.parse(localStorage.getItem('stijlstudio-v2')).mijBezig.length);
+  ok(true, 'nooit klaargekomen: na vijf minuten kun je het opnieuw proberen');
+  await p.goto('http://127.0.0.1:8796/#outfits'); await p.waitForSelector('a[href="#outfits/aanmij"]');
+  if (process.env.FOTO) await p.screenshot({ path: process.env.FOTO + '/outfits.png' });
+  ok(/\(1\)/.test(await p.textContent('a[href="#outfits/aanmij"]')), 'onder Outfits staat de weg ernaartoe');
   ok(!errs.length, 'geen fouten in de app', errs);
   await b.close(); server.close();
   console.log(fout ? `\n${fout} fout` : '\nalles goed'); process.exit(fout ? 1 : 0);

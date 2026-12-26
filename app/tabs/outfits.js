@@ -13,7 +13,7 @@ import { vertelOver, spiegelcheck, FOTO_CENT } from '../ai.js';
 import { huidigeSmaak } from './inspo.js';
 import { detail as itemDetail } from './kast.js';
 import { soortLabel } from './fotos.js';
-import { metMij, beeldVan } from '../aanmij.js';
+import { metMij, beeldVan, mijTab, aantalBeelden } from '../aanmij.js';
 import { dag, draag, dragenHtml, koppelDragen, onthoudLook } from './dragen.js';
 
 const MANIEREN = ['tonsurton', 'mono', 'accent', 'analoog', 'split', 'colorblock', 'neutraal'];
@@ -34,6 +34,7 @@ export default function outfitsTab(el, app, [sub, arg]) {
     if (arg && !keuze.anker.includes(arg)) { keuze.anker = [arg]; keuze.seed = 0; }
     return maker(el, app);
   }
+  if (sub === 'aanmij') return mijTab(el);
   deel = 'outfits';
   // #outfits/plan/<id>: meteen dat plan open (vanaf Vandaag)
   if (sub === 'plan' && arg) { mapFilter = arg; zoek = ''; zichtbaar = 12; }
@@ -122,6 +123,7 @@ function lijst(el, app) {
     <div class="chips" data-weergave>${kies('ster', `⭐ Mijn outfits (${sterren.length})`)}
       <button class="chip${mapNu ? ' aan' : ''}" id="kies-map" type="button">${mapNu ? esc(`${mapNu.emoji || ''} ${mapNu.naam}`.trim()) : 'Gelegenheid'} ▾</button>
       ${kies('weer', 'Past bij dit weer')}${kies('alles', 'Alles')}${kies('archief', `🗄 Archief (${archief.length})`)}</div>
+    ${aantalBeelden() ? `<p style="margin:8px 0 14px"><a class="chip" href="#outfits/aanmij">Zo staat het mij (${aantalBeelden()}) →</a></p>` : ''}
     ${w === 'archief' && !mapFilter ? alleMappen.filter(m => m.archief).map(m => `<div class="rij" style="align-items:center;margin:4px 0"><span class="klein" style="flex:1">${esc(`${m.emoji || ''} ${m.naam}`)}</span><button class="chip" data-terug-map="${esc(m.id)}" type="button">Haal terug</button></div>`).join('') : ''}
     ${planMap && !zoek.trim() ? planKaart(planMap, bron.length) : ''}
     <div class="outfit-lijst">${zicht.map(o => {
@@ -374,7 +376,7 @@ function context(app) {
   };
 }
 
-function toonBewaard(app, id, klaar) {
+export function toonBewaard(app, id, klaar) {
   const o = app.outfits().find(x => x.id === id);
   if (!o) return;
   const uit = vanIds(app, o.items, context(app));

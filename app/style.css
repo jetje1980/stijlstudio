@@ -319,6 +319,7 @@ label.lab { display: block; font-size: 12px; letter-spacing: .1em; text-transfor
 .mij.beeld { border: 0; padding: 0; background: var(--vlak); border-radius: 12px; overflow: hidden; }
 .mij.beeld img { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; display: block; }
 .twee { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.mij-tegel img { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 10px; display: block; background: var(--vlak); }
 .mij-kies { display: block; cursor: pointer; }
 .mij-kies img, .mij-leeg { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 12px; display: grid; place-items: center; background: var(--vlak); font-size: 28px; color: var(--zacht); margin-bottom: 6px; }
 .mij-kies b, .mij-kies .klein { display: block; }

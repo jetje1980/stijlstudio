@@ -6,6 +6,7 @@ import * as opslag from './opslag.js';
 import { namen, isNietszeggend } from './outfitnaam.js';
 import { $, $$, melding } from './ui.js';
 import { lokaal, magErin, voordeur } from './slot.js';
+import { zetApp, haalOp } from './aanmij.js';
 import { laadLinks, naLinks, zetToegang } from './kluis.js';
 import kastTab from './tabs/kast.js';
 import outfitsTab, { vandaagTab } from './tabs/outfits.js';
@@ -156,7 +157,9 @@ async function start() {
   // Foto's van een ander toestel: zodra de links er zijn, laten zien.
   naLinks(() => { if (!document.querySelector('.blad-achter') && document.querySelector('img[src^="data:image/svg"]')) toon(); });
   window.addEventListener('hashchange', toon);
+  zetApp(app);
   toon();
+  haalOp();
 }
 
 let huidig = null;

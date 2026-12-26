@@ -107,6 +107,7 @@ export const leeg = () => ({
   inzichten: [],      // {id, reden, tekst, gelegenheid, van, status}: 'vermoeden', 'ja' of 'nee'; alleen 'ja' telt mee
   influencers: [],    // {id: Instagram-naam, notitie}: wie je volgt en wat jou aanspreekt
   beelden: [],        // {id: de stukken, url, datum}: jij in een look (aanmij.js)
+  mijBezig: [],       // {id, nr, sinds}: beelden die nog gemaakt worden
   mij: {},            // {gezicht, lijf}: de twee foto's daarvoor
   gekocht: [],
   lauren: { stukken: [] }, // Laurens kleding (#kast/lauren), los van je eigen kast
