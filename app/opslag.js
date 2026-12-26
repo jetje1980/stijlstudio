@@ -103,6 +103,7 @@ export const leeg = () => ({
   tassen: [],
   kennis: [],         // jouw screenshots en notities
   inspo: [],          // inspiratiebeelden met bevestigde analyse
+  influencers: [],    // {id: Instagram-naam, notitie}: wie je volgt en wat jou aanspreekt
   gekocht: [],
   lauren: { stukken: [] }, // Laurens kleding (#kast/lauren), los van je eigen kast
   // Keuzes die geld kosten staan hier, zodat je ze kunt uitzetten. Je

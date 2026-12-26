@@ -649,7 +649,16 @@ function rapportParen(kleding, rapport) {
   return Math.min(t, 1.6);
 }
 
-const METHODE_WAARDE = { split: 1.5, tonsurton: 1.2, accent: 1.2, analoog: 0.8, mono: 0.6, neutraal: 0.3, colorblock: -0.5, mix: -3 };
+const verfijnd = i => i.soort === 'loafers' || /kitten|loafer/i.test(i.naam) || (i.soort === 'laarzen' && !isHogeLaars(i) && !winterLaars(i));
+// Alleen schoen, tas of sjaal, en precies één: twee pops is geen accent meer.
+export function popOpRust(o) {
+  if (!['mono', 'tonsurton'].includes(o.kleur.methode)) return null;
+  const pops = [o.slots.schoen, o.slots.tas, o.slots.sjaal].filter(i => i && ['roze', 'geel', 'paars'].includes(info(hoofdkleur(i)).fam)
+    && !String(o.kleur.familie).split('+').includes(info(hoofdkleur(i)).fam));
+  return pops.length === 1 ? pops[0] : null;
+}
+
+const METHODE_WAARDE = { split: 1.5, tonsurton: 1.2, accent: 1.2, analoog: 0.8, mono: 1, neutraal: 0.3, colorblock: -0.5, mix: -3 };
 
 // Een vast getal van 0 tot 1 per stuk per dag: hetzelfde op je telefoon en je
 // laptop, en morgen anders.
@@ -724,8 +733,11 @@ export function score(o, ctx) {
   const gezicht = o.slots.boven || o.slots.heel;
   if (gezicht && ctx.rapport.kleur.gezicht.includes(gezicht.kleur[0])) s += 0.8;
   if (gezicht && /grijs|antraciet|champagne/.test(gezicht.kleur[0] || '') && !/gebreid|pluizig/.test(gezicht.textuur)) s -= 0.6;
-  // kitten heels zijn je signature
-  if (o.slots.schoen && /kitten/i.test(o.slots.schoen.naam)) s += 0.5;
+  // loafers en subtiele enkellaarsjes, plat of met een kittenhak, geven net iets
+  // meer verfijning (rapport p. 4 en 29). Sneakers zijn gewoon goed.
+  if (o.slots.schoen && verfijnd(o.slots.schoen)) s += 0.5;
+  // één kleur van top tot teen wordt levendig met een pop op schoen, tas of sjaal (rapport p. 39)
+  if (popOpRust(o)) s += 1;
   for (const i of kleding) if (ctx.rapport.kleur.accent.includes(i.kleur[0])) s += 0.3;
   // tas in een neutrale basis als er al kleur is; een statement-tas bij rust
   const tas = o.slots.tas;
@@ -1655,7 +1667,7 @@ export function beoordeel(o, ctx, bron = []) {
   const m = o.kleur.methode;
   const kleur = m === 'accent' ? `Neutraal met accent: ${acc.map(i => i.naam).join(' en ')} ${acc.length > 1 ? 'zijn' : 'is'} het accent${rust.length ? `, ${rust.map(i => i.naam).join(', ')} houden het rustig` : ''}.`
     : m === 'tonsurton' ? `Ton-sur-ton in ${o.kleur.familie || 'één familie'}: tinten van dezelfde kleur, de stof maakt het verschil.`
-    : m === 'mono' ? `Monochroom in ${o.kleur.familie}: zorg dat de stoffen verschillen.`
+    : m === 'mono' ? `Monochroom in ${o.kleur.familie}: zorg dat de stoffen verschillen.${popOpRust(o) ? ` ${popOpRust(o).naam} geeft het energie.` : ' Een sneaker, tas of sjaal in roze, geel of paars maakt het levendiger.'}`
     : m === 'neutraal' ? 'Rustig neutraal: geen accent. Een gekleurd stuk (tas, sjaal, schoen) maakt het levendiger.'
     : m === 'analoog' ? `Analoog: buurkleuren (${(o.kleur.families || []).join(' en ')}) die samen een warme of koele stroom maken.`
     : m === 'split' ? 'Split-complementair: één sterke kleur met twee lichte tegenhangers.'

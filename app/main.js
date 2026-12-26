@@ -1,6 +1,6 @@
 // Opstarten: data laden, jouw aanpassingen erover, en de juiste tab tonen.
 import { zetHex } from './kleur.js';
-import { zetRapport } from './ai.js';
+import { zetRapport, zetInfluencers } from './ai.js';
 import { isOnderweg, netjes } from './labels.js';
 import * as opslag from './opslag.js';
 import { $, $$, melding } from './ui.js';
@@ -93,6 +93,7 @@ async function start() {
     app.data = { kast: b.kast, rapport: b.rapport, kennis: b.kennis, rapportOutfits: b['rapport-outfits'], startOutfits: b.outfits };
     zetHex(b.kennis.kleuren);
     zetRapport(b.rapport);
+    zetInfluencers(() => app.staat().influencers || []);
   };
   // Op je eigen computer (de tests) uit de map data/, anders van achter het slot.
   zetBasis(lokaal ? await uitMap() : await opslag.haalBasis(b => {
