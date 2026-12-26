@@ -82,7 +82,8 @@ function vraag(el, melding = '') {
     <button class="knop vol" id="slot-ok" type="submit">Naar binnen</button>
     <p class="klein" id="slot-st" role="status"></p>
     <details><summary class="klein">Jet, wachtwoord kwijt?</summary>
-      <p class="klein">Zet een nieuw wachtwoord in Supabase bij <a href="https://supabase.com/dashboard/project/osuqtfsxmquwqsbgzlqn/functions/secrets" target="_blank" rel="noopener">Edge Functions › Secrets</a>,
+      <p class="klein">Op een toestel waar de app nog open gaat, zie je het bij Stijl › Kennis › Jouw wachtwoord.</p>
+      <p class="klein">Heb je dat niet? Zet dan een nieuw wachtwoord in Supabase bij <a href="https://supabase.com/dashboard/project/osuqtfsxmquwqsbgzlqn/functions/secrets" target="_blank" rel="noopener">Edge Functions › Secrets</a>,
       bij <code>GRIETTE_PRIVE_WACHTWOORD</code>. Je raakt er niets mee kwijt.</p></details>
   </form>`;
   const st = $('#slot-st', el), knop = $('#slot-ok', el);

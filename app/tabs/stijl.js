@@ -153,12 +153,16 @@ function kennis(el, app) {
           <p class="klein" id="code-st"></p>
         </div>`}
     </div>
+    ${wachtwoord() ? `<div class="kaart"><b>Jouw wachtwoord</b>
+      <p class="klein" style="margin:4px 0 8px">Dit toestel onthoudt het. Je hebt het nodig om de app op een ander toestel te openen.</p>
+      <div class="rij"><button class="knop licht" id="ww-toon" type="button">Laat mijn wachtwoord zien</button></div>
+      <p id="ww-zicht" class="verborgen" style="margin:10px 0 0;font-size:18px;user-select:all;overflow-wrap:anywhere"></p></div>` : ''}
     <details class="kaart"><summary class="klein">Liever met een wachtwoord (de oude manier)</summary>
       <div class="rij" style="margin-top:8px"><input class="veld" type="password" id="ww" placeholder="wachtwoord" value="${wachtwoord() ? '••••••••' : ''}" style="flex:1" autocomplete="current-password">
         <button class="knop" id="ww-ok" type="button">Koppel</button></div><p class="klein" id="ww-st"></p>
       <div id="ww-keus"></div>
       <details style="margin-top:8px"><summary class="klein">Weet je je wachtwoord niet meer?</summary>
-        <p class="klein" style="margin:6px 0">Dan is het niet terug te halen — maar je kunt er zelf een nieuw instellen, en je raakt
+        <p class="klein" style="margin:6px 0">Op een toestel dat al gekoppeld is, zie je het hierboven. Lukt dat niet, dan kun je zelf een nieuw instellen, en je raakt
         er niets mee kwijt. Het wachtwoord is een slot op de deur, geen sleutel waarmee de inhoud
         versleuteld is: wat in de opslag staat, staat er met een nieuw wachtwoord nog net zo.</p>
         <p class="klein" style="margin:6px 0">In Supabase: <a href="https://supabase.com/dashboard/project/osuqtfsxmquwqsbgzlqn/functions/secrets" target="_blank" rel="noopener">Edge&nbsp;Functions › Secrets</a>,
@@ -219,6 +223,12 @@ function kennis(el, app) {
     if (!confirm('Uitloggen van dit toestel? Je kast blijft online staan; je hebt een nieuwe link nodig om er weer bij te kunnen.')) return;
     uitloggen();
     kennis(el, app);
+  });
+  const toon = $('#ww-toon');
+  if (toon) toon.addEventListener('click', () => {
+    const p = $('#ww-zicht'), dicht = p.classList.toggle('verborgen');
+    p.textContent = dicht ? '' : wachtwoord();
+    toon.textContent = dicht ? 'Laat mijn wachtwoord zien' : 'Verberg mijn wachtwoord';
   });
   $('#ww-ok').addEventListener('click', async () => {
     const w = $('#ww').value;
