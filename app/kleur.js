@@ -24,6 +24,8 @@ const K = {
   'multi':        ['multi', 0],
 };
 
+export const kleurNamen = () => Object.keys(K);
+
 // Plek op de kleurcirkel per familie, voor analoog en complementair.
 export const CIRKEL = { rood: 0, oranje: 30, geel: 55, groen: 120, turquoise: 175, blauw: 220, paars: 275, roze: 330 };
 

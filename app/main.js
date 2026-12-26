@@ -2,7 +2,7 @@
 import { zetHex } from './kleur.js';
 import { zetRapport } from './ai.js';
 import * as opslag from './opslag.js';
-import { $, $$ } from './ui.js';
+import { $, $$, melding } from './ui.js';
 import { magErin, voordeur } from './slot.js';
 import kastTab from './tabs/kast.js';
 import outfitsTab, { vandaagTab } from './tabs/outfits.js';
@@ -106,7 +106,13 @@ async function start() {
       }
     }
   });
-  opslag.luister(() => { const el = $('.sync'); if (el) el.textContent = opslag.syncStatus; });
+  let mis = false;
+  opslag.luister(() => {
+    const el = $('.sync'); if (el) el.textContent = opslag.syncStatus;
+    const nu = /^nog niet online/.test(opslag.syncStatus);
+    if (nu && !mis) melding('Nog niet online bewaard. Ik probeer het vanzelf opnieuw.', 5000);
+    mis = nu;
+  });
   // Kwam er bij het opslaan iets van elders bij (je laptop, je stylist)? Dan
   // het scherm opnieuw, behalve als je net iets open hebt staan.
   opslag.naSamenvoegen(() => { if (!document.querySelector('.blad-achter')) toon(); });
