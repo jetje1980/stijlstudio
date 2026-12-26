@@ -70,7 +70,7 @@ const JPG = Buffer.from('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP/////////////////////
   ok(await p.$$eval('.raster .tegel', x => x.length) === voor + 1, 'het nieuwe stuk staat in de kast');
 
   // 3. Spiegelcheck
-  await p.goto('http://127.0.0.1:8769/#vandaag'); await p.waitForSelector('#spiegel');
+  await p.goto('http://127.0.0.1:8769/#vandaag'); await p.waitForSelector('#vandaag .meer'); await p.click('#vandaag .meer summary');
   await p.click('#spiegel');
   await p.setInputFiles('#sf', { name: 'ik.jpg', mimeType: 'image/jpeg', buffer: JPG });
   await p.waitForSelector('#sr .kaart', { timeout: 10000 });
