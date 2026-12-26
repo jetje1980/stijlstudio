@@ -2,16 +2,18 @@
 // Alles wordt eerst ge-escaped; daarna maken we er alleen kopjes, alinea's,
 // vet, cursief, lijstjes, afvinkvakjes, tabellen, links en plaatjes van.
 // Links en plaatjes alleen met https://, zodat er nooit iets anders in een
-// href of src belandt.
-import { esc } from './ui.js';
+// href of src belandt. Een plaatje mag ook uit je afgesloten fotomap komen
+// (kluis:map/naam); foto() maakt er dan een tijdelijke link van.
+import { esc, foto } from './ui.js';
 
 const veilig = u => /^https:\/\/[^\s"'<>]+$/i.test(u) ? u : '';
+const beeld = u => /^kluis:griette-[\w\-\/.]+$/.test(u) || veilig(u) ? esc(foto(u.replace(/&amp;/g, '&'), 1200)) : '';
 
 function regel(t) {
   let h = esc(t);
   // &#91;image: …\] (zo exporteert een doc een plaatje zonder adres): weglaten.
   h = h.replace(/&amp;#91;image:[^\]]*\\?\]/g, '');
-  h = h.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_, alt, u) => veilig(u) ? `<img src="${u}" alt="${alt}" loading="lazy">` : '');
+  h = h.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_, alt, u) => beeld(u) ? `<img src="${beeld(u)}" alt="${alt}" loading="lazy">` : '');
   h = h.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, tekst, u) => veilig(u) ? `<a href="${u}" target="_blank" rel="noopener">${tekst}</a>` : tekst);
   h = h.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
   h = h.replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<i>$2</i>');

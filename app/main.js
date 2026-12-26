@@ -1,8 +1,11 @@
 // Opstarten: data laden, jouw aanpassingen erover, en de juiste tab tonen.
 import { zetHex } from './kleur.js';
 import { zetRapport } from './ai.js';
+import { isOnderweg, netjes } from './labels.js';
 import * as opslag from './opslag.js';
-import { $, $$ } from './ui.js';
+import { $, $$, melding } from './ui.js';
+import { lokaal, magErin, voordeur } from './slot.js';
+import { laadLinks, naLinks, zetToegang } from './kluis.js';
 import kastTab from './tabs/kast.js';
 import outfitsTab, { vandaagTab } from './tabs/outfits.js';
 import tasTab from './tabs/tas.js';
@@ -13,14 +16,23 @@ const TABS = { vandaag: vandaagTab, kast: kastTab, outfits: outfitsTab, tas: tas
 export const app = {
   data: {},
   // De kast zoals hij nu is: basis + jouw aanpassingen + wat je toevoegde.
-  kast() {
-    const s = opslag.lees();
-    const weg = new Set(s.weg);
-    return this.data.kast.concat(s.nieuw)
-      .filter(i => !weg.has(i.id))
-      .map(i => s.items[i.id] ? { ...i, ...s.items[i.id] } : i);
+  // Zonder je verkleedkast: die doet niet mee in voorstellen, tassen en tellingen.
+  kast() { return this.metVerkleed().filter(i => !i.verkleed); },
+  // Waaruit de stylist kiest: je kast zonder wat nog onderweg is. Kies je zo'n
+  // stuk zelf (`toch`), dan mag het wel.
+  draagbaar(toch = []) { return this.kast().filter(i => !isOnderweg(i) || toch.includes(i.id)); },
+  verkleed() { return this.metVerkleed().filter(i => i.verkleed); },
+  // Alles wat je hebt, om een bewaarde (feest)look compleet te laten zien.
+  metVerkleed() {
+    const weg = new Set(opslag.lees().weg);
+    return this.alles().filter(i => !weg.has(i.id));
   },
-  item(id) { return this.kast().find(i => i.id === id); },
+  // Ook wat eruit is (Vinted of weg), om het te laten zien en terug te zetten.
+  alles() {
+    const s = opslag.lees();
+    return this.data.kast.concat(s.nieuw).map(i => netjes(s.items[i.id] ? { ...i, ...s.items[i.id] } : i));
+  },
+  item(id) { return this.metVerkleed().find(i => i.id === id); },
   outfits() { return opslag.lees().outfits || []; },
   mappen() { return opslag.lees().mappen || []; },
   bij: opslag.bij,
@@ -64,14 +76,32 @@ async function nieuwsteVersie() {
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') nieuwsteVersie(); });
 
+async function uitMap() {
+  const namen = ['kast', 'rapport', 'kennis', 'outfits', 'rapport-outfits'];
+  const delen = await Promise.all(namen.map(n => fetch(`data/${n}.json`).then(r => r.json())));
+  return Object.fromEntries(namen.map((n, i) => [n, delen[i]]));
+}
+
 async function start() {
   nieuwsteVersie();
-  const [kast, rapport, kennis, outfits, rapportOutfits] = await Promise.all(
-    ['kast', 'rapport', 'kennis', 'outfits', 'rapport-outfits'].map(n => fetch(`data/${n}.json?v=${VERSIE}`).then(r => r.json())));
-  app.data = { kast, rapport, kennis, rapportOutfits, startOutfits: outfits };
-  zetHex(kennis.kleuren);
-  zetRapport(rapport);
-  await opslag.laad();
+  // laad() leest meteen wie er ingelogd is; het ophalen loopt nog door.
+  const geladen = opslag.laad();
+  if (!magErin()) { await geladen; return voordeur($('#scherm')); }
+  document.body.classList.remove('dicht');
+  await geladen;
+  const zetBasis = b => {
+    app.data = { kast: b.kast, rapport: b.rapport, kennis: b.kennis, rapportOutfits: b['rapport-outfits'], startOutfits: b.outfits };
+    zetHex(b.kennis.kleuren);
+    zetRapport(b.rapport);
+  };
+  // Op je eigen computer (de tests) uit de map data/, anders van achter het slot.
+  zetBasis(lokaal ? await uitMap() : await opslag.haalBasis(b => {
+    zetBasis(b);
+    if (!document.querySelector('.blad-achter')) toon();
+  }));
+  const { kast, startOutfits: outfits } = app.data;
+  zetToegang(opslag.wachtwoord);
+  await laadLinks();
   // Eerste keer: je bestaande outfits en draaglog overnemen.
   if (!opslag.lees().outfits) {
     opslag.bij(s => {
@@ -99,10 +129,18 @@ async function start() {
       }
     }
   });
-  opslag.luister(() => { const el = $('.sync'); if (el) el.textContent = opslag.syncStatus; });
+  let mis = false;
+  opslag.luister(() => {
+    const el = $('.sync'); if (el) el.textContent = opslag.syncStatus;
+    const nu = /^nog niet online/.test(opslag.syncStatus);
+    if (nu && !mis) melding('Nog niet online bewaard. Ik probeer het vanzelf opnieuw.', 5000);
+    mis = nu;
+  });
   // Kwam er bij het opslaan iets van elders bij (je laptop, je stylist)? Dan
   // het scherm opnieuw, behalve als je net iets open hebt staan.
   opslag.naSamenvoegen(() => { if (!document.querySelector('.blad-achter')) toon(); });
+  // Foto's van een ander toestel: zodra de links er zijn, laten zien.
+  naLinks(() => { if (!document.querySelector('.blad-achter') && document.querySelector('img[src^="data:image/svg"]')) toon(); });
   window.addEventListener('hashchange', toon);
   toon();
 }

@@ -2,7 +2,7 @@
 """Zet een nieuw versienummer in index.html, zodat telefoons na een update
 meteen de nieuwe code laden in plaats van een kopie uit hun geheugen.
 
-Draai dit bij elke wijziging aan app/ of data/:  python3 tools/versie.py
+Draai dit bij elke wijziging aan app/:  python3 tools/versie.py
 Het schrijft de importmap opnieuw voor alle bestanden in app/.
 """
 import os, re, time

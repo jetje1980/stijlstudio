@@ -1,6 +1,6 @@
 // Alles wat jij verandert, in één staat: in de browser én in Supabase, zodat
-// telefoon en laptop hetzelfde zien. De kast zelf komt uit data/kast.json;
-// hier staan alleen jouw aanpassingen daarop.
+// telefoon en laptop hetzelfde zien. De kast zelf komt uit de basisgegevens
+// (haalBasis); in de staat staan alleen jouw aanpassingen daarop.
 
 import { BASIS, SLEUTEL as PUBLIEK, token, ingelogd, start as startInloggen,
          stuurLink, verifieerCode, uitloggen, wie, haalGebruiker } from './inloggen.js';
@@ -34,12 +34,12 @@ export function zetWachtwoord(w) { try { w ? localStorage.setItem(WW, w) : local
 
 // Online lezen en schrijven als je ingelogd bent. Geen wachtwoord nodig: je
 // token zegt wie je bent, en de database laat alleen jouw eigen rijen door.
-async function viaLogin(actie, extra = {}) {
+async function viaLogin(actie, extra = {}, sleutel = SLEUTEL) {
   const t = await token();
   if (!t) return null;
   const koppen = { apikey: PUBLIEK, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' };
   if (actie === 'lees') {
-    const r = await fetch(`${TABEL}?key=eq.${encodeURIComponent(SLEUTEL)}&select=value&limit=1`, { headers: koppen });
+    const r = await fetch(`${TABEL}?key=eq.${encodeURIComponent(sleutel)}&select=value&limit=1`, { headers: koppen });
     if (!r.ok) throw new Error('lezen gaf ' + r.status);
     const rijen = await r.json();
     return { value: rijen && rijen[0] ? rijen[0].value : null };
@@ -64,12 +64,39 @@ async function poort(actie, extra = {}) {
   return d;
 }
 
+// De basisgegevens: je kast, stijlrapport, kennis en startoutfits. Die staan
+// niet meer bij de site, maar in een eigen rij achter hetzelfde slot. De app
+// leest ze alleen. Een kopie op dit toestel, zodat hij ook zonder internet opent.
+const BASIS_RIJ = 'stijlstudio-basis', BASIS_KOPIE = 'stijlstudio-basisgegevens', BASIS_VERS = 12 * 3600e3;
+const BASIS_DELEN = ['kast', 'rapport', 'kennis', 'outfits', 'rapport-outfits'];
+export function vergeetBasis() { try { localStorage.removeItem(BASIS_KOPIE); } catch (e) {} }
+async function basisOnline() {
+  const d = (await viaLogin('lees', {}, BASIS_RIJ)) || (await poort('lees', { key: BASIS_RIJ }));
+  const b = d.value && JSON.parse(d.value);
+  if (!b || BASIS_DELEN.some(n => !b[n])) throw new Error('je kast staat nog niet online');
+  try { localStorage.setItem(BASIS_KOPIE, JSON.stringify({ sinds: Date.now(), b })); } catch (e) { /* vol: dan volgende keer weer ophalen */ }
+  return b;
+}
+// `nieuwer` krijgt de gegevens als er online iets anders stond dan in de kopie.
+export async function haalBasis(nieuwer = () => {}) {
+  let kopie = null;
+  try { kopie = JSON.parse(localStorage.getItem(BASIS_KOPIE) || 'null'); } catch (e) { /* kapotte kopie */ }
+  if (!kopie || !kopie.b || BASIS_DELEN.some(n => !kopie.b[n])) return basisOnline();
+  if (Date.now() - kopie.sinds > BASIS_VERS) {
+    basisOnline().then(b => { if (JSON.stringify(b) !== JSON.stringify(kopie.b)) nieuwer(b); }).catch(() => {});
+  }
+  return kopie.b;
+}
+
 export const leeg = () => ({
   versie: 1, bijgewerkt: 0,
   items: {},          // id → aanpassingen op een stuk (labels, nagekeken, naam)
   nieuw: [],          // stukken die je in de nieuwe app toevoegde
   weg: [],            // verwijderde stukken
-  outfits: null,      // null = nog niet overgenomen uit data/outfits.json
+  beslissen: [],      // stukken waarvan je nog kiest: kast, Vinted of weg
+  vinted: [],         // {id, sinds, album}: te verkopen; staan ook in weg
+  verkocht: [],       // {id, datum}: al verkocht; staan ook in weg
+  outfits: null,      // null = nog niet overgenomen uit de startoutfits
   mappen: null,
   gedragen: {},       // datum → [ids]
   geheugen: {},       // id → {weg, gekozen}: wat je wegwisselt of kiest
@@ -77,6 +104,7 @@ export const leeg = () => ({
   kennis: [],         // jouw screenshots en notities
   inspo: [],          // inspiratiebeelden met bevestigde analyse
   gekocht: [],
+  lauren: { stukken: [] }, // Laurens kleding (#kast/lauren), los van je eigen kast
   // Keuzes die geld kosten staan hier, zodat je ze kunt uitzetten. Je
   // stylingfoto's meesturen naar de stylist staat aan: zij vroeg erom, en bij
   // de knop staat wat het kost.
@@ -87,6 +115,9 @@ export const leeg = () => ({
 let staat = leeg();
 let luisteraars = [];
 let wachtrij = null;
+let openstaand = false;   // hier staat iets dat nog niet online is
+let laadFout = false;     // ophalen lukte niet: eerst opnieuw kijken, dan pas sturen
+let bezig = false, laatstGekeken = 0;
 export let syncStatus = 'alleen op dit toestel';
 // Wanneer de opslag voor het laatst iets van jou kreeg, en hoe groot dat was.
 // Puur om te kunnen laten zien wat er staat voordat je iets overschrijft.
@@ -96,6 +127,7 @@ export const lees = () => staat;
 export function bij(fn) {
   fn(staat);
   staat.bijgewerkt = Date.now();
+  openstaand = true;
   try { localStorage.setItem(SLEUTEL, JSON.stringify(staat)); } catch (e) { console.warn('opslaan lukte niet', e); }
   clearTimeout(wachtrij);
   wachtrij = setTimeout(stuurNaarSupabase, 1500);
@@ -112,9 +144,12 @@ function gelijkeAfkomst(hier, daar) {
   const ids = (lijst, veld) => new Set((lijst || []).map(x => (x && x[veld]) || x));
   const onbekend = (a, b) => [...a].some(x => !b.has(x));
   if (onbekend(new Set(Object.keys(daar.items || {})), new Set(Object.keys(hier.items || {})))) return false;
-  for (const veld of ['nieuw', 'tassen', 'inspo', 'kennis', 'gekocht']) {
+  for (const veld of ['nieuw', 'tassen', 'inspo', 'kennis', 'gekocht', 'vinted', 'verkocht']) {
     if (onbekend(ids(daar[veld], 'id'), ids(hier[veld], 'id'))) return false;
   }
+  // Beslist op dit toestel? Dan staat het stuk nu in nieuw.
+  if (onbekend(ids(daar.beslissen, 'id'), ids((hier.beslissen || []).concat(hier.nieuw || []), 'id'))) return false;
+  if (onbekend(ids((daar.lauren || {}).stukken, 'id'), ids((hier.lauren || {}).stukken, 'id'))) return false;
   if (onbekend(new Set(Object.keys(daar.gedragen || {})), new Set(Object.keys(hier.gedragen || {})))) return false;
   return true;
 }
@@ -132,9 +167,11 @@ export async function laad() {
     syncStatus = link && link.fout ? link.fout : 'alleen op dit toestel — nog niet ingelogd';
     return staat;
   }
+  laadFout = false;
   try {
     const d = (await viaLogin('lees')) || (await poort('lees'));
     const ver = d.value && JSON.parse(d.value);
+    laatstGekeken = Date.now();
     opslagKant = { tel: telStaat(ver), staat: ver };
     const hierVeranderd = !basis || !gelijk(staat, basis);
     if (ver && basis && hierVeranderd && !gelijk(ver, basis)) {
@@ -182,7 +219,7 @@ export async function laad() {
       mogenDuwen = false;
       syncStatus = 'twee versies — kies bij Stijl welke kant leidt';
     }
-  } catch (e) { syncStatus = 'sync: ' + e.message; }
+  } catch (e) { laadFout = true; syncStatus = nietOnline(e); }
   return staat;
 }
 
@@ -193,14 +230,52 @@ let mogenDuwen = false;
 export const magAutomatischSyncen = () => mogenDuwen;
 export function laatSyncenToe() { mogenDuwen = true; }
 
+const nietOnline = e => `nog niet online bewaard (${e.message})`;
+
+// Alles hoort online te staan, niet alleen op dit toestel. Lukt sturen niet
+// (geen bereik), dan proberen we het vanzelf opnieuw: na een halve minuut, als
+// er weer internet is, en als je de app wegklapt of weer opent. Bij het openen
+// halen we ook op wat er op een ander toestel bij kwam.
+async function bijwerken() {
+  if (!ingelogd() && !wachtwoord()) return;
+  if (laadFout) {
+    await laad();
+    if (laadFout) return;
+    samengevoegdLuisteraars.forEach(l => l(staat));
+  }
+  if (openstaand) return stuurNaarSupabase();
+  if (!mogenDuwen || !basis || bezig || Date.now() - laatstGekeken < 30000) return;
+  try {
+    const d = (await viaLogin('lees')) || (await poort('lees'));
+    laatstGekeken = Date.now();
+    if (openstaand || bezig) return;   // intussen iets veranderd: dat voegt zelf samen
+    const ver = d.value && JSON.parse(d.value);
+    if (!ver || gelijk(ver, basis)) return;
+    staat = { ...leeg(), ...ver };
+    bewaarLokaal();
+    zetBasis(ver);
+    syncStatus = 'gesynchroniseerd';
+    samengevoegdLuisteraars.forEach(l => l(staat));
+  } catch (e) { /* niets kwijt: hier was niets veranderd */ }
+}
+window.addEventListener('online', bijwerken);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') bijwerken();
+  else if (openstaand && !laadFout) { clearTimeout(wachtrij); stuurNaarSupabase(); }
+});
+
 async function stuurNaarSupabase() {
   if (!ingelogd() && !wachtwoord()) return;
+  if (laadFout) { await bijwerken(); if (laadFout) { opnieuwProberen(); luisteraars.forEach(l => l(staat)); } return; }
+  // Eén tegelijk; wat er intussen bij komt, gaat er direct achteraan.
+  if (bezig) { clearTimeout(wachtrij); wachtrij = setTimeout(stuurNaarSupabase, 500); return; }
   if (!mogenDuwen) {
     syncStatus = 'nog niet gekoppeld — kies eerst welke kant leidt';
     luisteraars.forEach(l => l(staat));
     return;
   }
   try {
+    bezig = true;
     // Eerst kijken wat er nu online staat. Veranderde daar iets sinds dit
     // toestel het laatst keek (je laptop, je stylist), dan voegen we dat
     // samen. Zonder deze stap overschreef je telefoon het gewoon.
@@ -215,13 +290,19 @@ async function stuurNaarSupabase() {
       }
     }
     const online = { value: JSON.stringify(staat) };
+    openstaand = false;
     if (!(await viaLogin('schrijf', online))) await poort('schrijf', online);
-    zetBasis(staat);
+    // De basis is wat er verstuurd is, niet wat er nu staat: tikte je tijdens
+    // het versturen iets aan, dan zou dat anders als "al online" tellen.
+    zetBasis(JSON.parse(online.value));
+    laatstGekeken = Date.now();
     syncStatus = samen ? 'samengevoegd' : 'gesynchroniseerd';
     if (samen) samengevoegdLuisteraars.forEach(l => l(staat));
-  } catch (e) { syncStatus = 'sync: ' + e.message; }
+  } catch (e) { openstaand = true; syncStatus = nietOnline(e); opnieuwProberen(); }
+  bezig = false;
   luisteraars.forEach(l => l(staat));
 }
+function opnieuwProberen() { clearTimeout(wachtrij); wachtrij = setTimeout(stuurNaarSupabase, 30000); }
 // Kwam er bij het opslaan iets van elders bij? Dan mag het scherm opnieuw.
 const samengevoegdLuisteraars = [];
 export const naSamenvoegen = fn => samengevoegdLuisteraars.push(fn);
@@ -274,7 +355,7 @@ export async function probeerSync() {
 export async function duwNaarOpslag() {
   const online = { value: JSON.stringify(staat) };
   if (!(await viaLogin('schrijf', online))) await poort('schrijf', online);
-  zetBasis(staat);
+  zetBasis(JSON.parse(online.value));
   syncStatus = 'gesynchroniseerd';
   opslagKant = { tel: telStaat(staat), staat: staat };
   luisteraars.forEach(l => l(staat));

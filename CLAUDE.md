@@ -8,14 +8,18 @@ Taal in code, commentaar en UI: Nederlands, informeel (je/jij).
   - `app/kleur.js` — kleurfamilies en het herkennen van de kleurmanier (mono, ton-sur-ton, accent, analoog, split, colorblock).
   - `app/vorm.js` — silhouet, stofcontrast en kleurverhouding van een hele look. Rekent de verhouding uit rolvlakken, zodat een inspiratiebeeld en een outfit uit de kast door dezelfde regels gaan.
   - `app/broek-schoen.js` — welke schoen onder welke broek (stylingtheorie, met bronnen). Blokkeert nooit een outfit.
-  - `app/engine.js` — de stylist die rekent: rapportregels, sferen, wensen, weer, voorstellen, wisselen en de tas. Geen AI.
+  - `app/engine.js` — de stylist die rekent: rapportregels, sferen, wensen, weer, voorstellen, de look van de dag (`dagLook`), wisselen en de tas. Geen AI. Voorstellen komen uit `app.draagbaar()`: je kast zonder wat "(onderweg)" in de naam heeft.
   - `app/ai.js` — de enige AI-aanroepen (labels uit een foto, "waarom", spiegelcheck) via de Supabase-functie `claude`.
   - `app/opslag.js` — jouw staat in localStorage, en online bewaren. Ingelogd: rechtstreeks naar `public.stijlstudio_data` met je eigen token (row level security). Anders de oude weg via de functie `griette-prive` met wachtwoord.
   - `app/inloggen.js` — inloggen met een mailtje (magic link), met de hand geschreven: link aanvragen, de sessie uit de adresbalk oppakken, token verversen, uitloggen.
+  - `app/kluis.js` — de afgesloten fotomap. In de gegevens staat `kluis:map/naam`; de functie `fotos` geeft er tijdelijke links bij (3 dagen), alleen aan wie binnen is. `foto()` in ui.js vertaalt, ook oude Cloudinary-adressen. Nieuwe foto's altijd via `upload()`, nooit meer naar Cloudinary.
+  - `app/slot.js` — het slot op de voordeur. Jets wachtwoord opent alles, Laurens wachtwoord (`staat.lauren.wachtwoord`) alleen haar eigen pagina, via de functie `lauren` (foto's en nieuwe stukken toevoegen, en kiezen: te klein, Vinted, verkocht of weg). Op 127.0.0.1 is er geen slot. Bij de site zelf staat alleen code, niets van Jet.
   - `app/kaart.js` — outfitkaart rechtstreeks op canvas (geen html2canvas).
-  - `app/tabs/` — Vandaag en Outfits (allebei in `outfits.js`, eigen knop in de onderbalk; Outfits heeft zoeken op woord en gelegenheden), Kast, Tas, Stijl. `plan.js`: plannen (feest, etentje): een map met datum, link, notitie, de tekst van het plan (veilige markdown via `app/markdown.js`, ingeklapt onder "Lees het plan") en afvinklijst; komt op Vandaag als het binnen twee weken is. `inspo.js`: inspiratiebeelden, de check "klopt dit?", je smaak van nu en "maak na".
+  - `app/tabs/` — Vandaag en Outfits (allebei in `outfits.js`, eigen knop in de onderbalk; Outfits heeft zoeken op woord en gelegenheden), Kast, Tas, Stijl. `plan.js`: plannen (feest, etentje): een map met datum, link, notitie, de tekst van het plan (veilige markdown via `app/markdown.js`, ingeklapt onder "Lees het plan"; plaatjes `![…](kluis:map/naam)` gaan door `foto()`) en afvinklijst; komt op Vandaag als het binnen twee weken is. `lauren.js`: Laurens kleding op `#kast/lauren`, in `staat.lauren.stukken`, los van `app.kast()` en dus nooit in outfits, tassen of tellingen; per stuk `waar` (`vinted`, `verkocht`, `weg` of leeg), `teKlein` en `gekozen` (wie en wanneer), echt wissen kan niet. `beslissen.js`: blijft het, verkleedkast, Vinted, verkocht of weg, op `#kast/beslissen` (`staat.beslissen`, `staat.vinted`, `staat.verkocht`, `staat.weg`); `verplaats()` is de enige plek die een stuk eruit haalt of terugzet. `fotos.js`: extra foto's per stuk (eigen, winkel, spiegelselfie, …) als `{id, url, soort}`, in `staat.items[id].fotos` en bij Lauren op het stuk zelf; geen maximum, `eigen` is wat Vinted nodig heeft. `verkleed.js`: de verkleedkast op `#kast/verkleed`: stukken met `verkleed: true`, die `app.kast()` weglaat (dus nooit in voorstellen, tassen of tellingen) en `app.metVerkleed()` wel geeft, voor bewaarde feestlooks. `inspo.js`: inspiratiebeelden, de check "klopt dit?", je smaak van nu en "maak na".
+- `wrangler.jsonc` + `.assetsignore` — de site bij Cloudflare. In `.assetsignore` staat wat er online komt; een nieuwe map voor de app moet daarbij, anders komt hij niet mee.
 - `supabase/` — de edge functions, en in `migraties/` de SQL die met de hand in de SQL-editor gedraaid is (de MCP-weg vroeg om een goedkeuring die niet aankwam).
-- `data/` — kast, rapport, kennis en de startoutfits. `kast.json` is gemaakt door `tools/migreer.py` uit een backup van de oude app.
+- De basisgegevens (kast, rapport, kennis, startoutfits) staan niet in de repo maar achter het slot: Supabase `stijlstudio_data`, rij `stijlstudio-basis` (`haalBasis()` in opslag.js). Aanpassen doe je daar; telefoons halen het binnen twaalf uur op. De foto's uit het rapport staan in de fotomap onder `griette-kennis/`. **Zet nooit iets van Jet terug in de repo.**
+- `data/` en `rapport/` staan in `.gitignore`. Voor de tests zet `tools/testdata.sh` een kopie klaar uit de geschiedenis.
 - De oude app (`griette.html`, `outfitkaart.html`, …) is weg; terug te halen uit commit `8cc14e0`. `tools/dump-oud.js` heeft hem nodig.
 
 ## Regels
@@ -27,13 +31,15 @@ Taal in code, commentaar en UI: Nederlands, informeel (je/jij).
 - `python3 tools/versie.py` — nieuw versienummer en importmap in index.html, anders blijven telefoons oude code draaien.
 
 ## Testen
+- Eerst één keer `tools/testdata.sh`, anders missen de tests `data/`.
 - `node tests/engine.test.mjs` — de motor op de echte kast.
 - `node tests/app.test.cjs` — de hele app in Chromium (Playwright), offline.
 - `node tests/tas-onthoud.test.cjs` — de tas blijft staan na opnieuw openen; datum schuift goed mee.
 - `node tests/tas-kies.test.cjs` — "Ik kies uit mijn stukken": opties per moment, compact kiezen, extra outfits, tas vastzetten en tijdens het weekend wisselen.
 - `node tests/ai.test.cjs` — de AI-functies met een nagebootste stylist (de echte is offline niet bereikbaar).
 - `node tests/sync.test.cjs` — koppelen met een wachtwoord overschrijft de opslag niet zonder dat je kiest.
-- `node tests/item-fotos.test.cjs` — meer foto's bij een stuk (zo gestyled, zoals ik het draag, detail).
+- `node tests/item-fotos.test.cjs` — meer foto's bij een stuk (eigen, winkel, spiegelselfie, …), in jouw kast en bij Lauren.
+- `node tests/hele-kast.test.mjs` — de look van de dag laat je hele kast langskomen: elke dag een ander stuk centraal, niets wat onderweg is, sets samen.
 - `node tests/broek-schoen.test.mjs` — welke schoen onder welke broek, op de echte kast.
 - `node tests/namaken.test.mjs` — silhouet, stof en kleurverhouding van een beeld namaken uit de kast.
 - `node tests/stylingfotos.test.cjs` — je eigen stylingfoto's gaan mee naar de stylist, met de kosten erbij en een schakelaar.
@@ -41,4 +47,10 @@ Taal in code, commentaar en UI: Nederlands, informeel (je/jij).
 - `node tests/inloggen.test.cjs` — inloggen met een mailtje: link aanvragen, terugkomen, verversen, uitloggen.
 - `node tests/laarzen-weer.test.mjs` — hoge laarzen nooit onder een broek, en zonder weer rekenen met de maand.
 - `node tests/outfit-overzicht.test.cjs` — je ⭐-outfits, rondjes van 10 en het archief voor voorbije reizen.
+- `node tests/lauren.test.cjs` — Laurens pagina: toevoegen, maat, te klein, Vinted, verkocht, weg en weer terug, en nooit in jouw kast.
+- `node tests/beslissen.test.cjs` — kiezen tussen kast, Vinted, verkocht en weg, ook vanuit de kast, en weer terug.
+- `node tests/slot.test.cjs` — het slot: Lauren komt alleen op haar pagina, Jet overal, een fout wachtwoord nergens.
+- `node tests/lauren-functie.test.mjs` — de echte functie `lauren`: wat Lauren mag bewaren, en dat Jets gegevens blijven staan.
+- `node tests/verkleed.test.cjs` — de verkleedkast: niet in je kast of voorstellen, wel in je feestlook, toevoegen en terugzetten.
+- `node tests/fotos-functie.test.mjs` — de echte functie `fotos`: wie bij welke foto's mag. `tests/fotomap.cjs` bootst hem na voor de andere tests.
 - `node tools/check.mjs` — laadt elke module echt in. `node --check` leest een .js als script en mist daardoor een backtick in een prompttekst, die de string stilletjes afsluit.

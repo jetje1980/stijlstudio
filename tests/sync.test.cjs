@@ -282,6 +282,37 @@ async function nieuweApp(b, poort, lokaal) {
     await p.close();
   }
 
+  // 9. "alles moet in database staan en niet op telefoon alleen"
+  {
+    const nu = Date.now(), poort = maakPoort(staat(3, nu));
+    const { p } = await nieuweApp(b, poort, { staat: staat(3, nu), ww: 'ww' });
+    await p.waitForTimeout(2500);
+    const o = f => p.evaluate(f);
+    const zicht = v => p.evaluate(v => { Object.defineProperty(document, 'visibilityState', { value: v, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }, v);
+    const online = () => JSON.parse(poort.waarde).gekocht.map(x => x.id).join();
+    let hoe = r => r.abort();
+    await p.route(/functions\/v1\/griette-prive/, r => hoe(r));
+    await o(async () => (await import('/app/opslag.js')).bij(s => { s.gekocht.push({ id: 'offline' }); }));
+    await p.waitForTimeout(2000);
+    ok(/^nog niet online/.test(await o(async () => (await import('/app/opslag.js')).syncStatus)), 'zonder internet zegt hij dat het nog niet online staat');
+    hoe = poort.route;
+    await o(() => { window.dispatchEvent(new Event('online')); }); await p.waitForTimeout(800);
+    ok(online() === 'offline', 'weer internet: het gaat vanzelf alsnog', online());
+    await o(async () => (await import('/app/opslag.js')).bij(s => { s.gekocht.push({ id: 'weg' }); }));
+    await zicht('hidden'); await p.waitForTimeout(500);
+    ok(online() === 'offline,weg', 'app wegklappen stuurt het meteen', online());
+    // Iets veranderen terwijl het vorige nog onderweg is.
+    hoe = async r => { await new Promise(k => setTimeout(k, 700)); return poort.route(r); };
+    await o(async () => { const m = await import('/app/opslag.js'); m.bij(s => { s.gekocht.push({ id: 'een' }); }); setTimeout(() => m.bij(s => { s.gekocht.push({ id: 'twee' }); }), 2500); });
+    await p.waitForTimeout(7500);
+    ok(online() === 'offline,weg,een,twee', 'een wijziging tijdens het versturen raakt niet kwijt', online());
+    // Een ander toestel zet er iets bij; hier verschijnt het bij het openen.
+    const v = JSON.parse(poort.waarde); v.gekocht.push({ id: 'laptop' }); v.bijgewerkt = Date.now(); poort.waarde = JSON.stringify(v);
+    await o(() => { const e = Date.now.bind(Date); Date.now = () => e() + 60000; }); await zicht('visible'); await p.waitForTimeout(1800);
+    ok((await o(async () => (await import('/app/opslag.js')).lees().gekocht.map(x => x.id).join())).endsWith('laptop'), 'wat op een ander toestel bij kwam, staat er bij het openen');
+    await p.close();
+  }
+
   await b.close();
   server.close();
   console.log(fout ? '\n' + fout + ' fout' : '\nalles goed');

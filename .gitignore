@@ -1,0 +1,6 @@
+# Van Jet, dus niet openbaar: staat achter het slot (rij stijlstudio-basis en de fotomap).
+# Voor de tests: tools/testdata.sh
+/data/
+/rapport/
+/.wrangler/
+/node_modules/

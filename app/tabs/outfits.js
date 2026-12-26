@@ -2,13 +2,14 @@
 // als je dat niet wilt: dan krijg je drie voorstellen in drie verschillende
 // kleurmanieren, en stuur je daarna bij.
 import { planKaart, koppelPlan, planBlad, komendePlannen, heeftPlan, overHoeveel } from './plan.js';
-import { stelVoor, alternatieven, maakOutfit, slotVan, andereKleur, voegStukToe, beoordeel, SFEREN, WENSEN, weerKlasse, geschatteTemp, outfitPastBijWeer } from '../engine.js';
+import { stelVoor, dagLook, alternatieven, maakOutfit, slotVan, andereKleur, voegStukToe, beoordeel, SFEREN, WENSEN, weerKlasse, geschatteTemp, outfitPastBijWeer } from '../engine.js';
 import { METHODEN, info } from '../kleur.js';
-import { esc, $, $$, collage, foto, blad, melding, chips, stip, tegel, verklein } from '../ui.js';
+import { esc, $, $$, collage, foto, blad, melding, chips, stip, tegel, verklein, extraFotos } from '../ui.js';
 import { tekenKaart, deelOfBewaar } from '../kaart.js';
 import { vertelOver, spiegelcheck, FOTO_CENT } from '../ai.js';
 import { huidigeSmaak } from './inspo.js';
-import { detail as itemDetail, extraFotos, FOTO_SOORTEN } from './kast.js';
+import { detail as itemDetail } from './kast.js';
+import { soortLabel } from './fotos.js';
 
 const MANIEREN = ['tonsurton', 'mono', 'accent', 'analoog', 'split', 'colorblock', 'neutraal'];
 const KLEURKEUZE = ['donkerblauw', 'lichtblauw', 'bruin', 'camel', 'zwart', 'ecru', 'groen', 'olijf/khaki', 'rood', 'roze', 'paars', 'geel', 'oranje', 'turquoise'];
@@ -66,7 +67,7 @@ export function zoekOutfits(outfits, woorden, perId, mappen) {
   return outfits.filter(o => { const t = zoekTekst(o, perId, mappen); return delen.every(d => t.includes(d)); });
 }
 export const inArchief = (o, mappen) => !!o.archief || mappen.some(m => m.archief && m.id === o.map);
-let vandaagSeed = 0, vandaagOutfit = null, vandaagSleutel = '';
+let vandaagSeed = 0, vandaagOutfit = null, vandaagGehad = [], vandaagSleutel = '';
 const vandaagDatum = () => new Date().toISOString().slice(0, 10);
 
 function lijst(el, app) {
@@ -76,7 +77,7 @@ function lijst(el, app) {
   const sterren = actief.filter(o => o.ster);
   const mappen = alleMappen.filter(m => !m.archief && (heeftPlan(m) || actief.some(o => o.map === m.id)));
   if (mapFilter && !mappen.some(m => m.id === mapFilter)) mapFilter = '';
-  const perId = Object.fromEntries(app.kast().map(i => [i.id, i]));
+  const perId = Object.fromEntries(app.metVerkleed().map(i => [i.id, i]));
   const klasse = weerInfo ? weerInfo.klasse : weerKlasse(null);
   const w = weergave || (sterren.length ? 'ster' : 'weer');
   const past = o => outfitPastBijWeer(o.items.map(id => perId[id]).filter(Boolean), klasse);
@@ -163,8 +164,17 @@ function lijst(el, app) {
 const nogTeDoen = m => (m.plan.lijst || []).filter(x => !x.klaar).length;
 const planMapLeeg = (id, mappen) => !!id && mappen.some(m => m.id === id && heeftPlan(m));
 
+// Wat je de afgelopen twee weken aanhad (vandaag niet meegeteld). Alleen
+// kleding: schoenen, een jas en een tas draag je gerust vaker.
+function netGedragen(app) {
+  const nu = vandaagDatum(), sinds = new Date(Date.now() - 14 * 864e5).toISOString().slice(0, 10);
+  const ids = Object.entries(app.staat().gedragen).filter(([d]) => d >= sinds && d < nu).flatMap(([, l]) => l);
+  const perId = Object.fromEntries(app.kast().map(i => [i.id, i]));
+  return new Set(ids.filter(id => perId[id] && ['boven', 'onder', 'heel', 'laag'].includes(perId[id].rol)));
+}
+
 function vandaagCtx(app) {
-  return { rapport: app.data.rapport, weer: weerInfo ? weerInfo.klasse : weerKlasse(null), geheugen: app.staat().geheugen, seed: vandaagSeed, smaak: huidigeSmaak(app) };
+  return { rapport: app.data.rapport, weer: weerInfo ? weerInfo.klasse : weerKlasse(null), geheugen: app.staat().geheugen, seed: vandaagSeed, smaak: huidigeSmaak(app), recent: netGedragen(app) };
 }
 
 function vandaag(el, app, opnieuw) {
@@ -172,16 +182,18 @@ function vandaag(el, app, opnieuw) {
   if (!plek) return;
   const sleutel = `${vandaagDatum()}|${vandaagSeed}|${weerInfo ? weerInfo.klasse : weerKlasse(null)}`;
   if (opnieuw || !vandaagOutfit || vandaagSleutel !== sleutel) {
-    // Eén voorstel, maar uit een ruimere top: met "Andere" schuif je door.
-    const lijst = stelVoor(app.kast(), { ...vandaagCtx(app), seed: 0 }, 8);
-    vandaagOutfit = lijst.length ? lijst[vandaagSeed % lijst.length] : null;
+    // Eén voorstel, elke dag een ander stuk centraal; "Andere" geeft het
+    // volgende, zonder de stukken die je vandaag al voorbij zag komen.
+    if (!vandaagSeed || vandaagSleutel.split('|')[2] !== sleutel.split('|')[2]) vandaagGehad = [];
+    vandaagOutfit = dagLook(app.draagbaar(), vandaagCtx(app), vandaagDatum(), vandaagSeed, vandaagGehad);
+    if (vandaagOutfit) vandaagGehad = vandaagGehad.concat(vandaagOutfit).slice(-8);
     vandaagSleutel = sleutel;
   }
   const o = vandaagOutfit;
   const bijgehouden = plek.querySelector('p.klein') && /bijgehouden/.test(plek.querySelector('p.klein').textContent) ? plek.querySelector('p.klein').outerHTML : '';
   if (!o) { plek.innerHTML = bijgehouden + '<p class="klein">Ik vind nu niets passends. Kijk of je kast labels heeft.</p>'; return; }
   // de jas kies je zelf: welke, en of hij echt nodig is
-  plek.innerHTML = bijgehouden + outfitHtml(o) + `
+  plek.innerHTML = bijgehouden + (o.centraal && o.items.includes(o.centraal) ? `<p class="klein">Vandaag uit je kast gehaald: <b>${esc(o.centraal.naam)}</b></p>` : '') + outfitHtml(o) + `
     <div class="chips"><button class="chip" data-slot="jas" type="button">${o.slots.jas ? 'Andere jas, of zonder' : 'Jas erbij?'}</button><button class="chip" data-v="erbij" type="button">＋ Stuk erbij</button><button class="chip" data-v="oordeel" type="button">Wat vind je ervan?</button></div>
     <div class="rij" style="margin-top:10px">
       <button class="knop" data-v="aan" type="button">Vandaag aan</button>
@@ -206,8 +218,8 @@ function vandaag(el, app, opnieuw) {
 
 // ── Opruimen: dubbele en onvolledige outfits ──────────────────────────────
 function opruimen(app, klaar) {
-  const kast = new Set(app.kast().map(i => i.id));
-  const perId = Object.fromEntries(app.kast().map(i => [i.id, i]));
+  const kast = new Set(app.metVerkleed().map(i => i.id));
+  const perId = Object.fromEntries(app.metVerkleed().map(i => [i.id, i]));
   const gezien = new Map(), dubbel = [], onvolledig = [];
   for (const o of app.outfits()) {
     const echt = o.items.filter(id => kast.has(id));
@@ -236,7 +248,7 @@ function opruimen(app, klaar) {
 // Eén kaart tegelijk, tien per keer: dat is te doen. Wat bij het weer van nu
 // past komt eerst. Niets gaat weg: archief is terug te halen.
 function rondje(app, klasse, klaar) {
-  const perId = Object.fromEntries(app.kast().map(i => [i.id, i]));
+  const perId = Object.fromEntries(app.metVerkleed().map(i => [i.id, i]));
   const its = o => o.items.map(id => perId[id]).filter(Boolean);
   const mappen = app.mappen();
   const open = app.outfits().filter(o => !inArchief(o, mappen) && !o.ster).reverse();
@@ -382,9 +394,9 @@ function toonBewaard(app, id, klaar) {
   });
 }
 
-export const SLOT_NAAM = { boven: 'boven', onder: 'onder', heel: 'jurk/set', laag: 'laag', jas: 'jas', schoen: 'schoenen', tas: 'tas', riem: 'riem', sjaal: 'accessoire', muts: 'muts of pet' };
+export const SLOT_NAAM = { boven: 'boven', onder: 'onder', heel: 'jurk/set', laag: 'laag', jas: 'jas', schoen: 'schoenen', tas: 'tas', riem: 'riem', sjaal: 'accessoire', muts: 'muts of pet', sieraad: 'sieraad' };
 export function outfitHtml(o, { notitie, waarom, tip } = {}) {
-  const volgorde = ['boven', 'onder', 'heel', 'laag', 'jas', 'schoen', 'tas', 'muts', 'riem', 'sjaal'];
+  const volgorde = ['boven', 'onder', 'heel', 'laag', 'jas', 'schoen', 'tas', 'muts', 'riem', 'sjaal', 'sieraad'];
   const stukken = volgorde.filter(s => o.slots[s]).map(s => [s, o.slots[s]]).concat((o.slots.extra || []).map(i => ['extra', i]));
   const fam = o.kleur.familie || (o.kleur.accent && o.kleur.accent[0]) || (o.kleur.families || []).join(' + ');
   return `<span class="label-manier">${esc(o.kleur.naam)}${fam ? ' · ' + esc(fam) : ''}</span>
@@ -401,7 +413,7 @@ export function outfitHtml(o, { notitie, waarom, tip } = {}) {
 // met stukken die je al meeneemt (`voorkeur`).
 const KLEUR_OPTIES = ['rood', 'oranje-rood', 'roze', 'felroze', 'paars', 'geel', 'oranje', 'groen', 'kobaltblauw', 'lichtblauw', 'turquoise', 'bruin', 'camel', 'zwart', 'ecru', 'donkerblauw'];
 export function andereKleurBlad(app, o, ctx, voorkeur, klaar) {
-  const kast = app.kast();
+  const kast = app.draagbaar(o.items.map(i => i.id));
   const heeft = k => kast.some(i => ['boven', 'onder', 'heel', 'laag', 'jas', 'tas', 'schoen', 'accessoire'].includes(i.rol)
     && (i.kleur[0] === k || (info(i.kleur[0]).fam === info(k).fam && (info(k).neutraal || !info(i.kleur[0]).neutraal))));
   const opties = KLEUR_OPTIES.filter(heeft);
@@ -445,7 +457,7 @@ export function wissel(app, o, slot, klaar, ctxIn, bron = null) {
   // uit je tas eerst, en daaronder uit je hele kast: anders zie je alleen wat je zelf al bedacht
   const uitTas = bron ? alternatieven(bron, o, slot, actx, 18) : [];
   const tasIds = new Set((bron || []).map(i => i.id));
-  const alt = uitTas.concat(alternatieven(app.kast(), o, slot, actx, 18).filter(a => !tasIds.has(a.item.id)));
+  const alt = uitTas.concat(alternatieven(app.draagbaar(o.items.map(i => i.id)), o, slot, actx, 18).filter(a => !tasIds.has(a.item.id)));
   const kastAlt = alt.filter(a => !tasIds.has(a.item.id));
   const zelfde = kastAlt.filter(a => a.zelfde), anders = kastAlt.filter(a => !a.zelfde);
   const huidig = o.slots[slot];
@@ -474,7 +486,8 @@ export function wissel(app, o, slot, klaar, ctxIn, bron = null) {
 // Een stuk erbij, bijvoorbeeld een wit T-shirt onder je trui: uit je tas
 // (als je die meegeeft) of uit je hele kast, met zoeken.
 export function stukErbij(app, o, ctx, voorkeur, klaar) {
-  const kast = app.kast();
+  // Bij een verkleedlook mag er ook iets uit je verkleedkast bij.
+  const kast = o.items.some(i => i.verkleed) ? app.metVerkleed() : app.kast();
   const tas = (voorkeur || []).map(id => app.item(id)).filter(i => i && !o.items.includes(i));
   const b = blad(`<h2>Stuk erbij</h2><p class="sub">Komt erbij (een T-shirt gaat onder wat je aanhad), of in de plaats van wat er op die plek zit.</p>
     ${tas.length ? `<h3>Uit je tas</h3><div class="raster">${tas.map(i => tegel(i)).join('')}</div>` : ''}
@@ -495,7 +508,7 @@ export function stukErbij(app, o, ctx, voorkeur, klaar) {
 // accent, welke vibe, en met één wissel meer streetstyle, ton-sur-ton enz.
 // `bron`: waaruit de wissels komen (je tas); zonder bron je hele kast.
 export function oordeelBlad(app, o, ctx, bron, klaar) {
-  const r = beoordeel(o, ctx, bron || app.kast());
+  const r = beoordeel(o, ctx, bron || app.draagbaar(o.items.map(i => i.id)));
   const b = blad(`<h2>Wat vind ik ervan?</h2>
     ${outfitHtml(o)}
     <div class="kaart"><b>${r.ok ? (r.zachte.length ? 'Kan, met een kanttekening' : 'Dit klopt') : 'Dit botst'}</b>
@@ -635,10 +648,11 @@ function maker(el, app) {
 // zonder drie. "Andere voorstellen" laat de volgende zien, niet bijna dezelfde.
 let voorraad = { sleutel: null, lijst: [], pagina: 0 };
 function toonVoorstellen(el, app) {
-  const ctx = context(app);
+  // `dag` en `recent`: morgen andere looks bovenaan, en niet wat je net droeg
+  const ctx = { ...context(app), dag: Math.floor(Date.now() / 864e5), recent: netGedragen(app) };
   const per = keuze.anker.length ? 6 : 3;
   const sl = JSON.stringify({ ...ctx, geheugen: null, seed: null, smaak: null, perId: null });
-  if (voorraad.sleutel !== sl) voorraad = { sleutel: sl, lijst: stelVoor(app.kast(), ctx, 30), pagina: 0 };
+  if (voorraad.sleutel !== sl) voorraad = { sleutel: sl, lijst: stelVoor(app.draagbaar(keuze.anker), ctx, 30), pagina: 0 };
   const paginas = Math.max(1, Math.ceil(voorraad.lijst.length / per));
   const begin = (voorraad.pagina % paginas) * per;
   const lijst = voorraad.lijst.slice(begin, begin + per);
@@ -777,7 +791,6 @@ function spiegel(app) {
 // stiksel helpt hier niet. Hoogstens drie, want elke foto kost geld.
 const NUTTIG = ['gestyled', 'gedragen'];
 const MAX_FOTOS = 3;
-const soortWoord = s => (FOTO_SOORTEN.find(([k]) => k === s) || [, s])[1];
 
 export function stylingFotosVoor(app, o) {
   const instel = app.staat().instel || {};
@@ -786,7 +799,7 @@ export function stylingFotosVoor(app, o) {
   for (const i of o.items) {
     for (const f of extraFotos(i)) {
       if (!NUTTIG.includes(f.soort)) continue;
-      uit.push({ url: f.url, naam: i.naam, wat: soortWoord(f.soort) });
+      uit.push({ url: f.url, naam: i.naam, wat: soortLabel(f.soort) });
     }
   }
   return uit.slice(0, MAX_FOTOS);

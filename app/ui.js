@@ -1,23 +1,35 @@
 // Kleine bouwstenen die elke tab gebruikt.
 import { hex } from './kleur.js';
+import { kluisPad, kluisLink, onbekend, inKluis } from './kluis.js';
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
-// Cloudinary geeft een verkleinde versie als je het vraagt.
+// Het adres om te tonen: een tijdelijke link uit de afgesloten fotomap, en
+// anders (oude foto's) Cloudinary, dat een verkleinde versie geeft.
 export function foto(url, b = 360) {
   if (!url) return '';
+  const link = kluisLink(url, b);
+  if (link) return link;
+  if (/^kluis:/.test(url)) return kluisPad(url) ? onbekend() : '';
   if (!/res\.cloudinary\.com/.test(url)) return url;
   return url.replace('/image/upload/', `/image/upload/f_auto,q_auto,c_limit,w_${b}/`);
 }
+
+// De voorbeeldfoto's uit je stijlrapport staan ook in de afgesloten fotomap.
+export const rapportFoto = b => foto('kluis:griette-kennis/rapport-' + b.foto, 400);
 
 export function stip(kleur, groot = 12) {
   return `<span class="stip" style="width:${groot}px;height:${groot}px;background:${hex(kleur)}" title="${esc(kleur)}"></span>`;
 }
 
+// Alle extra foto's van een stuk, en de foto die je als eerste ziet.
+export const extraFotos = i => (i && Array.isArray(i.fotos) ? i.fotos.filter(f => f && f.url) : []);
+export const eersteFoto = i => i.foto || (extraFotos(i)[0] || {}).url;
+
 export function tegel(item, extra = '') {
-  const f = foto(item.foto, 300);
+  const f = foto(eersteFoto(item), 300);
   return `<button class="tegel" data-item="${esc(item.id)}" type="button">
     ${f ? `<img src="${esc(f)}" alt="" loading="lazy">` : `<span class="tegel-leeg" style="background:${hex(item.kleur[0])}"></span>`}
     <span class="tegel-naam">${esc(item.naam)}</span>${extra}
@@ -78,19 +90,16 @@ export async function verklein(bestand, max = 1400) {
   const s = Math.min(1, max / Math.max(im.width, im.height));
   const c = document.createElement('canvas');
   c.width = Math.round(im.width * s); c.height = Math.round(im.height * s);
-  c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+  const x = c.getContext('2d');
+  x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);   // doorzichtig wordt wit, niet zwart
+  x.drawImage(im, 0, 0, c.width, c.height);
   URL.revokeObjectURL(url);
   return c.toDataURL('image/jpeg', 0.85);
 }
 
-// Uploaden naar dezelfde Cloudinary-map als de oude app.
+// Uploaden naar de afgesloten fotomap: groot, en een kleine voor de tegels.
+// Een eigen naam per keer, zodat een nieuwe foto nooit de oude laat staan.
 export async function upload(dataUrl, map, id) {
-  const fd = new FormData();
-  fd.append('file', dataUrl);
-  fd.append('upload_preset', 'griette-photos');
-  fd.append('public_id', `${map}/griette_${id}`);
-  const r = await fetch('https://api.cloudinary.com/v1_1/dhggari0g/image/upload', { method: 'POST', body: fd });
-  const d = await r.json();
-  if (!r.ok || !d.secure_url) throw new Error((d.error && d.error.message) || 'Uploaden lukte niet');
-  return d.secure_url;
+  const klein = await verklein(await (await fetch(dataUrl)).blob(), 700);
+  return inKluis(`${map}/griette_${String(id).replace(/[^A-Za-z0-9_-]/g, '-').slice(0, 90)}_${Date.now().toString(36)}`, dataUrl, klein);
 }

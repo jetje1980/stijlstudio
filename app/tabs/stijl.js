@@ -1,11 +1,11 @@
 // Stijl: alles om na te slaan. Je rapport is leidend, de theorie werkt binnen
 // je rapport, en tips en trends van buiten staan er met een label bij.
 import { METHODEN } from '../kleur.js';
-import { esc, $, $$, stip, foto, blad, melding, chips, verklein, upload, tegel } from '../ui.js';
+import { esc, $, $$, stip, foto, rapportFoto, blad, melding, chips, verklein, upload, tegel } from '../ui.js';
 import { zetKeuze } from './outfits.js';
 import { inspiratie } from './inspo.js';
 import { detail as itemDetail } from './kast.js';
-import { exporteer, wachtwoord, zetWachtwoord, probeerSync, syncStatus,
+import { exporteer, vergeetBasis, wachtwoord, zetWachtwoord, probeerSync, syncStatus,
          duwNaarOpslag, haalUitOpslag, laatSyncenToe,
          stuurLink, verifieerCode, uitloggen, wie, ingelogd } from '../opslag.js';
 import { REGELS as BS_REGELS, BRONNEN as BS_BRONNEN, KENMERK_NAAM as BS_KENMERK,
@@ -93,7 +93,7 @@ function basisHtml(app) {
   return `<h2>Jouw basisgarderobe</h2><p class="sub">${esc(r.basisIntro || '')}</p>
     ${r.basis.map(g => `<h3>${esc(g.groep)}</h3><div class="outfit-lijst">${g.items.map(b => {
       const heb = (b.kast || []).map(id => app.item(id)).filter(Boolean);
-      return `<div class="outfit-tegel"><img src="rapport/${esc(b.foto)}.jpg" alt="" loading="lazy" style="width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:10px">
+      return `<div class="outfit-tegel"><img src="${esc(rapportFoto(b))}" alt="" loading="lazy" style="width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:10px">
         <b>${esc(b.naam)}</b>${b.merk ? `<span class="klein">${esc(b.merk)}</span>` : ''}
         ${b.tip ? `<p class="klein" style="margin:4px 0">${esc(b.tip)}</p>` : ''}
         ${heb.length ? `<p class="klein" style="margin:4px 0">In je kast: ${heb.map(i => `<a href="#" data-item="${esc(i.id)}">${esc(i.naam)}</a>`).join(', ')}</p>
@@ -153,12 +153,16 @@ function kennis(el, app) {
           <p class="klein" id="code-st"></p>
         </div>`}
     </div>
+    ${wachtwoord() ? `<div class="kaart"><b>Jouw wachtwoord</b>
+      <p class="klein" style="margin:4px 0 8px">Dit toestel onthoudt het. Je hebt het nodig om de app op een ander toestel te openen.</p>
+      <div class="rij"><button class="knop licht" id="ww-toon" type="button">Laat mijn wachtwoord zien</button></div>
+      <p id="ww-zicht" class="verborgen" style="margin:10px 0 0;font-size:18px;user-select:all;overflow-wrap:anywhere"></p></div>` : ''}
     <details class="kaart"><summary class="klein">Liever met een wachtwoord (de oude manier)</summary>
       <div class="rij" style="margin-top:8px"><input class="veld" type="password" id="ww" placeholder="wachtwoord" value="${wachtwoord() ? '••••••••' : ''}" style="flex:1" autocomplete="current-password">
         <button class="knop" id="ww-ok" type="button">Koppel</button></div><p class="klein" id="ww-st"></p>
       <div id="ww-keus"></div>
       <details style="margin-top:8px"><summary class="klein">Weet je je wachtwoord niet meer?</summary>
-        <p class="klein" style="margin:6px 0">Dan is het niet terug te halen — maar je kunt er zelf een nieuw instellen, en je raakt
+        <p class="klein" style="margin:6px 0">Op een toestel dat al gekoppeld is, zie je het hierboven. Lukt dat niet, dan kun je zelf een nieuw instellen, en je raakt
         er niets mee kwijt. Het wachtwoord is een slot op de deur, geen sleutel waarmee de inhoud
         versleuteld is: wat in de opslag staat, staat er met een nieuw wachtwoord nog net zo.</p>
         <p class="klein" style="margin:6px 0">In Supabase: <a href="https://supabase.com/dashboard/project/osuqtfsxmquwqsbgzlqn/functions/secrets" target="_blank" rel="noopener">Edge&nbsp;Functions › Secrets</a>,
@@ -167,7 +171,7 @@ function kennis(el, app) {
         zonder dat jij kiest.</p></details></details>
     <div class="kaart"><b>Je stylingfoto's naar de stylist</b>
       <p class="klein" style="margin:4px 0 8px">Als je bij "Waarom?" vraagt wat een outfit doet, gaan je eigen
-        foto's van die stukken mee — de soorten "zo gestyled" en "zoals ik het draagt", hoogstens drie.
+        foto's van die stukken mee — de soorten "zo gestyled" en "spiegelselfie", hoogstens drie.
         Dan ziet de stylist hoe iets valt en hoe jij het draagt, in plaats van alleen de labels te lezen.
         <b>Dat kost geld:</b> ongeveer ${esc((3 * FOTO_CENT).toFixed(1).replace('.', ','))} dollarcent
         extra per vraag bij drie foto's (een foto is zo'n 1.800 tokens, het model kost $2 per miljoen).
@@ -218,7 +222,14 @@ function kennis(el, app) {
   if (uitKnop) uitKnop.addEventListener('click', () => {
     if (!confirm('Uitloggen van dit toestel? Je kast blijft online staan; je hebt een nieuwe link nodig om er weer bij te kunnen.')) return;
     uitloggen();
+    if (!wachtwoord()) vergeetBasis();
     kennis(el, app);
+  });
+  const toon = $('#ww-toon');
+  if (toon) toon.addEventListener('click', () => {
+    const p = $('#ww-zicht'), dicht = p.classList.toggle('verborgen');
+    p.textContent = dicht ? '' : wachtwoord();
+    toon.textContent = dicht ? 'Laat mijn wachtwoord zien' : 'Verberg mijn wachtwoord';
   });
   $('#ww-ok').addEventListener('click', async () => {
     const w = $('#ww').value;
@@ -313,7 +324,7 @@ function smaak(el, app) {
   const plaat = app.data.kennis.inspiratieplaat || [];
   el.innerHTML = `
     <p class="sub">Wat steeds terugkomt in de looks die jij mooi vindt. Waar het botst met je rapport, staat dat erbij.</p>
-    ${plaat.length ? `<div class="inspo">${plaat.map(p => `<img src="${esc(/^http/.test(p.bestand) ? foto(p.bestand, 400) : p.bestand)}" alt="" loading="lazy">`).join('')}</div>` : ''}
+    ${plaat.length ? `<div class="inspo">${plaat.map(p => `<img src="${esc(/^(http|kluis:)/.test(p.bestand) ? foto(p.bestand, 400) : p.bestand)}" alt="" loading="lazy">`).join('')}</div>` : ''}
     ${s.kern ? `<div class="kaart" style="margin-top:12px"><span class="bron">jouw smaak</span><p class="waarom">${esc(s.kern)}</p></div>` : ''}
     ${['silhouet', 'kleuren', 'texturen', 'accessoires'].filter(k => s[k]).map(k => `<h3>${k}</h3><p>${esc(s[k])}</p>`).join('')}
     ${(s.terugkerend || []).length ? `<h3>Komt steeds terug</h3><ul class="tips">${s.terugkerend.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
