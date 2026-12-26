@@ -134,6 +134,7 @@ export function detail(app, id, klaar) {
     </dl>
     <div class="rij" style="margin-top:12px">
       <button class="knop licht" data-a="vinted" type="button">Naar Vinted</button>
+      <button class="knop licht" data-a="verkocht" type="button">Al verkocht</button>
       <button class="knop licht" data-a="weg" type="button">Weg</button>
     </div>
     ${rapportZegt.length ? `<h3>Je rapport zegt</h3><ul class="tips">${rapportZegt.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
@@ -179,11 +180,11 @@ export function detail(app, id, klaar) {
       app.bij(s => { for (const x of [id, maatje.id]) s.items[x] = { ...(s.items[x] || {}), set: null }; });
       b.sluit(); melding('Set losgemaakt');
     }
-    if (a.dataset.a === 'weg' || a.dataset.a === 'vinted') {
+    if (['vinted', 'verkocht', 'weg'].includes(a.dataset.a)) {
       const n = inOutfits.length;
-      if (!confirm(`${i.naam} ${a.dataset.a === 'weg' ? 'uit je kast halen' : 'naar Vinted'}?${n ? ` Het zit in ${n} outfit${n === 1 ? '' : 's'}.` : ''} Terugzetten kan altijd bij Beslissen.`)) return;
+      if (!confirm(`${i.naam} ${{ vinted: 'naar Vinted', verkocht: 'is al verkocht', weg: 'uit je kast halen' }[a.dataset.a]}?${n ? ` Het zit in ${n} outfit${n === 1 ? '' : 's'}.` : ''} Terugzetten kan altijd bij Beslissen.`)) return;
       verplaats(app, id, a.dataset.a);
-      b.sluit(); melding(a.dataset.a === 'weg' ? 'Staat bij Weg' : 'Staat bij Vinted');
+      b.sluit(); melding({ vinted: 'Staat bij Vinted', verkocht: 'Staat bij Verkocht', weg: 'Staat bij Weg' }[a.dataset.a]);
     }
   });
 }

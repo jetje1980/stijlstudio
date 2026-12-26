@@ -47,27 +47,33 @@ const ok = (c, t, extra) => { console.log((c ? '✓ ' : '✗ ') + t + (!c && ext
   ok(ids.length === voor + 1 && ids.includes('nieuw-a'), 'alleen de gele top is erbij in je kast');
 
   // vanuit de kast
-  const eerste = ids[0], tweede = ids[1];
-  for (const [id, a] of [[eerste, 'vinted'], [tweede, 'weg']]) {
+  const eerste = ids[0], tweede = ids[1], derde = ids[2];
+  for (const [id, a] of [[eerste, 'vinted'], [tweede, 'weg'], [derde, 'verkocht']]) {
     await p.click(`#raster [data-item="${id}"]`); await p.click(`.blad-achter.open [data-a="${a}"]`);
     await p.waitForSelector('.blad-achter', { state: 'detached' });
   }
   ids = await kastIds();
-  ok(!ids.includes(eerste) && !ids.includes(tweede), 'elk stuk in je kast kan naar Vinted of weg');
+  ok(!ids.includes(eerste) && !ids.includes(tweede) && !ids.includes(derde), 'elk stuk in je kast kan naar Vinted, verkocht of weg');
   s = await staat();
-  ok(s.vinted.some(v => v.id === eerste) && !s.vinted.some(v => v.id === tweede), 'en komt in de goede lijst');
+  ok(s.vinted.some(v => v.id === eerste) && !s.vinted.some(v => v.id === tweede) && s.verkocht.map(v => v.id).join() === derde, 'en komt in de goede lijst');
 
   await p.goto(url + '?x=2#kast/beslissen'); await p.waitForSelector('[data-chips="b-lijst"]');
   await p.click('[data-w="vinted"]');
   ok(await p.locator('.raster .tegel').count() === 2, 'Vinted-lijst staat er nog na opnieuw openen');
   await p.click(`[data-item="${eerste}"]`); await p.click('.blad-achter.open [data-naar="kast"]');
   await p.waitForSelector('.blad-achter', { state: 'detached' });
-  await p.click('[data-item="nieuw-b"]'); await p.click('text=Verkocht');
+  await p.click('[data-item="nieuw-b"]'); await p.click('.blad-achter.open [data-naar="verkocht"]');
   await p.waitForSelector('.blad-achter', { state: 'detached' });
   s = await staat();
-  ok(s.vinted.length === 0 && s.weg.includes('nieuw-b') && !s.weg.includes(eerste), 'terugzetten en verkocht kloppen', JSON.stringify([s.weg, s.vinted]));
+  ok(s.vinted.length === 0 && s.weg.includes('nieuw-b') && s.verkocht.some(v => v.id === 'nieuw-b') && !s.weg.includes(eerste), 'terugzetten en verkocht kloppen', JSON.stringify([s.weg, s.vinted]));
+  await p.click('[data-w="verkocht"]');
+  ok(await p.locator('.raster .tegel').count() === 2, 'Verkocht laat beide verkochte stukken zien');
+  await p.click(`[data-item="${derde}"]`); await p.click('.blad-achter.open [data-naar="kast"]');
+  await p.waitForSelector('.blad-achter', { state: 'detached' });
+  s = await staat();
+  ok(!s.weg.includes(derde) && s.verkocht.length === 1, 'toch niet verkocht: weer in de kast');
   await p.click('[data-w="weg"]');
-  ok(await p.locator('.raster .tegel').count() === 3, 'Weg laat zien wat eruit is');
+  ok(await p.locator('.raster .tegel').count() === 2, 'Weg laat zien wat eruit is');
 
   ok(errs.length === 0, 'geen fouten', errs.join(' | '));
   await b.close(); server.close();
