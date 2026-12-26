@@ -3,6 +3,7 @@ import { zetHex } from './kleur.js';
 import { zetRapport, zetInfluencers, zetInzichten } from './ai.js';
 import { isOnderweg, netjes } from './labels.js';
 import * as opslag from './opslag.js';
+import { namen, isNietszeggend } from './outfitnaam.js';
 import { $, $$, melding } from './ui.js';
 import { lokaal, magErin, voordeur } from './slot.js';
 import { laadLinks, naLinks, zetToegang } from './kluis.js';
@@ -131,6 +132,17 @@ async function start() {
       }
     }
   });
+  // Eenmalig (26-12-2026, Jets keuze): "Vandaag — Werkdag" krijgt een naam
+  // waaraan je de look herkent. De oude blijft bewaard als `oudeNaam`.
+  if (!opslag.lees().namenGemaakt) {
+    const alle = app.outfits(), stil = alle.filter(o => isNietszeggend(o.naam));
+    const nieuw = namen(stil.map(o => ({ id: o.id, items: o.items.map(id => app.item(id)).filter(Boolean) })),
+      alle.filter(o => !stil.includes(o)).map(o => o.naam));
+    opslag.bij(s => {
+      s.namenGemaakt = true;
+      for (const o of s.outfits) if (nieuw[o.id]) { o.oudeNaam = o.naam; o.naam = nieuw[o.id]; }
+    });
+  }
   let mis = false;
   opslag.luister(() => {
     const el = $('.sync'); if (el) el.textContent = opslag.syncStatus;

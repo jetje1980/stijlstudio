@@ -97,10 +97,12 @@ function lijst(el, app) {
   const alles = bron.slice().reverse();
   const planMap = mapFilter ? alleMappen.find(m => m.id === mapFilter && heeftPlan(m)) : null;
   const zicht = alles.slice(0, zichtbaar);
+  const mapNu = mappen.find(m => m.id === mapFilter);
+  const kies = (k, t) => `<button class="chip${!mapFilter && !zoek && w === k ? ' aan' : ''}" data-w="${k}" type="button">${t}</button>`;
   const teGaan = actief.filter(o => !o.ster).length;
   // Reismappen die je zelf maakte (board-…) en nog niet in het archief staan.
   const reizen = alleMappen.filter(m => !m.archief && /^board-/.test(m.id) && actief.some(o => o.map === m.id));
-  const leeg = zoek.trim() ? `Niets gevonden voor "${esc(zoek.trim())}".` : w === 'ster' && !mapFilter ? 'Nog geen ⭐-outfits. Tik op "Kies in rondjes van 10".'
+  const leeg = zoek.trim() ? `Niets gevonden voor "${esc(zoek.trim())}".` : w === 'ster' && !mapFilter ? 'Nog geen ⭐-outfits. Kies ze, tien per keer.'
     : planMapLeeg(mapFilter, alleMappen) ? 'Nog geen looks voor dit plan.' : w === 'archief' ? 'Je archief is leeg.' : w === 'weer' && !mapFilter ? 'Geen bewaarde outfit past bij dit weer.' : 'Nog geen outfits in deze map.';
   el.innerHTML = deel === 'vandaag' ? `
     <div class="tab-kop"><div><h1>Vandaag</h1><p class="sub" id="vandaag-weer">${weerInfo ? esc(weerTekst(weerInfo)) : 'Weer ophalen…'}</p></div></div>
@@ -109,37 +111,35 @@ function lijst(el, app) {
     ${komendePlannen(app).map(m => `<a class="kaart plan-kaart" href="#outfits/plan/${encodeURIComponent(m.id)}" style="display:block;text-decoration:none;color:inherit;margin-top:12px">
       <b>${esc(`${m.emoji || ''} ${m.naam}`)}</b> <span class="klein">· ${esc(overHoeveel(m.plan.datum))}</span>
       <span class="klein" style="display:block">${nogTeDoen(m) ? `Nog ${nogTeDoen(m)} ${nogTeDoen(m) === 1 ? 'ding' : 'dingen'} te regelen · ` : ''}je looks en het plan →</span></a>`).join('')}` : `
-    <div class="tab-kop"><div><h1>Outfits</h1><p class="sub">${sterren.length} ⭐ · ${actief.length} in je overzicht${archief.length ? ` · ${archief.length} in je archief` : ''}</p></div></div>
-    <div class="rij" style="margin-bottom:12px">
-      <a class="knop" href="#outfits/maak">Nieuwe outfit</a>
-      <button class="knop licht" id="nieuw-plan" type="button">＋ Plan</button>
-      <button class="knop licht" id="opruimen" type="button">Opruimen</button>
-    </div>
+    <div class="tab-kop"><div><h1>Outfits</h1><p class="sub">${sterren.length} ⭐ · ${actief.length} in je overzicht${archief.length ? ` · ${archief.length} in je archief` : ''}</p></div>
+      <a class="knop" href="#outfits/maak">Nieuwe outfit</a></div>
     ${reizen.length && !app.staat().reizenGevraagd ? `<div class="kaart" id="reizen-vraag"><b>${reizen.reduce((n, m) => n + actief.filter(o => o.map === m.id).length, 0)} outfits van voorbije reizen</b>
       <p class="klein" style="margin:4px 0 8px">${esc(reizen.map(m => m.naam).join(', '))}. Naar je archief? Ze blijven bewaard.</p>
       <div class="rij"><button class="knop" id="reizen-ja" type="button">Kies welke</button><button class="knop licht" id="reizen-nee" type="button">Nee, laat staan</button></div></div>` : ''}
-    ${teGaan ? `<button class="knop vol" id="rondje" type="button" style="margin-bottom:10px">⭐ Kies in rondjes van 10 (nog ${teGaan})</button>` : ''}
-    <input class="veld" id="zoek-outfit" type="search" placeholder="Zoek: stippenjurk, kerst, bruin, trui…" value="${esc(zoek)}" autocomplete="off" style="margin-bottom:8px">
-    <div class="chips" data-weergave>${[['ster', `⭐ Mijn outfits (${sterren.length})`], ['weer', 'Past bij dit weer'], ['alles', 'Alles'], ['archief', `🗄 Archief (${archief.length})`]]
-      .map(([k, t]) => `<button class="chip${!mapFilter && !zoek && w === k ? ' aan' : ''}" data-w="${k}" type="button">${t}</button>`).join('')}</div>
-    ${w === 'archief' ? alleMappen.filter(m => m.archief).map(m => `<div class="rij" style="align-items:center;margin:4px 0"><span class="klein" style="flex:1">${esc(`${m.emoji || ''} ${m.naam}`)}</span><button class="chip" data-terug-map="${esc(m.id)}" type="button">Haal terug</button></div>`).join('')
-      : chips('map', [['', 'Alle gelegenheden']].concat(mappen.map(m => [m.id, `${m.emoji || ''} ${esc(m.naam)}`])), mapFilter)}
+    <div class="zoekrij"><input class="veld" id="zoek-outfit" type="search" placeholder="Zoek: kerst, bruin, trui…" value="${esc(zoek)}" autocomplete="off">
+      <button class="knop licht" id="outfit-meer" type="button" aria-label="Meer: plan, rondje, opruimen">⋯</button></div>
+    <div class="chips" data-weergave>${kies('ster', `⭐ Mijn outfits (${sterren.length})`)}
+      <button class="chip${mapNu ? ' aan' : ''}" id="kies-map" type="button">${mapNu ? esc(`${mapNu.emoji || ''} ${mapNu.naam}`.trim()) : 'Gelegenheid'} ▾</button>
+      ${kies('weer', 'Past bij dit weer')}${kies('alles', 'Alles')}${kies('archief', `🗄 Archief (${archief.length})`)}</div>
+    ${w === 'archief' && !mapFilter ? alleMappen.filter(m => m.archief).map(m => `<div class="rij" style="align-items:center;margin:4px 0"><span class="klein" style="flex:1">${esc(`${m.emoji || ''} ${m.naam}`)}</span><button class="chip" data-terug-map="${esc(m.id)}" type="button">Haal terug</button></div>`).join('') : ''}
     ${planMap && !zoek.trim() ? planKaart(planMap, bron.length) : ''}
     <div class="outfit-lijst">${zicht.map(o => {
       const its = o.items.map(id => perId[id]).filter(Boolean);
       return `<button class="outfit-tegel" data-o="${esc(o.id)}" type="button">
         ${o.afbeelding ? `<img src="${esc(foto(o.afbeelding, 400))}" alt="" style="border-radius:10px;aspect-ratio:4/5;object-fit:cover;width:100%">` : collage(its)}
         <b>${o.ster ? '⭐ ' : ''}${zoek && inArchief(o, alleMappen) ? '🗄 ' : ''}${esc(o.naam)}</b>${o.methode ? `<span class="label-manier">${esc(METHODEN[o.methode]?.naam || '')}</span>` : ''}</button>`;
-    }).join('') || `<p class="leeg-melding">${leeg}</p>`}</div>
+    }).join('') || `<div class="leeg-melding" style="grid-column:1/-1"><p>${leeg}</p>${w === 'ster' && !mapFilter && !zoek.trim() && teGaan ? '<button class="knop" id="rondje" type="button">Kies in rondjes van 10</button>' : ''}</div>`}</div>
     ${alles.length > zicht.length ? `<button class="knop licht vol" id="meer-outfits" type="button" style="margin-top:12px">Laat er meer zien (nog ${alles.length - zicht.length})</button>` : ''}`;
   const opnieuw = () => lijst(el, app);
+  const naarMap = id => { mapFilter = id; zoek = ''; zichtbaar = 12; opnieuw(); };
   if (deel === 'vandaag') {
     if (!weerInfo) haalWeer().then(() => { if ($('#vandaag', el)) { vandaagOutfit = null; lijst(el, app); } });
     setTimeout(() => vandaag(el, app), 30);
     return;
   }
-  $$('[data-chips="map"] .chip', el).forEach(b => b.addEventListener('click', () => { mapFilter = b.dataset.w; zichtbaar = 12; opnieuw(); }));
-  $$('[data-weergave] .chip', el).forEach(b => b.addEventListener('click', () => { weergave = b.dataset.w; mapFilter = ''; zoek = ''; zichtbaar = 12; opnieuw(); }));
+  $('#kies-map', el).addEventListener('click', () => kiesMap(mappen, actief, naarMap));
+  $('#outfit-meer', el).addEventListener('click', () => meerBlad(app, teGaan, () => rondje(app, klasse, opnieuw), () => opruimen(app, opnieuw), naarMap));
+  $$('[data-weergave] .chip[data-w]', el).forEach(b => b.addEventListener('click', () => { weergave = b.dataset.w; mapFilter = ''; zoek = ''; zichtbaar = 12; opnieuw(); }));
   // Zoeken terwijl je typt; de cursor blijft in het veld staan.
   const veld = $('#zoek-outfit', el);
   if (veld) veld.addEventListener('input', () => {
@@ -158,11 +158,33 @@ function lijst(el, app) {
   if (ja) ja.addEventListener('click', () => reizenArchiveren(app, opnieuw));
   if (nee) nee.addEventListener('click', () => { app.bij(s => { s.reizenGevraagd = true; }); opnieuw(); });
   $$('[data-o]', el).forEach(b => b.addEventListener('click', () => toonBewaard(app, b.dataset.o, opnieuw)));
-  $('#opruimen').addEventListener('click', () => opruimen(app, () => lijst(el, app)));
-  $('#nieuw-plan').addEventListener('click', () => planBlad(app, null, id => { mapFilter = id; zoek = ''; opnieuw(); }));
   if (planMap) koppelPlan(el, app, planMap, opnieuw);
   // Het echte weer binnen: de lijst opnieuw, want wat past kan veranderen.
-  if (!weerInfo) haalWeer().then(() => { if ($('#opruimen', el)) lijst(el, app); });
+  if (!weerInfo) haalWeer().then(() => { if ($('#zoek-outfit', el)) lijst(el, app); });
+}
+
+// Eén knop in de filterrij, en hier alle gelegenheden onder elkaar.
+function kiesMap(mappen, actief, klaar) {
+  const tel = id => actief.filter(o => o.map === id).length;
+  const b = blad(`<h2>Welke gelegenheid?</h2><div class="keuzes" data-chips="map">
+    <button data-w="" type="button"><b>Alle gelegenheden</b></button>
+    ${mappen.map(m => `<button data-w="${esc(m.id)}" type="button"><b>${esc(`${m.emoji || ''} ${m.naam}`.trim())}</b><span class="klein">${tel(m.id)}</span></button>`).join('')}</div>`);
+  b.addEventListener('click', e => { const t = e.target.closest('[data-w]'); if (t) { b.sluit(); klaar(t.dataset.w); } });
+}
+
+// Wat je af en toe doet, staat niet elke keer boven je looks.
+function meerBlad(app, teGaan, naarRondje, ruimOp, naarMap) {
+  const b = blad(`<h2>Je outfits bijwerken</h2><div class="keuzes">
+    ${teGaan ? `<button id="rondje" type="button"><span><b>⭐ Kies in rondjes van 10</b><br><span class="klein">Nog ${teGaan} outfits zonder ster. Jij kiest wat blijft.</span></span></button>` : ''}
+    <button id="nieuw-plan" type="button"><span><b>＋ Nieuw plan</b><br><span class="klein">Voor een feest, etentje of uitje: looks en wat je nog moet regelen.</span></span></button>
+    <button id="opruimen" type="button"><span><b>Opruimen</b><br><span class="klein">Haalt dubbele en onvolledige outfits weg. Je ziet eerst welke.</span></span></button></div>`);
+  b.addEventListener('click', e => {
+    const t = e.target.closest('.keuzes button'); if (!t) return;
+    b.sluit();
+    if (t.id === 'rondje') naarRondje();
+    if (t.id === 'opruimen') ruimOp();
+    if (t.id === 'nieuw-plan') planBlad(app, null, naarMap);
+  });
 }
 
 const nogTeDoen = m => (m.plan.lijst || []).filter(x => !x.klaar).length;

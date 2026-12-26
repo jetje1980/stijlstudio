@@ -18,8 +18,8 @@ console.log('vandaag start:', await p.$eval('h1', x => x.textContent), '|', awai
 const v1 = await p.$$eval('#vandaag .stuk span', x => x.map(y => y.textContent).join());
 await p.click('#vandaag [data-v="andere"]'); await p.waitForTimeout(300);
 console.log('vandaag andere wisselt:', v1 !== await p.$$eval('#vandaag .stuk span', x => x.map(y => y.textContent).join()));
-await p.click('.tabs a[data-tab="outfits"]'); await p.waitForSelector('#opruimen');
-await p.click('#opruimen'); await p.waitForSelector('.blad h2'); console.log('opruimen:', await p.$$eval('.blad .kaart b', x => x.map(y => y.textContent).join(' · ')));
+await p.click('.tabs a[data-tab="outfits"]'); await p.waitForSelector('#outfit-meer'); await p.click('#outfit-meer');
+await p.click('#opruimen'); await p.waitForSelector('.blad .kaart b'); console.log('opruimen:', await p.$$eval('.blad .kaart b', x => x.map(y => y.textContent).join(' · ')));
 if (await p.$('#ruim')) { await p.click('#ruim'); await p.waitForTimeout(300); }
 console.log('outfits na opruimen:', await p.$eval('.tab-kop .sub', x => x.textContent), await p.$$eval('.tab-kop', x => x[0].textContent.trim().slice(0, 30)));
 await p.goto('http://127.0.0.1:8765/#kast');await p.waitForSelector('.raster .tegel',{timeout:8000});
