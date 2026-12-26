@@ -77,6 +77,7 @@ export const leeg = () => ({
   kennis: [],         // jouw screenshots en notities
   inspo: [],          // inspiratiebeelden met bevestigde analyse
   gekocht: [],
+  lauren: { stukken: [] }, // Laurens kleding (#kast/lauren), los van je eigen kast
   // Keuzes die geld kosten staan hier, zodat je ze kunt uitzetten. Je
   // stylingfoto's meesturen naar de stylist staat aan: zij vroeg erom, en bij
   // de knop staat wat het kost.
@@ -115,6 +116,7 @@ function gelijkeAfkomst(hier, daar) {
   for (const veld of ['nieuw', 'tassen', 'inspo', 'kennis', 'gekocht']) {
     if (onbekend(ids(daar[veld], 'id'), ids(hier[veld], 'id'))) return false;
   }
+  if (onbekend(ids((daar.lauren || {}).stukken, 'id'), ids((hier.lauren || {}).stukken, 'id'))) return false;
   if (onbekend(new Set(Object.keys(daar.gedragen || {})), new Set(Object.keys(hier.gedragen || {})))) return false;
   return true;
 }

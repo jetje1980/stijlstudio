@@ -6,6 +6,7 @@ import { formulier, koppel, leesFormulier } from '../labels.js';
 import { labelsVoorFoto } from '../ai.js';
 import { syncStatus } from '../opslag.js';
 import { broekenBij, schoenenBij } from '../broek-schoen.js';
+import laurenPagina from './lauren.js';
 
 const ROLLEN = [['', 'Alles'], ['boven', 'Boven'], ['onder', 'Onder'], ['heel', 'Jurk & set'], ['laag', 'Laagjes'], ['jas', 'Jassen'], ['schoen', 'Schoenen'], ['tas', 'Tassen'], ['accessoire', 'Accessoires']];
 const TAILLE = { hoog: 'hoge taille', midden: 'middelhoge taille', laag: 'lage taille' };
@@ -17,6 +18,7 @@ const filter = { rol: '', fam: '', zoek: '', nooit: false };
 export default function kastTab(el, app, [sub]) {
   if (sub === 'shop') return shop(el, app);
   if (sub === 'inzicht') return inzicht(el, app);
+  if (sub === 'lauren') return laurenPagina(el, app);
   const kast = app.kast();
   const log = app.draaglog();
   const teCheck = kast.filter(i => !i.nagekeken).length;
@@ -24,6 +26,7 @@ export default function kastTab(el, app, [sub]) {
   el.innerHTML = `
     <div class="tab-kop"><div><h1>Kast</h1><p class="sub">${kast.length} stuks</p></div>
       <div class="rij"><span class="sync">${esc(syncStatus)}</span><button class="knop" id="nieuw" type="button">＋ Stuk</button></div></div>
+    <div class="chips"><span class="chip aan">Mijn kast</span><a class="chip" href="#kast/lauren" style="text-decoration:none">Lauren →</a></div>
     ${teCheck ? `<div class="balk"><span><b>${teCheck}</b> stuks met labels die ik heb afgeleid. Kijk je ze na?</span><button class="knop" id="check" type="button">Nakijken</button></div>` : ''}
     <div class="zoek">
       <input class="veld" id="zoekveld" type="search" placeholder="Zoek op naam, merk of kleur" value="${esc(filter.zoek)}">
