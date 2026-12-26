@@ -65,10 +65,16 @@ const ok = (c, t) => { c ? goed++ : fout++; console.log((c ? '✓ ' : '✗ ') + 
   await p.fill('#pl-link', 'https://claude.ai/artifact/voorbeeld');
   await p.fill('#pl-notitie', 'Families strijden om medailles, vuurwerk is het olympisch vuur.');
   await p.fill('#pl-lijst', 'Chocolade medailles\nSchmink in de ringkleuren');
+  await p.fill('#pl-tekst', '## Deel 1\nIedereen komt **apart** binnen.\n\n| Tijd | Wat |\n| --- | --- |\n| 20:00 | De vlam |\n\n- [ ] Vlaggen\n\n<img src=x onerror=alert(1)> ![x](javascript:alert(1))\n\n![Moodboard](kluis:griette-plannen/test)');
   await p.click('#pl-ok'); await p.waitForSelector('#plan-kaart');
   const kaart = await p.textContent('#plan-kaart');
   ok(/Themafeest Winterspelen/.test(kaart) && /over 12 dagen/.test(kaart) && /0 van 2 klaar/.test(kaart), 'het plan staat er, met datum en lijstje');
   ok(await p.$eval('#plan-kaart a', x => x.href) === 'https://claude.ai/artifact/voorbeeld', 'met de link naar het hele plan');
+  ok(!(await p.$eval('#plan-tekst', d => d.open)), 'de tekst van het plan staat ingeklapt');
+  await p.click('#plan-tekst summary');
+  ok(await p.$eval('#plan-tekst', d => d.open && !!d.querySelector('h4') && !!d.querySelector('b') && d.querySelectorAll('td').length === 2 && /☐ Vlaggen/.test(d.textContent)), 'Lees het plan: kopjes, vet, tabel en afvinklijst');
+  ok(await p.$eval('#plan-tekst', d => d.querySelectorAll('img').length === 1 && !d.querySelector('[onerror]') && !/javascript:/.test(d.querySelector('img').src) && /&lt;img/.test(d.innerHTML)), 'geen html of javascript-plaatje uit de tekst');
+  ok(await p.$eval('#plan-tekst img', i => i.alt === 'Moodboard'), 'een plaatje uit je fotomap mag wel');
   ok(/Nog geen looks voor dit plan/.test(await p.textContent('.outfit-lijst')), 'nog zonder looks');
   await p.click('[data-plan-punt]'); await p.waitForTimeout(200);
   ok(/1 van 2 klaar/.test(await p.textContent('#plan-kaart')), 'afvinken werkt');
