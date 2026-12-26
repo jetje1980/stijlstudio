@@ -32,16 +32,18 @@ export function onbekend() {
   return LEEG;
 }
 
-async function vraag(body) {
+const vraag = body => vraagFunctie('fotos', body);
+// Een Supabase-functie die alleen voor jou (of Lauren) opengaat.
+export async function vraagFunctie(naam, body) {
   const kop = { 'Content-Type': 'application/json' };
   if (!lauren) {
     if (wachtwoord()) kop['x-griette-wachtwoord'] = wachtwoord();
     const t = await token().catch(() => '');
     if (t) kop.Authorization = 'Bearer ' + t;
   }
-  const r = await fetch(`${BASIS}/functions/v1/fotos`, { method: 'POST', headers: kop, body: JSON.stringify(lauren ? { ...body, lauren } : body) });
+  const r = await fetch(`${BASIS}/functions/v1/${naam}`, { method: 'POST', headers: kop, body: JSON.stringify(lauren ? { ...body, lauren } : body) });
   const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(d.fout || 'de fotomap gaf ' + r.status);
+  if (!r.ok) throw new Error(d.fout || `${naam === 'fotos' ? 'de fotomap' : 'de server'} gaf ${r.status}`);
   return d;
 }
 const wie = () => lauren ? 'lauren' : 'jet';

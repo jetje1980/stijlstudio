@@ -284,3 +284,22 @@ label.lab { display: block; font-size: 12px; letter-spacing: .1em; text-transfor
 .inzicht-kop.vermoeden { color: #9a5a1a; }
 #zelf .knop, #snap-zelf .knop { flex: none; }
 [data-anders-look] { max-width: 260px; }
+
+/* ── Zie het aan mij ──────────────────────────────────────── */
+.look-rij { margin: 10px 0; }
+.look-rij .stukken { margin: 0; }
+.look-rij .mij.chip, .mij.wacht { margin-top: 8px; }
+.mij.wacht { font-size: 13px; color: var(--zacht); background: var(--vlak); border-radius: 10px; padding: 10px 12px; animation: mij-adem 1.8s ease-in-out infinite alternate; }
+@keyframes mij-adem { to { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { .mij.wacht { animation: none; } }
+.look-rij.met { display: grid; grid-template-columns: 1fr 1.15fr; gap: 8px; align-items: start; }
+.look-rij.met .stukken { grid-template-columns: repeat(2, 1fr); }
+.look-rij.met .mij { margin-top: 0; }
+.mij.beeld { border: 0; padding: 0; background: var(--vlak); border-radius: 12px; overflow: hidden; }
+.mij.beeld img { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; display: block; }
+.twee { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.mij-kies { display: block; cursor: pointer; }
+.mij-kies img, .mij-leeg { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 12px; display: grid; place-items: center; background: var(--vlak); font-size: 28px; color: var(--zacht); margin-bottom: 6px; }
+.mij-kies b, .mij-kies .klein { display: block; }
+.mij-kies input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.mij-kies:focus-within .mij-leeg, .mij-kies:focus-within img { outline: 2px solid var(--accent); outline-offset: 2px; }

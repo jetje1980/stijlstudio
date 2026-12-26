@@ -13,6 +13,7 @@ import { vertelOver, spiegelcheck, FOTO_CENT } from '../ai.js';
 import { huidigeSmaak } from './inspo.js';
 import { detail as itemDetail } from './kast.js';
 import { soortLabel } from './fotos.js';
+import { metMij, beeldVan } from '../aanmij.js';
 
 const MANIEREN = ['tonsurton', 'mono', 'accent', 'analoog', 'split', 'colorblock', 'neutraal'];
 const KLEURKEUZE = ['donkerblauw', 'lichtblauw', 'bruin', 'camel', 'zwart', 'ecru', 'groen', 'olijf/khaki', 'rood', 'roze', 'paars', 'geel', 'oranje', 'turquoise'];
@@ -418,9 +419,9 @@ export function outfitHtml(o, { notitie, waarom, tip } = {}) {
   const stukken = volgorde.filter(s => o.slots[s]).map(s => [s, o.slots[s]]).concat((o.slots.extra || []).map(i => ['extra', i]));
   const fam = o.kleur.familie || (o.kleur.accent && o.kleur.accent[0]) || (o.kleur.families || []).join(' + ');
   return `<span class="label-manier">${esc(o.kleur.naam)}${fam ? ' · ' + esc(fam) : ''}</span>
-    <div class="stukken">${stukken.map(([s, i]) => `<button class="stuk" type="button" ${s !== 'extra' ? `data-slot="${s}"` : ''}>
+    ${metMij(o.items, `<div class="stukken">${stukken.map(([s, i]) => `<button class="stuk" type="button" ${s !== 'extra' ? `data-slot="${s}"` : ''}>
       ${i.foto ? `<img src="${esc(foto(i.foto, 300))}" alt="" loading="lazy">` : `<span class="leeg" style="display:grid;place-items:center">${stip(i.kleur[0], 30)}</span>`}
-      <span>${esc(i.naam)}</span>${s !== 'extra' ? '<i>↻</i>' : ''}</button>`).join('')}</div>
+      <span>${esc(i.naam)}</span>${s !== 'extra' ? '<i>↻</i>' : ''}</button>`).join('')}</div>`)}
     ${waarom ? `<p class="waarom">${esc(waarom)}</p>` : ''}
     ${(o.check.tips.length || tip || notitie) ? `<ul class="tips">${[tip, ...o.check.tips].filter(Boolean).map(t => `<li>${esc(t)}</li>`).join('')}${notitie && !waarom ? `<li>${esc(notitie.slice(0, 220))}</li>` : ''}</ul>` : ''}
     ${o.check.problemen.length ? `<ul class="tips">${o.check.problemen.map(p => `<li>⚠︎ ${esc(p.tekst)}</li>`).join('')}</ul>` : ''}`;
@@ -551,7 +552,7 @@ export async function bewaarKaart(naam, o, notitie) {
   try {
     melding('Kaart maken…');
     const sfeer = keuze.sfeer.map(k => SFEREN[k].naam).join(' × ');
-    const c = await tekenKaart({ titel: naam, ondertitel: [o.kleur.naam, sfeer].filter(Boolean).join(' · '), items: o.items, notitie });
+    const c = await tekenKaart({ titel: naam, ondertitel: [o.kleur.naam, sfeer].filter(Boolean).join(' · '), items: o.items, notitie, mij: beeldVan(o.items) });
     const r = await deelOfBewaar(c, naam);
     if (r !== 'geannuleerd') melding(r === 'gedeeld' ? 'Gedeeld' : 'Kaart opgeslagen');
   } catch (e) { melding('Kaart lukte niet: ' + e.message, 4000); }
