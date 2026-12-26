@@ -9,6 +9,7 @@ import { inspoAnalyse } from '../ai.js';
 import { SOORT_ROL } from '../labels.js';
 import { esc, $, $$, stip, foto, blad, melding, verklein, upload } from '../ui.js';
 import { outfitHtml } from './outfits.js';
+import { influencersHtml, koppelInfluencers, vanKeuze, herkenVan } from './influencers.js';
 
 const vandaag = () => new Date().toISOString().slice(0, 10);
 let melding_ = '';
@@ -43,6 +44,7 @@ export function inspiratie(el, app) {
     <label class="knop vol" style="text-align:center">＋ Screenshots toevoegen<input type="file" accept="image/*" multiple id="inspo-in" hidden></label>
     <p class="klein" id="inspo-st">${esc(melding_)}</p>
     ${sm ? smaakHtml(sm) : ''}
+    ${influencersHtml(app)}
     <h3>Hier straal ik${straal.length ? ` (${straal.length})` : ''}</h3>
     <p class="klein">Foto's van jezelf waarop je je goed voelt. Heb je de kleren niet (meer)? Geeft niet: ik gebruik ze als inspiratie, niet als stuk uit je kast.</p>
     <label class="knop licht vol" style="text-align:center">＋ Foto's van mezelf<input type="file" accept="image/*" multiple id="straal-in" hidden></label>
@@ -52,13 +54,15 @@ export function inspiratie(el, app) {
       <img src="${esc(foto(x.beeld, 160))}" alt="" style="width:64px;height:80px;object-fit:cover;border-radius:8px;flex:none">
       <span class="klein" style="flex:1">${x.status === 'fout' ? 'Lezen lukte niet.' : x.status === 'lezen' ? 'Bezig met lezen…' : esc(x.analyse?.samenvatting || '')}</span>
       ${x.status === 'lezen' ? '' : `<button class="knop licht" data-check="${esc(x.id)}" type="button">${x.status === 'fout' ? 'Opnieuw' : 'Check'}</button>`}</div>`).join('')}` : ''}
-    ${bevestigd.length ? `<h3>Telt mee</h3><div class="outfit-lijst">${bevestigd.map(x => kaartje(x)).join('')}</div>` : ''}
+    ${bevestigd.length ? `<h3>Telt mee</h3><div class="outfit-lijst">${bevestigd.map(x => kaartje(app, x)).join('')}</div>` : ''}
     ${archief.length ? `<details style="margin-top:14px"><summary class="klein">Archief (${archief.length}): telt niet meer mee</summary>
-      <div class="outfit-lijst" style="margin-top:8px">${archief.map(x => kaartje(x)).join('')}</div></details>` : ''}`;
+      <div class="outfit-lijst" style="margin-top:8px">${archief.map(x => kaartje(app, x)).join('')}</div></details>` : ''}`;
   // de lijst tekent opnieuw per beeld; de voortgang blijft staan
   const voortgang = { set textContent(t) { melding_ = t; const x = $('#inspo-st'); if (x) x.textContent = t; } };
   $('#inspo-in').addEventListener('change', e => voegToe(app, [...e.target.files], () => inspiratie(el, app), voortgang, {}, () => inspiratie(el, app)));
   $('#straal-in').addEventListener('change', e => voegToe(app, [...e.target.files], () => inspiratie(el, app), voortgang, { map: 'jij' }, () => inspiratie(el, app)));
+  koppelInfluencers(el, app, () => inspiratie(el, app), (files, van) =>
+    voegToe(app, files, () => inspiratie(el, app), voortgang, { van }, () => inspiratie(el, app)));
   $$('[data-gel]', el).forEach(k => k.addEventListener('change', () => {
     app.bij(s => { s.inspo.find(y => y.id === k.dataset.gel).gelegenheid = k.value; });
     inspiratie(el, app);
@@ -98,8 +102,9 @@ export function inspiratie(el, app) {
   }));
 }
 
-const kaartje = x => `<div class="outfit-tegel"><img src="${esc(foto(x.beeld, 400))}" alt="" loading="lazy" style="width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:10px">
+const kaartje = (app, x) => `<div class="outfit-tegel"><img src="${esc(foto(x.beeld, 400))}" alt="" loading="lazy" style="width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:10px">
   <span class="klein">${esc(x.analyse?.samenvatting || '')}</span>
+  ${vanKeuze(app, x)}
   <div class="rij" style="margin-top:6px"><button class="chip" data-na="${esc(x.id)}" type="button">Maak na</button>
   <button class="chip" data-arch="${esc(x.id)}" type="button">${x.status === 'archief' ? 'Terug' : 'Archief'}</button>
   <button class="chip" data-weg="${esc(x.id)}" type="button" aria-label="Verwijderen">×</button></div></div>`;
@@ -165,7 +170,9 @@ async function analyseer(app, id, status) {
   const x = lijst(app).find(y => y.id === id);
   try {
     const a = await inspoAnalyse(x.beeld);
-    app.bij(s => { const y = s.inspo.find(z => z.id === id); y.analyse = a; y.status = vanJou(y) ? 'bevestigd' : 'te checken'; });   // foto's van jezelf koos je al
+    app.bij(s => { const y = s.inspo.find(z => z.id === id); y.analyse = a;
+      if (!y.van && !vanJou(y)) y.van = herkenVan(app, a.account);   // de naam stond op de screenshot
+      y.status = vanJou(y) ? 'bevestigd' : 'te checken'; });   // foto's van jezelf koos je al
     bezig.delete(id);
     return true;
   } catch (e) {
