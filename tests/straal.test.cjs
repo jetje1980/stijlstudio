@@ -7,7 +7,7 @@ const typen = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 const server = http.createServer((q, r) => {
   const f = path.join(root, decodeURIComponent(q.url.split('?')[0]).replace(/\/$/, '/index.html'));
   fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end(); } else { r.writeHead(200, { 'content-type': typen[path.extname(f)] || 'application/octet-stream' }); r.end(d); } });
-}).listen(8791, '127.0.0.1');
+}).listen(8766, '127.0.0.1');
 const { chromium } = require('playwright');
 let fout = 0;
 const ok = (c, t) => { console.log((c ? '✓ ' : '✗ ') + t); if (!c) fout++; };
@@ -27,9 +27,9 @@ const foto = name => ({ name, mimeType: 'image/jpeg', buffer: JPG });
   const staat = () => p.evaluate(() => JSON.parse(localStorage.getItem('stijlstudio-v2')));
   const smaak = () => p.$$eval('.bron', x => x.some(y => /jouw smaak nu/.test(y.textContent)));
 
-  await p.goto('http://127.0.0.1:8791/#kast'); await p.waitForSelector('.raster .tegel');
+  await p.goto('http://127.0.0.1:8766/#kast'); await p.waitForSelector('.raster .tegel');
   const kast = await p.$$eval('.raster .tegel', x => x.length);
-  await p.goto('http://127.0.0.1:8791/#stijl'); await p.click('[data-chips="deel"] .chip[data-w="inspiratie"]');
+  await p.goto('http://127.0.0.1:8766/#stijl'); await p.click('[data-chips="deel"] .chip[data-w="inspiratie"]');
   await p.waitForSelector('#straal-in', { state: 'attached' });
   await p.setInputFiles('#straal-in', [foto('a.jpg'), foto('b.jpg')]);
   await p.waitForFunction(() => document.querySelectorAll('[data-gel]').length === 2 && document.querySelectorAll('[data-na]').length === 2);
@@ -47,11 +47,11 @@ const foto = name => ({ name, mimeType: 'image/jpeg', buffer: JPG });
 
   await p.click('[data-na] >> nth=0'); await p.waitForSelector('.bs-mits, .blad h2', { timeout: 15000 });
   ok(true, '"Maak na" werkt met een foto van jezelf');
-  await p.goto('http://127.0.0.1:8791/?2#kast'); await p.waitForSelector('.raster .tegel');
+  await p.goto('http://127.0.0.1:8766/?2#kast'); await p.waitForSelector('.raster .tegel');
   ok(await p.$$eval('.raster .tegel', x => x.length) === kast, 'je kast is nog even groot');
 
   kapot = true;
-  await p.goto('http://127.0.0.1:8791/?3#stijl'); await p.click('[data-chips="deel"] .chip[data-w="inspiratie"]'); await p.waitForSelector('#straal-in', { state: 'attached' });
+  await p.goto('http://127.0.0.1:8766/?3#stijl'); await p.click('[data-chips="deel"] .chip[data-w="inspiratie"]'); await p.waitForSelector('#straal-in', { state: 'attached' });
   await p.setInputFiles('#straal-in', [foto('c.jpg')]);
   await p.waitForSelector('[data-lees]', { timeout: 20000 });
   kapot = false;

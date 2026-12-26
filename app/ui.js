@@ -59,10 +59,25 @@ const nogOpen = () => {
   for (let n = vensters.length - 1; n >= 0; n--) if (!vensters[n].isConnected) vensters.splice(n, 1);
   return vensters.length;
 };
-const gelijk = () => { const te = stap() - nogOpen(); if (te > 0) history.go(-te); };
+// Teruggaan kost de telefoon heel even. Tik je in dat moment al door naar een
+// ander scherm, dan zou je daarvan terugspringen: `onderweg` onthoudt dat scherm.
+let onderweg = null;
+const gelijk = () => {
+  const te = stap() - nogOpen();
+  if (te <= 0) return;
+  const o = onderweg = { van: location.href, naar: '' };
+  setTimeout(() => { if (onderweg === o) onderweg = null; }, 1000);
+  history.go(-te);
+};
 if (typeof window !== 'undefined') {   // de rekentests laden dit bestand zonder browser
   if (stap()) history.replaceState(null, '');   // herladen met een venster open: dat is nu weg
   window.addEventListener('popstate', () => {
+    if (onderweg && location.href !== onderweg.van) onderweg.naar = location.hash;
+    else if (onderweg) {
+      const { naar } = onderweg;
+      onderweg = null;
+      if (naar) { location.hash = naar; return; }
+    }
     while (nogOpen() > stap()) vensters[vensters.length - 1].sluit();
     gelijk();
   });
@@ -96,10 +111,18 @@ export function blad(html, { opSluiten } = {}) {
 }
 
 let toastTimer;
-export function melding(tekst, ms = 2600) {
+// `actie`: { knop, doe } zet er een knop bij, bijvoorbeeld "Ongedaan maken".
+export function melding(tekst, ms = 2600, actie) {
   let t = $('#melding');
   if (!t) { t = document.createElement('div'); t.id = 'melding'; document.body.appendChild(t); }
   t.textContent = tekst;
+  t.classList.toggle('met-knop', !!actie);
+  if (actie) {
+    const k = document.createElement('button');
+    k.type = 'button'; k.textContent = actie.knop;
+    k.addEventListener('click', () => { t.classList.remove('zicht'); actie.doe(); });
+    t.appendChild(k);
+  }
   t.classList.add('zicht');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => t.classList.remove('zicht'), ms);

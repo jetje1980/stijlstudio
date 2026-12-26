@@ -6,7 +6,7 @@ const typen = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 const server = http.createServer((q, r) => {
   const f = path.join(root, decodeURIComponent(q.url.split('?')[0]).replace(/\/$/, '/index.html'));
   fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end(); } else { r.writeHead(200, { 'content-type': typen[path.extname(f)] || 'application/octet-stream' }); r.end(d); } });
-}).listen(8781, '127.0.0.1');
+}).listen(8764, '127.0.0.1');
 const { chromium } = require('playwright');
 let fout = 0;
 const ok = (w, t) => { console.log(w ? 'ok  ' : 'FOUT', t); if (!w) fout++; };
@@ -19,7 +19,7 @@ const ok = (w, t) => { console.log(w ? 'ok  ' : 'FOUT', t); if (!w) fout++; };
   const rust = () => p.waitForTimeout(450);
   const vensters = () => p.$$eval('.blad-achter.open', x => x.length);
   const hash = () => p.evaluate(() => location.hash);
-  await p.goto('http://127.0.0.1:8781/'); await p.waitForSelector('#vandaag .stuk');
+  await p.goto('http://127.0.0.1:8764/'); await p.waitForSelector('#vandaag .stuk');
 
   ok(await p.$$eval('#vandaag .knop', x => x.filter(k => k.checkVisibility()).length) === 3, 'Vandaag: drie antwoorden in beeld');
   await p.click('#vandaag .stuk'); await rust(); await terug();
@@ -56,5 +56,14 @@ const ok = (w, t) => { console.log(w ? 'ok  ' : 'FOUT', t); if (!w) fout++; };
   ok(await hash() === '#kast' && await vensters() === 0, 'vanuit "Outfit hiermee" terug naar je kast');
   await terug();
   ok(await p.$('#vandaag'), 'en nog een keer terug: Vandaag, zonder lege stap ertussen');
+  // sluiten en meteen doortikken: je nieuwe scherm mag niet terugspringen
+  for (let n = 0; n < 5; n++) {
+    await p.evaluate(() => { location.hash = '#vandaag'; }); await p.waitForSelector('#vandaag .stuk'); await rust();
+    await p.click('#vandaag .stuk'); await rust();
+    await p.evaluate(() => { document.querySelector('.blad-dicht').click(); setTimeout(() => { location.hash = '#tas'; }, 0); });
+    await rust();
+    if (await hash() !== '#tas') { ok(false, 'meteen doortikken na sluiten: ' + await hash()); break; }
+    if (n === 4) ok(true, 'meteen doortikken na sluiten: je blijft op het nieuwe scherm');
+  }
   await b.close(); server.close(); process.exit(fout ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
