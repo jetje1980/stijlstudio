@@ -4,6 +4,7 @@ import { METHODEN } from '../kleur.js';
 import { esc, $, $$, stip, foto, rapportFoto, blad, melding, chips, verklein, upload, tegel } from '../ui.js';
 import { zetKeuze, SCHOON } from './outfits.js';
 import { inspiratie } from './inspo.js';
+import { zoSnapIkJou } from './reageer.js';
 import { detail as itemDetail } from './kast.js';
 import { exporteer, vergeetBasis, wachtwoord, zetWachtwoord, probeerSync, syncStatus,
          duwNaarOpslag, haalUitOpslag, laatSyncenToe,
@@ -13,7 +14,7 @@ import { REGELS as BS_REGELS, BRONNEN as BS_BRONNEN, KENMERK_NAAM as BS_KENMERK,
 import { FOTO_CENT } from '../ai.js';
 
 let deel = 'rapport';
-const DELEN = [['rapport', 'Rapport'], ['kleur', 'Kleur'], ['inspiratie', 'Inspiratie'], ['kennis', 'Kennis'], ['smaak', 'Jouw smaak']];
+const DELEN = [['rapport', 'Rapport'], ['kleur', 'Kleur'], ['inspiratie', 'Inspiratie'], ['kennis', 'Kennis'], ['smaak', 'Zo snap ik jou']];
 
 export default function stijlTab(el, app, rest = []) {
   // Een link mag naar een onderdeel wijzen (#stijl/kennis): anders kun je
@@ -325,12 +326,13 @@ function telHtml(kop, t) {
 function smaak(el, app) {
   const s = app.data.kennis.smaak || {};
   const plaat = app.data.kennis.inspiratieplaat || [];
-  el.innerHTML = `
-    <p class="sub">Wat steeds terugkomt in de looks die jij mooi vindt. Waar het botst met je rapport, staat dat erbij.</p>
+  el.innerHTML = `<div id="snap"></div>
+    <h2>Jouw smaak</h2><p class="sub">Wat steeds terugkomt in de looks die jij mooi vindt. Waar het botst met je rapport, staat dat erbij.</p>
     ${plaat.length ? `<div class="inspo">${plaat.map(p => `<img src="${esc(/^(http|kluis:)/.test(p.bestand) ? foto(p.bestand, 400) : p.bestand)}" alt="" loading="lazy">`).join('')}</div>` : ''}
     ${s.kern ? `<div class="kaart" style="margin-top:12px"><span class="bron">jouw smaak</span><p class="waarom">${esc(s.kern)}</p></div>` : ''}
     ${['silhouet', 'kleuren', 'texturen', 'accessoires'].filter(k => s[k]).map(k => `<h3>${k}</h3><p>${esc(s[k])}</p>`).join('')}
     ${(s.terugkerend || []).length ? `<h3>Komt steeds terug</h3><ul class="tips">${s.terugkerend.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
     ${s.spanning ? `<div class="kaart"><b>Waar het botst met je rapport</b><p class="klein" style="margin:4px 0 0">${esc(s.spanning)}</p></div>` : ''}
     ${(s.regels || []).length ? `<h3>Zo combineer je allebei</h3><ul class="tips">${s.regels.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}`;
+  zoSnapIkJou($('#snap', el), app);
 }

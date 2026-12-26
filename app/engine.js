@@ -1,6 +1,7 @@
 // De stylist die rekent. Geen AI: regels uit het rapport, de kleurmanieren,
 // sfeer, wensen en weer. Alles wat hier gebeurt is na te rekenen, dus elke
 // outfit komt echt uit de kast en houdt zich aan wat je koos.
+import { strijdig, paar } from './leren.js';
 import { info, herken, hoofdkleur, METHODEN, ZWAAR, pastBij, pastBijPalet } from './kleur.js';
 import { keur as keurBroekSchoen, isHogeLaars } from './broek-schoen.js';
 import { verhouding, verhoudingUitDelen, verhoudingVanStukken, verhoudingLijkt,
@@ -157,7 +158,7 @@ export function mouwen(i) {
 // Een minirokje of short met een mouwloos topje: twee keer bloot, en zodra je
 // jas of vest uitgaat voelt het niet af. Bij fris en koud weer nooit; bij mild
 // weer liever niet. Een set mag: die is zo bedoeld.
-const kortOnder = i => !!i && (i.soort === 'short' || (i.soort === 'rok' && (i.lengte === 'mini' || (!i.lengte && /rokje|mini/i.test(i.naam || '')))));
+export const kortOnder = i => !!i && (i.soort === 'short' || (i.soort === 'rok' && (i.lengte === 'mini' || (!i.lengte && /rokje|mini/i.test(i.naam || '')))));
 function teBloot(o) {
   const { boven, onder } = o.slots;
   return !!boven && kortOnder(onder) && mouwen(boven) === 'geen' && !(boven.set && boven.set === onder.set);
@@ -831,6 +832,11 @@ export function score(o, ctx) {
     const g = geheugen[i.id];
     if (g) s += Math.min(g.gekozen || 0, 4) * 0.25 - Math.min(g.weg || 0, 6) * 0.5;
   }
+  // Wat zij de stylist vertelde: een inzicht dat ze bevestigde weegt zwaar,
+  // maar verbiedt niets. Een combinatie waar ze "nee" tegen zei, komt niet
+  // zomaar terug; de losse stukken wel.
+  if (ctx.inzichten && ctx.inzichten.length) s -= strijdig(o, ctx.inzichten).length * 5;
+  if (ctx.nee && ctx.nee.includes(paar(o))) s -= 12;
   return Math.round(s * 10) / 10;
 }
 

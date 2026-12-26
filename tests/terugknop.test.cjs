@@ -21,7 +21,7 @@ const ok = (w, t) => { console.log(w ? 'ok  ' : 'FOUT', t); if (!w) fout++; };
   const hash = () => p.evaluate(() => location.hash);
   await p.goto('http://127.0.0.1:8781/'); await p.waitForSelector('#vandaag .stuk');
 
-  ok(await p.$$eval('#vandaag .knop', x => x.filter(k => k.checkVisibility()).length) === 2, 'Vandaag: twee knoppen in beeld');
+  ok(await p.$$eval('#vandaag .knop', x => x.filter(k => k.checkVisibility()).length) === 3, 'Vandaag: drie antwoorden in beeld');
   await p.click('#vandaag .stuk'); await rust(); await terug();
   ok(await vensters() === 0 && await p.$('#vandaag .stuk'), 'terug op Vandaag sluit het venster en blijft in de app');
 
