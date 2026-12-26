@@ -14,11 +14,13 @@ export const app = {
   data: {},
   // De kast zoals hij nu is: basis + jouw aanpassingen + wat je toevoegde.
   kast() {
+    const weg = new Set(opslag.lees().weg);
+    return this.alles().filter(i => !weg.has(i.id));
+  },
+  // Ook wat eruit is (Vinted of weg), om het te laten zien en terug te zetten.
+  alles() {
     const s = opslag.lees();
-    const weg = new Set(s.weg);
-    return this.data.kast.concat(s.nieuw)
-      .filter(i => !weg.has(i.id))
-      .map(i => s.items[i.id] ? { ...i, ...s.items[i.id] } : i);
+    return this.data.kast.concat(s.nieuw).map(i => s.items[i.id] ? { ...i, ...s.items[i.id] } : i);
   },
   item(id) { return this.kast().find(i => i.id === id); },
   outfits() { return opslag.lees().outfits || []; },
