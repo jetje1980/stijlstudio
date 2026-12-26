@@ -12,6 +12,7 @@ Taal in code, commentaar en UI: Nederlands, informeel (je/jij).
   - `app/ai.js` — de enige AI-aanroepen (labels uit een foto, "waarom", spiegelcheck) via de Supabase-functie `claude`.
   - `app/opslag.js` — jouw staat in localStorage, en online bewaren. Ingelogd: rechtstreeks naar `public.stijlstudio_data` met je eigen token (row level security). Anders de oude weg via de functie `griette-prive` met wachtwoord.
   - `app/inloggen.js` — inloggen met een mailtje (magic link), met de hand geschreven: link aanvragen, de sessie uit de adresbalk oppakken, token verversen, uitloggen.
+  - `app/slot.js` — het slot op de voordeur. Jets wachtwoord opent alles, Laurens wachtwoord (`staat.lauren.wachtwoord`) alleen haar eigen pagina, via de functie `lauren`. Op 127.0.0.1 is er geen slot. `data/` blijft openbaar op te vragen.
   - `app/kaart.js` — outfitkaart rechtstreeks op canvas (geen html2canvas).
   - `app/tabs/` — Vandaag en Outfits (allebei in `outfits.js`, eigen knop in de onderbalk; Outfits heeft zoeken op woord en gelegenheden), Kast, Tas, Stijl. `plan.js`: plannen (feest, etentje): een map met datum, link, notitie en afvinklijst; komt op Vandaag als het binnen twee weken is. `lauren.js`: Laurens kleding op `#kast/lauren`, in `staat.lauren.stukken`, los van `app.kast()` en dus nooit in outfits, tassen of tellingen. `inspo.js`: inspiratiebeelden, de check "klopt dit?", je smaak van nu en "maak na".
 - `supabase/` — de edge functions, en in `migraties/` de SQL die met de hand in de SQL-editor gedraaid is (de MCP-weg vroeg om een goedkeuring die niet aankwam).
@@ -42,4 +43,5 @@ Taal in code, commentaar en UI: Nederlands, informeel (je/jij).
 - `node tests/laarzen-weer.test.mjs` — hoge laarzen nooit onder een broek, en zonder weer rekenen met de maand.
 - `node tests/outfit-overzicht.test.cjs` — je ⭐-outfits, rondjes van 10 en het archief voor voorbije reizen.
 - `node tests/lauren.test.cjs` — Laurens pagina: toevoegen, maat, te klein, weghalen, en nooit in jouw kast.
+- `node tests/slot.test.cjs` — het slot: Lauren komt alleen op haar pagina, Jet overal, een fout wachtwoord nergens.
 - `node tools/check.mjs` — laadt elke module echt in. `node --check` leest een .js als script en mist daardoor een backtick in een prompttekst, die de string stilletjes afsluit.
