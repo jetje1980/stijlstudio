@@ -24,12 +24,14 @@ const uitBeslissen = (s, id) => {
   s.beslissen = zonder(s.beslissen, id);
 };
 
-// De enige plek die een stuk verplaatst: 'kast', 'vinted', 'verkocht' of 'weg'.
+// De enige plek die een stuk verplaatst: 'kast', 'verkleed', 'vinted',
+// 'verkocht' of 'weg'. 'kast' laat een verkleedstuk in de verkleedkast.
 export function verplaats(app, id, waarheen) {
   app.bij(s => {
     uitBeslissen(s, id);
     s.weg = zonder(s.weg, id);
-    if (waarheen !== 'kast') s.weg.push(id);
+    if (waarheen === 'verkleed') s.items[id] = { ...(s.items[id] || {}), verkleed: true };
+    else if (waarheen !== 'kast') s.weg.push(id);
     const oud = (s.vinted || []).find(x => x.id === id);
     s.vinted = zonder(s.vinted, id);
     if (waarheen === 'vinted') s.vinted.push(oud || { id, sinds: vandaag(), album: false });
@@ -55,7 +57,7 @@ export default function beslissenPagina(el, app) {
       <p class="klein">${[i.winkel, i.maat && 'maat ' + i.maat, i.besteld && 'besteld ' + new Date(i.besteld + 'T12:00').toLocaleDateString('nl-NL', { month: 'long', year: 'numeric' })].filter(Boolean).map(esc).join(' · ')}</p>
       <button class="knop vol" data-naar="kast" type="button">In mijn kast</button>
       <div class="rij"><button class="knop licht" data-naar="vinted" type="button">Vinted</button><button class="knop licht" data-naar="weg" type="button">Weg</button></div>
-      <button class="knop licht vol" data-naar="verkocht" type="button" style="margin-top:8px">Al verkocht</button></div></div>`;
+      <div class="rij"><button class="knop licht" data-naar="verkleed" type="button">Verkleedkast</button><button class="knop licht" data-naar="verkocht" type="button">Al verkocht</button></div></div></div>`;
   const leeg = t => `<p class="leeg-melding" style="grid-column:1/-1">${t}</p>`;
 
   el.innerHTML = `
@@ -74,7 +76,7 @@ export default function beslissenPagina(el, app) {
   $$('[data-naar]', el).forEach(b => b.addEventListener('click', () => {
     const naar = b.dataset.naar;
     verplaats(app, b.closest('[data-id]').dataset.id, naar);
-    melding({ kast: 'Hangt in je kast', vinted: 'Staat bij Vinted', verkocht: 'Staat bij Verkocht', weg: 'Staat bij Weg' }[naar]);
+    melding({ kast: 'Hangt in je kast', verkleed: 'Hangt in je verkleedkast', vinted: 'Staat bij Vinted', verkocht: 'Staat bij Verkocht', weg: 'Staat bij Weg' }[naar]);
     opnieuw();
   }));
   $$('.raster [data-item]', el).forEach(t => t.addEventListener('click', () => eruit(app, perId.get(t.dataset.item), vinted.find(v => v.id === t.dataset.item), verkocht.some(v => v.id === t.dataset.item), opnieuw)));
@@ -86,7 +88,9 @@ function eruit(app, i, v, isVerkocht, klaar) {
     <h2>${esc(i.naam)}</h2>
     <div id="foto-vak"></div>
     ${v ? `<p class="klein">Bij Vinted sinds ${esc(datum(v.sinds))}. ${v.album ? "De foto's staan in je Vinted-album." : "De foto's staan nog niet in je Vinted-album."}</p>` : ''}
-    <button class="knop vol" data-naar="kast" type="button">Terug in mijn kast</button>
+    ${i.verkleed ? '<button class="knop vol" data-naar="kast" data-zeg="Hangt weer in je verkleedkast" type="button">Terug in mijn verkleedkast</button>'
+      : `<button class="knop vol" data-naar="kast" type="button">Terug in mijn kast</button>
+    <button class="knop licht vol" data-naar="verkleed" data-zeg="Hangt in je verkleedkast" type="button" style="margin-top:8px">Naar verkleedkast</button>`}
     <div class="rij" style="margin-top:8px">
       ${v ? '' : '<button class="knop licht" data-naar="vinted" data-zeg="Staat bij Vinted" type="button">Naar Vinted</button>'}
       ${isVerkocht ? '' : '<button class="knop licht" data-naar="verkocht" data-zeg="Verkocht, mooi!" type="button">Verkocht</button>'}
