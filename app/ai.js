@@ -18,6 +18,13 @@ const LICHT = 'claude-haiku-5-5';
 const klein = url => /res\.cloudinary\.com/.test(url) ? url.replace('/image/upload/', '/image/upload/c_limit,w_1200,h_1200,q_auto/') : url;
 
 let rapportKort = '';
+// Wat jij zelf schreef over wie je volgt. Gaat mee onder het rapport.
+let influencers = () => [];
+export const zetInfluencers = lees => { influencers = lees; };
+function systeem() {
+  const met = influencers().filter(i => i.notitie);
+  return rapportKort + (met.length ? '\nWat haar aanspreekt bij wie ze volgt (inspiratie, na het rapport): ' + met.map(i => `@${i.id}: ${i.notitie}`).join('; ') : '');
+}
 export function zetRapport(r) {
   rapportKort = [
     `Griette's stijlrapport (leidend): ${r.kern}`,
@@ -67,7 +74,7 @@ export async function vraag({ taak = 'oordeel', vraag, beelden = [], max = 3000 
   ];
   const body = {
     model, max_tokens: max,
-    system: [{ type: 'text', text: rapportKort, cache_control: { type: 'ephemeral' } }],
+    system: [{ type: 'text', text: systeem(), cache_control: { type: 'ephemeral' } }],
     messages: [{ role: 'user', content }],
   };
   // weinig nadenken: herkennen en kort formuleren vraagt geen diep redeneren
@@ -97,8 +104,10 @@ export async function labelsVoorFoto(fotoUrl, naam) {
  "textuur":"glad|glans|fijn gebreid|grof gebreid|pluizig|denim|linnen|leer|suède|kant|structuur",
  "materiaal":"katoen|wol|denim|linnen|satijn|leer|suède|mohair|synthetisch|viscose|onbekend",
  "pasvorm":"aansluitend|recht|wijd|kort","warmte":1|2|3,
+ "laagje":null|"basis"|"midden"|"buiten","mouw":null|"geen"|"kort"|"lang",
  "snit":null|"recht"|"slim"|"wide leg"|"flared"|"bootcut"|"barrel"|"ballon"|"cargo"|"culotte"|"mom"|"A-lijn"|"plissé"|"wikkel"|"potlood",
  "taille":null|"hoog"|"midden"|"laag","lengte":null|"cropped"|"mini"|"midi"|"maxi"}
+Laagje alleen voor bovenkleding: basis draag je op je huid (shirt, blouse), midden eroverheen maar onder een jas (trui, vest, gebreid gilet), buiten draag je als jas (jas, jack, blazer, bodywarmer, overshirt van dikke stof). Kijk daarvoor naar stof, sluiting, kraag en voering, niet alleen naar de naam. Mouw alleen voor bovenstukken: "geen" als de schouders of armen bloot zijn.
 Snit, taille en lengte alleen voor broeken, shorts en rokken; anders null.
 Kleuren uit: zwart, antraciet, lichtgrijs, wit, ecru, beige, zand, taupe, camel, bruin, chocolade, cognac, donkerblauw, marine, denimblauw, lichtblauw, ijsblauw, kobaltblauw, turquoise, groen, olijf/khaki, salie, mintgroen, geel, botergeel, mosterd, oranje, koraal, rood, oranje-rood, bordeaux, roze, felroze, oudroze, paars, lila/paars, goud, zilver.
 Materiaal alleen als het te zien is, anders "onbekend".` });
@@ -168,6 +177,7 @@ export async function inspoAnalyse(beeld) {
   const t = await vraag({ taak: 'licht', beelden: [beeld], max: 2500, vraag:
 `Dit is een inspiratiebeeld dat Griette mooi vindt (screenshot van Pinterest of Instagram). Analyseer de look(s) als stylist. Antwoord als JSON, niets anders:
 {"samenvatting":"één zin: wat is de look",
+ "account":null|"de Instagram-naam van wie dit plaatste, letterlijk zoals hij in beeld staat; niet in beeld is null, nooit raden",
  "stukken":[{"wat":"korte omschrijving in het Nederlands","soort":"t-shirt|top|topje|longsleeve|blouse|trui|vest|gilet|blazer|teddy|jas|trenchcoat|jeans|broek|pantalon|rok|short|legging|jurk|sneakers|loafers|hakken|laarzen|sandalen|tas|riem|sjaal|pet|muts|sieraad|zonnebril",
    "kleur":["hoofdkleur","eventueel tweede"],"print":null|"streep"|"stip"|"ruit"|"luipaard"|"bloem"|"camouflage","printGroot":null|"klein"|"groot",
    "snit":null|"recht"|"wide leg"|"flared"|"barrel"|"ballon"|"cargo"|"A-lijn"|"plissé","textuur":"glad|glans|fijn gebreid|grof gebreid|pluizig|denim|leer|suède|kant|structuur","pasvorm":"aansluitend|recht|wijd|kort","detail":null|"zijstreep"}],

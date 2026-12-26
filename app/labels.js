@@ -1,5 +1,6 @@
 // Het labelformulier, gedeeld door "toevoegen" en de labelcheck.
 import { esc, stip } from './ui.js';
+import { laagVan, mouwen } from './engine.js';
 
 export const SOORT_ROL = {
   't-shirt': 'boven', top: 'boven', topje: 'boven', longsleeve: 'boven', blouse: 'boven', trui: 'boven', sporttop: 'boven',
@@ -20,6 +21,8 @@ export const zonderOnderweg = naam => String(naam || '').replace(/\s*\(onderweg\
 export const netjes = i => i.pasvorm === 'ruim' ? { ...i, pasvorm: 'wijd' } : i;
 export const TEXTUREN = ['glad', 'glans', 'fijn gebreid', 'grof gebreid', 'pluizig', 'denim', 'linnen', 'leer', 'suède', 'kant', 'structuur', 'metaal'];
 export const PRINTS = ['', 'streep', 'stip', 'ruit', 'luipaard', 'bloem', 'camouflage', 'patchwork'];
+export const LAGEN = [['basis', 'op je huid'], ['midden', 'eroverheen, onder je jas'], ['buiten', 'als jas']];
+const HEEFT_LAAG = ['boven', 'laag', 'jas'];
 export const PASVORMEN = ['aansluitend', 'recht', 'wijd', 'kort'];
 // De snit van een onderstuk; de grove pasvorm volgt daaruit.
 export const BROEK_SNIT = ['recht', 'slim', 'wide leg', 'flared', 'bootcut', 'barrel', 'ballon', 'cargo', 'culotte', 'palazzo', 'mom'];
@@ -53,6 +56,13 @@ export function formulier(item, kleuren) {
       <label class="lab">Hoe hoog</label>${knoppen('hoogte', [['enkel', 'enkel'], ['hoog', 'tot de kuit of knie']], item.hoogte)}
       <p class="klein">Hoge laarzen stel ik alleen voor bij een rok of jurk, nooit bij een broek.</p>
     </div>
+    <div data-laagje${HEEFT_LAAG.includes(SOORT_ROL[item.soort] || item.rol) ? '' : ' hidden'}>
+      <label class="lab">Welke laag</label>${knoppen('laagje', LAGEN, laagVan(item))}
+      <p class="klein">Je krijgt nooit twee jassen over elkaar. Een blazer telt als jas.</p>
+    </div>
+    <div data-mouw${SOORT_ROL[item.soort] === 'boven' || item.rol === 'boven' ? '' : ' hidden'}>
+      <label class="lab">Mouwen</label>${knoppen('mouw', [['geen', 'mouwloos'], ['kort', 'kort'], ['lang', 'lang']], mouwen({ naam: '', ...item }))}
+    </div>
     <label class="lab">Warmte</label>${knoppen('warmte', [[1, 'licht'], [2, 'midden'], [3, 'warm']], item.warmte)}
     <label class="lab">Hoe net</label>${knoppen('formeel', [[1, 'heel casual'], [2, 'casual'], [3, 'net casual'], [4, 'netjes'], [5, 'chic']], item.formeel)}
     <label class="lab">Comfort</label>${knoppen('comfort', [[1, 'stijf'], [2, '·'], [3, 'gewoon'], [4, '·'], [5, 'heerlijk']], item.comfort)}
@@ -66,6 +76,17 @@ export function koppel(root) {
   if (soort && onder) soort.addEventListener('change', () => { onder.hidden = SOORT_ROL[soort.value] !== 'onder'; });
   const laars = root.querySelector('.labelform [data-laars]');
   if (soort && laars) soort.addEventListener('change', () => { laars.hidden = soort.value !== 'laarzen'; });
+  // een andere soort is meestal ook een andere laag
+  const laagje = root.querySelector('.labelform [data-laagje]');
+  if (soort && laagje) soort.addEventListener('change', () => {
+    const rol = SOORT_ROL[soort.value], nu = laagVan({ soort: soort.value, rol, textuur: root.querySelector('.labelform [name="textuur"]').value });
+    const mouw = root.querySelector('.labelform [data-mouw]');
+    mouw.hidden = rol !== 'boven';
+    const m = mouwen({ soort: soort.value, naam: root.querySelector('.labelform [name="naam"]').value });
+    mouw.querySelectorAll('.chip').forEach(c => c.classList.toggle('aan', c.dataset.w === m));
+    laagje.hidden = !HEEFT_LAAG.includes(rol);
+    laagje.querySelectorAll('.chip').forEach(c => c.classList.toggle('aan', c.dataset.w === nu));
+  });
   root.querySelectorAll('.labelform [data-veld] .chip').forEach(b => b.addEventListener('click', () => {
     b.parentElement.querySelectorAll('.chip').forEach(c => c.classList.remove('aan'));
     b.classList.add('aan');
@@ -93,6 +114,10 @@ export function leesFormulier(root) {
     const taille = knop('taille'); if (taille) uit.taille = taille;
     const lengte = knop('lengte'); if (lengte && lengte !== 'volle lengte') uit.lengte = lengte;
   }
+  // alleen bewaren als het afwijkt van wat de soort al zegt
+  const laagje = HEEFT_LAAG.includes(uit.rol) && knop('laagje');
+  uit.laagje = laagje && laagje !== laagVan(uit) ? laagje : null;
+  if (uit.rol === 'boven' && knop('mouw')) uit.mouw = knop('mouw');
   if (soort === 'laarzen') { const h = knop('hoogte'); if (h) uit.hoogte = h; }
   return uit;
 }

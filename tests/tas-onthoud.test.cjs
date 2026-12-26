@@ -64,7 +64,7 @@ const plus = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.t
   else while (await p.$('[data-mm]')) { await p.click('[data-mm]'); await p.waitForTimeout(100); }
   await p.waitForTimeout(200);
   await p.click('[data-tas]'); await p.waitForSelector('.paklijst li'); await p.waitForTimeout(200);
-  await p.click('#pak-erbij'); await p.fill('#zz', 'Wit basic'); await p.click('.blad .tegel'); await p.click('#zk'); await p.waitForSelector('.paklijst li', { timeout: 20000 }); await p.waitForTimeout(400);
+  await p.click('#pak-erbij'); await p.fill('#zz', 'Zwart peplum'); await p.click('.blad .tegel'); await p.click('#zk'); await p.waitForSelector('.paklijst li', { timeout: 20000 }); await p.waitForTimeout(400);
   if (await p.$('#in-klaar')) { await p.$eval('#in-klaar', x => x.click()); await p.waitForTimeout(300); }
   const na = await p.$$eval('.paklijst li', x => x.map(li => li.querySelector('span:not(.keer):not(.leeg)').textContent));
   const kleding = bewaard.filter(n => !/ketting|tas|bag/i.test(n));
@@ -75,7 +75,8 @@ const plus = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.t
   const weg2 = na[nr - 1];
   await p.click(`.paklijst li:nth-child(${nr}) .pak-weg`); await p.waitForTimeout(600);
   const na2 = await p.$$eval('.paklijst li', x => x.map(li => li.querySelector('span:not(.keer):not(.leeg)').textContent));
-  ok(!na2.includes(weg2) && na2.length === na.length - 1 && na.filter(n => n !== weg2).every(n => na2.includes(n)), `bewaarde tas + stuk eraf: alleen dat stuk weg (${na.length} → ${na2.length})`);
+  // redt een look het niet zonder, dan komt er één vervanger voor terug
+  ok(!na2.includes(weg2) && na2.length <= na.length && na.filter(n => n !== weg2).every(n => na2.includes(n)), `bewaarde tas + stuk eraf: alleen dat stuk weg (${na.length} → ${na2.length})`);
 
   // datum verschuiven: dagnamen en data bewegen mee, voorspelde graden niet
   const naam1 = await p.$eval('.dag b', x => x.textContent);
