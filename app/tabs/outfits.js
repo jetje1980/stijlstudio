@@ -76,7 +76,7 @@ function lijst(el, app) {
   const sterren = actief.filter(o => o.ster);
   const mappen = alleMappen.filter(m => !m.archief && (heeftPlan(m) || actief.some(o => o.map === m.id)));
   if (mapFilter && !mappen.some(m => m.id === mapFilter)) mapFilter = '';
-  const perId = Object.fromEntries(app.kast().map(i => [i.id, i]));
+  const perId = Object.fromEntries(app.metVerkleed().map(i => [i.id, i]));
   const klasse = weerInfo ? weerInfo.klasse : weerKlasse(null);
   const w = weergave || (sterren.length ? 'ster' : 'weer');
   const past = o => outfitPastBijWeer(o.items.map(id => perId[id]).filter(Boolean), klasse);
@@ -206,8 +206,8 @@ function vandaag(el, app, opnieuw) {
 
 // ── Opruimen: dubbele en onvolledige outfits ──────────────────────────────
 function opruimen(app, klaar) {
-  const kast = new Set(app.kast().map(i => i.id));
-  const perId = Object.fromEntries(app.kast().map(i => [i.id, i]));
+  const kast = new Set(app.metVerkleed().map(i => i.id));
+  const perId = Object.fromEntries(app.metVerkleed().map(i => [i.id, i]));
   const gezien = new Map(), dubbel = [], onvolledig = [];
   for (const o of app.outfits()) {
     const echt = o.items.filter(id => kast.has(id));
@@ -236,7 +236,7 @@ function opruimen(app, klaar) {
 // Eén kaart tegelijk, tien per keer: dat is te doen. Wat bij het weer van nu
 // past komt eerst. Niets gaat weg: archief is terug te halen.
 function rondje(app, klasse, klaar) {
-  const perId = Object.fromEntries(app.kast().map(i => [i.id, i]));
+  const perId = Object.fromEntries(app.metVerkleed().map(i => [i.id, i]));
   const its = o => o.items.map(id => perId[id]).filter(Boolean);
   const mappen = app.mappen();
   const open = app.outfits().filter(o => !inArchief(o, mappen) && !o.ster).reverse();
@@ -474,7 +474,8 @@ export function wissel(app, o, slot, klaar, ctxIn, bron = null) {
 // Een stuk erbij, bijvoorbeeld een wit T-shirt onder je trui: uit je tas
 // (als je die meegeeft) of uit je hele kast, met zoeken.
 export function stukErbij(app, o, ctx, voorkeur, klaar) {
-  const kast = app.kast();
+  // Bij een verkleedlook mag er ook iets uit je verkleedkast bij.
+  const kast = o.items.some(i => i.verkleed) ? app.metVerkleed() : app.kast();
   const tas = (voorkeur || []).map(id => app.item(id)).filter(i => i && !o.items.includes(i));
   const b = blad(`<h2>Stuk erbij</h2><p class="sub">Komt erbij (een T-shirt gaat onder wat je aanhad), of in de plaats van wat er op die plek zit.</p>
     ${tas.length ? `<h3>Uit je tas</h3><div class="raster">${tas.map(i => tegel(i)).join('')}</div>` : ''}

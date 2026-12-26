@@ -7,6 +7,7 @@ import { labelsVoorFoto } from '../ai.js';
 import { syncStatus } from '../opslag.js';
 import { broekenBij, schoenenBij } from '../broek-schoen.js';
 import laurenPagina from './lauren.js';
+import verkleedPagina, { naarVerkleedkast, detail as verkleedDetail } from './verkleed.js';
 import beslissenPagina, { teBeslissen, verplaats } from './beslissen.js';
 
 const ROLLEN = [['', 'Alles'], ['boven', 'Boven'], ['onder', 'Onder'], ['heel', 'Jurk & set'], ['laag', 'Laagjes'], ['jas', 'Jassen'], ['schoen', 'Schoenen'], ['tas', 'Tassen'], ['accessoire', 'Accessoires']];
@@ -20,6 +21,7 @@ export default function kastTab(el, app, [sub]) {
   if (sub === 'shop') return shop(el, app);
   if (sub === 'inzicht') return inzicht(el, app);
   if (sub === 'lauren') return laurenPagina(el, app);
+  if (sub === 'verkleed') return verkleedPagina(el, app);
   if (sub === 'beslissen') return beslissenPagina(el, app);
   const kast = app.kast();
   const log = app.draaglog();
@@ -28,7 +30,7 @@ export default function kastTab(el, app, [sub]) {
   el.innerHTML = `
     <div class="tab-kop"><div><h1>Kast</h1><p class="sub">${kast.length} stuks</p></div>
       <div class="rij"><span class="sync">${esc(syncStatus)}</span><button class="knop" id="nieuw" type="button">＋ Stuk</button></div></div>
-    <div class="chips"><span class="chip aan">Mijn kast</span><a class="chip" href="#kast/lauren" style="text-decoration:none">Lauren →</a><a class="chip" href="#kast/beslissen" style="text-decoration:none">Beslissen${teBeslissen(app).length ? ` (${teBeslissen(app).length})` : ''} →</a></div>
+    <div class="chips"><span class="chip aan">Mijn kast</span><a class="chip" href="#kast/lauren" style="text-decoration:none">Lauren →</a><a class="chip" href="#kast/verkleed" style="text-decoration:none">Verkleedkast →</a><a class="chip" href="#kast/beslissen" style="text-decoration:none">Beslissen${teBeslissen(app).length ? ` (${teBeslissen(app).length})` : ''} →</a></div>
     ${teCheck ? `<div class="balk"><span><b>${teCheck}</b> stuks met labels die ik heb afgeleid. Kijk je ze na?</span><button class="knop" id="check" type="button">Nakijken</button></div>` : ''}
     <div class="zoek">
       <input class="veld" id="zoekveld" type="search" placeholder="Zoek op naam, merk of kleur" value="${esc(filter.zoek)}">
@@ -165,6 +167,7 @@ function bsBijHtml(i, kast) {
 export function detail(app, id, klaar) {
   const i = app.item(id);
   if (!i) return;
+  if (i.verkleed) return verkleedDetail(app, id, klaar);
   const log = app.draaglog()[id] || [];
   const inOutfits = app.outfits().filter(o => o.items.includes(id));
   const r = app.data.rapport;
@@ -207,6 +210,7 @@ export function detail(app, id, klaar) {
     </div>
     <div class="rij" style="margin-top:8px">
       <button class="knop licht" data-a="labels" type="button">Labels aanpassen</button>
+      <button class="knop licht" data-a="verkleed" type="button">Naar verkleedkast</button>
     </div>
     ${['boven', 'onder', 'laag'].includes(i.rol) ? `<div class="rij" style="margin-top:8px">${maatje
       ? '<button class="knop licht" data-a="set-los" type="button">Set losmaken</button>'
@@ -224,6 +228,7 @@ export function detail(app, id, klaar) {
       app.bij(s => { const l = (s.gedragen[d] ||= []); if (!l.includes(id)) l.push(id); });
       melding('Bijgehouden: vandaag gedragen');
     }
+    if (a.dataset.a === 'verkleed') { naarVerkleedkast(app, id); b.sluit(); melding('Hangt in je verkleedkast'); }
     if (a.dataset.a === 'labels') { b.sluit(); bewerk(app, id, klaar); }
     if (a.dataset.a === 'set') {
       // het andere deel: een onderstuk bij een bovenstuk, of andersom
