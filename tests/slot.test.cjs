@@ -14,6 +14,9 @@ const server = http.createServer((q, r) => {
 const { chromium } = require('playwright');
 let fout = 0;
 const ok = (c, t, extra) => { console.log((c ? '✓ ' : '✗ ') + t + (!c && extra ? '  → ' + extra : '')); if (!c) fout++; };
+const BASIS = JSON.stringify(Object.fromEntries(['kast', 'rapport', 'kennis', 'outfits', 'rapport-outfits'].map(n => [n, JSON.parse(fs.readFileSync(path.join(root, 'data', n + '.json')))])));
+const basisVragen = [];
+let basisStaat = true;
 // Een echte hostnaam, want op 127.0.0.1 staat het slot open.
 const SITE = 'http://stijl.test:8787/';
 
@@ -41,7 +44,7 @@ const SITE = 'http://stijl.test:8787/';
     });
     await p.route(/functions\/v1\/griette-prive/, r => {
       if (r.request().method() === 'OPTIONS') return json(r, {});
-      return r.request().headers()['x-griette-wachtwoord'] === 'geheim-jet' ? json(r, { value: null }) : json(r, { fout: 'Geen toegang tot deze opslag.' }, 401);
+      return r.request().headers()['x-griette-wachtwoord'] === 'geheim-jet' ? (r.request().postDataJSON().key === 'stijlstudio-basis' && basisVragen.push(1), json(r, { value: r.request().postDataJSON().key === 'stijlstudio-basis' && basisStaat ? BASIS : null })) : json(r, { fout: 'Geen toegang tot deze opslag.' }, 401);
     });
     p.map = await require('./fotomap.cjs')(p, ['griette-lauren/griette_oud']);
     return p;
@@ -135,11 +138,24 @@ const SITE = 'http://stijl.test:8787/';
   // Jet
   p = await toestel();
   await p.goto(SITE); await p.waitForSelector('#slot-ww');
+  gevraagd.length = 0;
   await erin(p, 'geheim-jet'); await p.waitForSelector('#vandaag .stuk', { timeout: 15000 });
   ok(await p.isVisible('.tabs'), 'Jet komt met haar eigen wachtwoord in de hele app');
   await p.reload(); await p.waitForSelector('#vandaag .stuk');
   ok(p.map.vragen.length === 1 && p.map.vragen[0].kop['x-griette-wachtwoord'] === 'geheim-jet', "en haar foto's komen met haar wachtwoord, één keer opgehaald", String(p.map.vragen.length));
   ok(await p.$('#slot-ww') === null, 'en hoeft het maar één keer in te vullen');
+  ok(!gevraagd.some(u => /data\/|rapport\//.test(u)), 'niets van haar kast of rapport komt van de site zelf', gevraagd.join(' '));
+  ok(basisVragen.length === 1, 'haar kast komt van achter het slot, daarna uit de kopie op haar toestel', String(basisVragen.length));
+  await p.goto(SITE + '?k=2#kast'); await p.waitForSelector('.raster .tegel');
+  await p.evaluate(() => { const k = JSON.parse(localStorage.getItem('stijlstudio-basisgegevens')); k.sinds = 0; k.b.kast = k.b.kast.slice(0, 5); localStorage.setItem('stijlstudio-basisgegevens', JSON.stringify(k)); });
+  await p.reload();
+  ok(await p.waitForFunction(() => document.querySelectorAll('.raster .tegel').length > 5, null, { timeout: 8000 }).then(() => true, () => false), 'een oude kopie wordt vanzelf bijgewerkt');
+  // Staat de kast er niet, dan een duidelijke melding en geen leeg scherm.
+  basisStaat = false;
+  const z = await toestel();
+  await z.goto(SITE); await z.waitForSelector('#slot-ww'); await erin(z, 'geheim-jet');
+  ok(await z.waitForSelector('.leeg-melding', { timeout: 8000 }).then(async x => /kon niet starten/.test(await x.textContent()), () => false), 'zonder basisgegevens zegt de app dat');
+  await z.context().close(); basisStaat = true;
   await p.goto(SITE + '?k=1#stijl/kennis'); await p.waitForSelector('#ww-toon');
   ok(!(await p.textContent('#scherm')).includes('geheim-jet'), 'haar wachtwoord staat niet zomaar in beeld');
   await p.click('#ww-toon');

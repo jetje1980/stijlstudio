@@ -3,9 +3,8 @@
 // alleen haar eigen pagina: foto's en nieuwe stukken toevoegen, en kiezen of
 // iets te klein is, naar Vinted gaat, verkocht of weg is.
 //
-// Eerlijk over wat dit slot doet: wat online bewaard wordt (jouw staat, Laurens
-// stukken) geeft de server alleen met het juiste wachtwoord. De bestanden in
-// data/ horen bij de site zelf en zijn op te vragen door wie het adres kent.
+// Alles wat van jou is (je kast, stijlrapport, outfits, Laurens stukken en de
+// foto's) geeft de server alleen aan wie binnen is. Bij de site zelf staat alleen code.
 import { BASIS } from './inloggen.js';
 import { ingelogd, wachtwoord, zetWachtwoord, bekijkOpslag } from './opslag.js';
 import laurenPagina from './tabs/lauren.js';
@@ -17,7 +16,7 @@ const lees = k => { try { return localStorage.getItem(k) || ''; } catch (e) { re
 const zet = (k, w) => { try { w ? localStorage.setItem(k, w) : localStorage.removeItem(k); } catch (e) {} };
 
 // Op je eigen computer (de tests, een lokale server) is er geen slot.
-const lokaal = ['127.0.0.1', 'localhost'].includes(location.hostname);
+export const lokaal = ['127.0.0.1', 'localhost'].includes(location.hostname);
 export const magErin = () => lokaal || ingelogd() || !!wachtwoord();
 
 // null = fout wachtwoord; een storing gooit een fout.

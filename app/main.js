@@ -3,7 +3,7 @@ import { zetHex } from './kleur.js';
 import { zetRapport } from './ai.js';
 import * as opslag from './opslag.js';
 import { $, $$, melding } from './ui.js';
-import { magErin, voordeur } from './slot.js';
+import { lokaal, magErin, voordeur } from './slot.js';
 import { laadLinks, naLinks, zetToegang } from './kluis.js';
 import kastTab from './tabs/kast.js';
 import outfitsTab, { vandaagTab } from './tabs/outfits.js';
@@ -72,18 +72,30 @@ async function nieuwsteVersie() {
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') nieuwsteVersie(); });
 
+async function uitMap() {
+  const namen = ['kast', 'rapport', 'kennis', 'outfits', 'rapport-outfits'];
+  const delen = await Promise.all(namen.map(n => fetch(`data/${n}.json`).then(r => r.json())));
+  return Object.fromEntries(namen.map((n, i) => [n, delen[i]]));
+}
+
 async function start() {
   nieuwsteVersie();
   // laad() leest meteen wie er ingelogd is; het ophalen loopt nog door.
   const geladen = opslag.laad();
   if (!magErin()) { await geladen; return voordeur($('#scherm')); }
   document.body.classList.remove('dicht');
-  const [kast, rapport, kennis, outfits, rapportOutfits] = await Promise.all(
-    ['kast', 'rapport', 'kennis', 'outfits', 'rapport-outfits'].map(n => fetch(`data/${n}.json?v=${VERSIE}`).then(r => r.json())));
-  app.data = { kast, rapport, kennis, rapportOutfits, startOutfits: outfits };
-  zetHex(kennis.kleuren);
-  zetRapport(rapport);
   await geladen;
+  const zetBasis = b => {
+    app.data = { kast: b.kast, rapport: b.rapport, kennis: b.kennis, rapportOutfits: b['rapport-outfits'], startOutfits: b.outfits };
+    zetHex(b.kennis.kleuren);
+    zetRapport(b.rapport);
+  };
+  // Op je eigen computer (de tests) uit de map data/, anders van achter het slot.
+  zetBasis(lokaal ? await uitMap() : await opslag.haalBasis(b => {
+    zetBasis(b);
+    if (!document.querySelector('.blad-achter')) toon();
+  }));
+  const { kast, startOutfits: outfits } = app.data;
   zetToegang(opslag.wachtwoord);
   await laadLinks();
   // Eerste keer: je bestaande outfits en draaglog overnemen.

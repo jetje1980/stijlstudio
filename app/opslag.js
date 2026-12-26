@@ -1,6 +1,6 @@
 // Alles wat jij verandert, in één staat: in de browser én in Supabase, zodat
-// telefoon en laptop hetzelfde zien. De kast zelf komt uit data/kast.json;
-// hier staan alleen jouw aanpassingen daarop.
+// telefoon en laptop hetzelfde zien. De kast zelf komt uit de basisgegevens
+// (haalBasis); in de staat staan alleen jouw aanpassingen daarop.
 
 import { BASIS, SLEUTEL as PUBLIEK, token, ingelogd, start as startInloggen,
          stuurLink, verifieerCode, uitloggen, wie, haalGebruiker } from './inloggen.js';
@@ -34,12 +34,12 @@ export function zetWachtwoord(w) { try { w ? localStorage.setItem(WW, w) : local
 
 // Online lezen en schrijven als je ingelogd bent. Geen wachtwoord nodig: je
 // token zegt wie je bent, en de database laat alleen jouw eigen rijen door.
-async function viaLogin(actie, extra = {}) {
+async function viaLogin(actie, extra = {}, sleutel = SLEUTEL) {
   const t = await token();
   if (!t) return null;
   const koppen = { apikey: PUBLIEK, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' };
   if (actie === 'lees') {
-    const r = await fetch(`${TABEL}?key=eq.${encodeURIComponent(SLEUTEL)}&select=value&limit=1`, { headers: koppen });
+    const r = await fetch(`${TABEL}?key=eq.${encodeURIComponent(sleutel)}&select=value&limit=1`, { headers: koppen });
     if (!r.ok) throw new Error('lezen gaf ' + r.status);
     const rijen = await r.json();
     return { value: rijen && rijen[0] ? rijen[0].value : null };
@@ -64,6 +64,30 @@ async function poort(actie, extra = {}) {
   return d;
 }
 
+// De basisgegevens: je kast, stijlrapport, kennis en startoutfits. Die staan
+// niet meer bij de site, maar in een eigen rij achter hetzelfde slot. De app
+// leest ze alleen. Een kopie op dit toestel, zodat hij ook zonder internet opent.
+const BASIS_RIJ = 'stijlstudio-basis', BASIS_KOPIE = 'stijlstudio-basisgegevens', BASIS_VERS = 12 * 3600e3;
+const BASIS_DELEN = ['kast', 'rapport', 'kennis', 'outfits', 'rapport-outfits'];
+export function vergeetBasis() { try { localStorage.removeItem(BASIS_KOPIE); } catch (e) {} }
+async function basisOnline() {
+  const d = (await viaLogin('lees', {}, BASIS_RIJ)) || (await poort('lees', { key: BASIS_RIJ }));
+  const b = d.value && JSON.parse(d.value);
+  if (!b || BASIS_DELEN.some(n => !b[n])) throw new Error('je kast staat nog niet online');
+  try { localStorage.setItem(BASIS_KOPIE, JSON.stringify({ sinds: Date.now(), b })); } catch (e) { /* vol: dan volgende keer weer ophalen */ }
+  return b;
+}
+// `nieuwer` krijgt de gegevens als er online iets anders stond dan in de kopie.
+export async function haalBasis(nieuwer = () => {}) {
+  let kopie = null;
+  try { kopie = JSON.parse(localStorage.getItem(BASIS_KOPIE) || 'null'); } catch (e) { /* kapotte kopie */ }
+  if (!kopie || !kopie.b || BASIS_DELEN.some(n => !kopie.b[n])) return basisOnline();
+  if (Date.now() - kopie.sinds > BASIS_VERS) {
+    basisOnline().then(b => { if (JSON.stringify(b) !== JSON.stringify(kopie.b)) nieuwer(b); }).catch(() => {});
+  }
+  return kopie.b;
+}
+
 export const leeg = () => ({
   versie: 1, bijgewerkt: 0,
   items: {},          // id → aanpassingen op een stuk (labels, nagekeken, naam)
@@ -72,7 +96,7 @@ export const leeg = () => ({
   beslissen: [],      // stukken waarvan je nog kiest: kast, Vinted of weg
   vinted: [],         // {id, sinds, album}: te verkopen; staan ook in weg
   verkocht: [],       // {id, datum}: al verkocht; staan ook in weg
-  outfits: null,      // null = nog niet overgenomen uit data/outfits.json
+  outfits: null,      // null = nog niet overgenomen uit de startoutfits
   mappen: null,
   gedragen: {},       // datum → [ids]
   geheugen: {},       // id → {weg, gekozen}: wat je wegwisselt of kiest

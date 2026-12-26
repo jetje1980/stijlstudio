@@ -1,6 +1,6 @@
 // Verkleedkast: kleding voor themafeesten, op #kast/verkleed. Een stuk hoort
 // hier als `verkleed` waar is. Het staat gewoon bij je stukken (staat.nieuw of
-// data/kast.json), maar app.kast() laat het weg: het komt dus nooit in
+// de basis), maar app.kast() laat het weg: het komt dus nooit in
 // voorstellen, tassen of tellingen. Feestlooks die je bewaarde, vinden het nog
 // wel, via app.metVerkleed().
 import { esc, $, tegel, stip, blad, melding, verklein, upload } from '../ui.js';

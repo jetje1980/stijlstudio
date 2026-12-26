@@ -4,7 +4,7 @@
 //   vinted — staat.vinted: [{id, sinds, album}], album = foto's staan in Google Foto's
 //   verkocht — staat.verkocht: [{id, datum}], op Vinted of ergens anders verkocht
 //   weg    — staat.weg, zonder wat bij Vinted of Verkocht staat
-// Wat eruit gaat, blijft bewaard (in data/kast.json of staat.nieuw) en staat
+// Wat eruit gaat, blijft bewaard (in de basis of staat.nieuw) en staat
 // alleen in `weg`. Daardoor is terugzetten altijd één tik.
 import { esc, $$, tegel, foto, blad, melding, datum, chips } from '../ui.js';
 import { kastFotoVak } from './fotos.js';

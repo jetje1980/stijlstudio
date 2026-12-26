@@ -17,6 +17,9 @@ export function foto(url, b = 360) {
   return url.replace('/image/upload/', `/image/upload/f_auto,q_auto,c_limit,w_${b}/`);
 }
 
+// De voorbeeldfoto's uit je stijlrapport staan ook in de afgesloten fotomap.
+export const rapportFoto = b => foto('kluis:griette-kennis/rapport-' + b.foto, 400);
+
 export function stip(kleur, groot = 12) {
   return `<span class="stip" style="width:${groot}px;height:${groot}px;background:${hex(kleur)}" title="${esc(kleur)}"></span>`;
 }
