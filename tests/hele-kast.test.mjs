@@ -3,7 +3,7 @@
 // (elke dag een ander stuk centraal), wat onderweg is, sets, sieraden, weer.
 import fs from 'fs';
 import { zetHex, herken } from '../app/kleur.js';
-import { stelVoor, dagLook, maakOutfit, controleer, lot } from '../app/engine.js';
+import { stelVoor, dagLook, maakOutfit, controleer, lot, laagVan } from '../app/engine.js';
 import { isOnderweg, zonderOnderweg, netjes } from '../app/labels.js';
 const kast = JSON.parse(fs.readFileSync('data/kast.json'));
 const rapport = JSON.parse(fs.readFileSync('data/rapport.json'));
@@ -56,6 +56,35 @@ const teddy = stuk({ naam: 'teddy', soort: 'teddy', rol: 'laag', kleur: ['ecru']
 const met = laag => maakOutfit({ boven: bruin, onder: jeans, laag, jas: bont }, { rapport, weer: 'koud' });
 ok(!met(wijd).check.ok, 'wijde blazer onder een korte jas kan niet');
 ok(!met(teddy).check.ok, 'pluizig onder pluizig kan niet');
+
+// 5b. nooit twee jassen: een blazer of bodywarmer telt als jas
+const trui = stuk({ naam: 'trui', soort: 'trui', rol: 'boven', kleur: ['ecru'], textuur: 'fijn gebreid' });
+const wol = stuk({ naam: 'wollen jas', soort: 'jas', rol: 'jas', kleur: ['camel'], materiaal: 'wol', warmte: 3 });
+const strak = stuk({ naam: 'nette blazer', soort: 'blazer', rol: 'laag', kleur: ['donkerblauw'] });
+const vest = stuk({ naam: 'vest', soort: 'vest', rol: 'laag', kleur: ['ecru'], textuur: 'fijn gebreid', pasvorm: 'kort' });
+const lagen = (boven, laag, jas) => maakOutfit({ boven, onder: jeans, laag, jas }, { rapport, weer: 'koud' }).check.problemen.filter(p => !p.zacht && p.regel === 'laagjes');
+ok(lagen(trui, strak, wol).length && lagen(bruin, strak, wol).length, 'blazer met een jas erover kan niet');
+ok(!lagen(trui, strak, null).length && !lagen(trui, null, wol).length, 'trui met één jas kan wel');
+ok(!lagen(bruin, vest, wol).length, 'top, vest en jas mag');
+const gilet = x => stuk({ naam: 'gilet', soort: 'gilet', rol: 'laag', ...x });
+ok(laagVan(gilet({ textuur: 'glad' })) === 'buiten' && laagVan(gilet({ textuur: 'pluizig' })) === 'midden', 'bodywarmer is jas, gebreid gilet niet');
+ok(laagVan(stuk({ naam: 'Kort ruitjasje', soort: 'jas', rol: 'laag' })) === 'buiten' && laagVan({ ...trui, laagje: 'buiten' }) === 'buiten', 'soort en je eigen keuze tellen');
+const jassen = o => o.items.filter(i => laagVan(i) === 'buiten').length;
+for (const weer of ['koud', 'fris', 'mild']) {
+  const os = Array.from({ length: 30 }, (_, n) => dagLook(kast, { rapport, weer }, dag(n))).concat(stelVoor(kast, { rapport, weer }, 8));
+  ok(os.every(o => jassen(o) <= 1), 'hooguit één jas bij ' + weer);
+}
+const blazers = kast.filter(i => i.soort === 'blazer');
+ok(blazers.length && blazers.every(b => stelVoor(kast, { rapport, weer: 'fris', anker: [b.id] }, 1).every(o => jassen(o) === 1)), 'kies je een blazer, dan is dat de jas');
+ok(blazers.some(b => stelVoor(kast, { rapport, weer: 'fris', anker: [b.id] }, 1).length), 'en er komt een look uit');
+
+// 5c. mouwloos op een minirokje is te bloot als het fris is
+const mini = stuk({ naam: 'rood rokje', soort: 'rok', rol: 'onder', lengte: 'mini', kleur: ['rood'], textuur: 'grof gebreid' });
+const leer = stuk({ naam: 'leren top', soort: 'top', rol: 'boven', kleur: ['bordeaux'], textuur: 'leer', mouw: 'geen' });
+const bloot = (boven, weer, x = {}) => maakOutfit({ boven, onder: mini, laag: vest, ...x }, { rapport, weer }).check.problemen.find(p => p.regel === 'bloot');
+ok(bloot(leer, 'koud') && !bloot(leer, 'koud').zacht, 'leren topje met minirokje: niet bij kou, ook niet met een vest erover');
+ok(!bloot(trui, 'koud') && !bloot(leer, 'warm') && bloot(leer, 'mild').zacht, 'met een trui wel, en in de zomer ook');
+ok(maakOutfit({ boven: trui, onder: mini }, { rapport, weer: 'koud' }).check.tips.some(t => /maillot/.test(t)), 'rokje in de kou: maillot erbij');
 
 // 6. sieraden en winterlaarzen
 const sier = kast.filter(i => i.soort === 'sieraad' && i.textuur === 'metaal');

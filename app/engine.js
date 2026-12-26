@@ -147,11 +147,20 @@ function pastBijWeer(i, klasse) {
 // ── MOUWEN ───────────────────────────────────────────────────────────────────
 // 'geen' (spaghetti, topje, gilet), 'kort' of 'lang'. Uit soort en naam.
 export function mouwen(i) {
+  if (['geen', 'kort', 'lang'].includes(i.mouw)) return i.mouw;
   const t = `${i.naam} ${i.beschrijving || ''}`.toLowerCase();
   if (i.soort === 'topje' || i.soort === 'gilet' || /spaghetti|mouwloos|\btank|hemdje|singlet|strapless|halter/.test(t)) return 'geen';
   if (/short sleeve|korte mouw|t-?shirt/.test(t)) return 'kort';
   if (['trui', 'longsleeve', 'blouse', 'vest', 'blazer', 'teddy', 'jas', 'trenchcoat'].includes(i.soort) || /longsleeve|long sleeve|lange mouw|sleeve|mouw/.test(t)) return 'lang';
   return 'kort';
+}
+// Een minirokje of short met een mouwloos topje: twee keer bloot, en zodra je
+// jas of vest uitgaat voelt het niet af. Bij fris en koud weer nooit; bij mild
+// weer liever niet. Een set mag: die is zo bedoeld.
+const kortOnder = i => !!i && (i.soort === 'short' || (i.soort === 'rok' && (i.lengte === 'mini' || (!i.lengte && /rokje|mini/i.test(i.naam || '')))));
+function teBloot(o) {
+  const { boven, onder } = o.slots;
+  return !!boven && kortOnder(onder) && mouwen(boven) === 'geen' && !(boven.set && boven.set === onder.set);
 }
 // Wat er over de armen moet: een mouwloos topje nooit zonder laag met
 // mouwen (een gilet telt niet), en bij kou ook een t-shirt niet.
@@ -160,6 +169,21 @@ function armenTeKoud(o, weer) {
   if (!b || weer === 'warm') return false;
   const nodig = mouwen(b) === 'geen' || (weer === 'koud' && mouwen(b) === 'kort');
   return nodig && !(o.slots.laag && mouwen(o.slots.laag) !== 'geen');
+}
+
+// ── WELKE LAAG ───────────────────────────────────────────────────────────────
+// 'basis' (shirt, blouse), 'midden' (trui, vest, gebreid gilet) of 'buiten'
+// (jas, blazer, bodywarmer). Een blazer staat in de kast bij de laagjes, maar
+// je draagt hem als jas; daardoor kreeg je een trui, een blazer én een jas.
+// Wat jij of de fotocheck invulde (`laagje`) gaat voor.
+export function laagVan(i) {
+  if (['basis', 'midden', 'buiten'].includes(i.laagje)) return i.laagje;
+  if (i.rol === 'jas' || ['jas', 'trenchcoat', 'blazer'].includes(i.soort)) return 'buiten';
+  // een gilet van gladde stof is een bodywarmer, een gebreide hoort onder je jas
+  if (i.soort === 'gilet') return BREI(i) ? 'midden' : 'buiten';
+  if (i.rol === 'laag' && /\b(jas|jasje|jack|jacket|blazer|bodywarmer|coat)\b/i.test(i.naam || '')) return 'buiten';
+  if (i.rol === 'laag' || ['trui', 'vest', 'teddy'].includes(i.soort)) return 'midden';
+  return 'basis';
 }
 
 // ── LAAGJES ──────────────────────────────────────────────────────────────────
@@ -233,9 +257,13 @@ export function controleer(o, rapport, ctx = {}) {
   if (laag && boven && laag.pasvorm === 'wijd' && boven.pasvorm === 'wijd' && ['vest', 'gilet'].includes(laag.soort))
     problemen.push({ regel: 'silhouet', zacht: true, tekst: `Oversized ${laag.soort} over een wijd bovenstuk: neem er iets strakkers onder.` });
 
-  // Een blazer onder een oversized jas wordt een stapel schouders.
-  if (laag && o.slots.jas && laag.soort === 'blazer' && o.slots.jas.pasvorm === 'wijd')
-    problemen.push({ regel: 'laagjes', tekst: 'Een blazer onder een oversized jas wordt te veel.' });
+  // Drie lagen kan: shirt, vest of trui, jas. Nooit twee jassen (een blazer
+  // telt als jas), en onder je jas geen trui én nog een vest of gilet.
+  const buiten = kleding.filter(i => laagVan(i) === 'buiten');
+  if (buiten.length > 1)
+    problemen.push({ regel: 'laagjes', tekst: `Twee jassen over elkaar (${buiten.map(i => i.naam).join(' en ')}): kies er één.` });
+  else if (laag && o.slots.jas && boven && laagVan(boven) === 'midden' && laagVan(laag) === 'midden')
+    problemen.push({ regel: 'laagjes', tekst: `Onder je jas is ${boven.naam} of ${laag.naam} genoeg.` });
 
   // Wat onder je jas zit moet erin passen: een wijde blazer of vest onder een
   // korte of getailleerde jas propt, en pluizig onder pluizig wordt een bol.
@@ -250,6 +278,12 @@ export function controleer(o, rapport, ctx = {}) {
   // een zijstreep op een trainingsbroek is een detail, geen print
   if (!ctx.sport && armenTeKoud(o, ctx.weer))
     problemen.push({ regel: 'armen', tekst: mouwen(boven) === 'geen' ? 'Een mouwloos topje zonder laag met mouwen erover is te koud.' : 'Bij deze kou een trui of vest over je shirt.' });
+
+  if (!ctx.sport && ctx.weer && ctx.weer !== 'warm' && teBloot(o))
+    problemen.push({ regel: 'bloot', zacht: ctx.weer === 'mild', tekst: `Een mouwloos topje op een ${onder.soort === 'rok' ? 'minirokje' : 'short'} is te bloot en voelt niet af. Neem er een trui, blouse of longsleeve op.` });
+  // Blote benen in de kou maken een look onaf.
+  if (!ctx.sport && (ctx.weer === 'koud' || ctx.weer === 'fris') && (onder || heel) && ((heel || {}).soort === 'jurk' || (onder && (onder.soort === 'rok' || onder.soort === 'short')) ) && (onder || heel).lengte !== 'maxi')
+    tips.push('Met een dichte maillot eronder is hij af en warm genoeg.');
 
   const prints = o.items.filter(i => i.print && !(i.print === 'streep' && /zijstreep|firebird|track/i.test(`${i.naam} ${i.beschrijving || ''}`)));
   if (prints.length > 1) {
@@ -915,10 +949,15 @@ function kleedAan(basis, p, ctx, gebruikt = new Map()) {
   const b0 = o.slots.boven;
   const armen = !ctx.sport && b0 && (mouwen(b0) === 'geen' || (ctx.weer === 'koud' && mouwen(b0) === 'kort'));
   if (armen) lagen = lagen.filter(i => mouwen(i) !== 'geen' && (ctx.weer !== 'koud' || ['trui', 'vest', 'teddy', 'blazer'].includes(i.soort)));
+  // Een blazer of bodywarmer is je jas. Bij kou en fris weer komt er een echte
+  // jas overheen, dus dan alleen als je er zelf om vroeg.
+  if (ctx.weer === 'koud' || ctx.weer === 'fris') lagen = lagen.filter(i => laagVan(i) !== 'buiten');
   if (ctx.weer !== 'warm' || ctx.laagjes || armen) probeer('laag', lagen, (wilLaag && !p.jas.length) || armen || (ctx.laagjes && b0 && ['topje', 'top'].includes(b0.soort)));
   // onder de 16 graden ga je met een jas de deur uit
   // bij het sporten pas een jas als het echt koud is
-  const jasNodig = ctx.sport ? (ctx.weer === 'koud' || ctx.weer === 'fris') && p.jas.length > 0 : (ctx.weer === 'koud' || ctx.weer === 'fris' || (wilLaag && !o.slots.laag));
+  // Staat er al een blazer in, dan is dat de jas: geen tweede eroverheen.
+  const jasAan = !!o.slots.laag && laagVan(o.slots.laag) === 'buiten';
+  const jasNodig = jasAan ? false : ctx.sport ? (ctx.weer === 'koud' || ctx.weer === 'fris') && p.jas.length > 0 : (ctx.weer === 'koud' || ctx.weer === 'fris' || (wilLaag && !o.slots.laag));
   if (jasNodig) probeer('jas', p.jas, true);
   // een tas hoort bij elke outfit (behalve bij het sporten); bij kou een muts
   if (!ctx.sport) probeer('tas', p.tas, true);
@@ -946,6 +985,8 @@ function kleedAan(basis, p, ctx, gebruikt = new Map()) {
   }
   if (ctx.laagjes && o.slots.laag && o.slots.boven && ['topje', 'top'].includes(o.slots.boven.soort))
     o = { ...o, check: { ...o.check, tips: o.check.tips.concat(`Dansen: wordt het warm, dan gaat ${o.slots.laag.naam.toLowerCase()} uit en dans je in je ${o.slots.boven.soort}.`) } };
+  if (jasAan && ctx.weer === 'koud')
+    o = { ...o, check: { ...o.check, tips: o.check.tips.concat(`${o.slots.laag.naam} is hier je jas. Voor binnen prima; ga je lang naar buiten, neem dan een winterjas in plaats hiervan.`) } };
   // Bij het sporten gaan kleurregels niet over krachtmetingen.
   if (ctx.sport) o = { ...o, check: { ...o.check, tips: [], problemen: o.check.problemen.filter(p => !p.zacht) } };
   // Geen jas die erbij past terwijl het fris is: dan is dit geen outfit.
@@ -1040,7 +1081,9 @@ export function dagLook(kast, ctx, datum, n = 0, eerder = []) {
   const inBeeld = new Set([...p.boven, ...p.onder, ...p.heel, ...p.laag, ...p.schoen, ...p.tas]);
   // Een vaste volgorde door elkaar, los van het weer; elke dag één verder.
   // Kleding en schoenen; een tas komt vanzelf mee.
-  const rij = [...inBeeld].filter(i => i.rol !== 'tas' && !recent.has(i.id)).sort((a, b) => lot(a.id, 7) - lot(b.id, 7));
+  // Een blazer als enige jas is te koud in de winter: die is vanaf fris weer aan de beurt.
+  const teDun = i => ctx.weer === 'koud' && i.rol === 'laag' && laagVan(i) === 'buiten';
+  const rij = [...inBeeld].filter(i => i.rol !== 'tas' && !recent.has(i.id) && !teDun(i)).sort((a, b) => lot(a.id, 7) - lot(b.id, 7));
   const gehad = new Set(eerder.flatMap(o => o.items.filter(i => KERN.includes(i.rol)).map(i => i.id)));
   // "Andere" is echt anders: geen boven- of onderstuk van zonet, en ook niet
   // dezelfde laag en jas als in de vorige.
