@@ -14,7 +14,11 @@ const TABS = { vandaag: vandaagTab, kast: kastTab, outfits: outfitsTab, tas: tas
 export const app = {
   data: {},
   // De kast zoals hij nu is: basis + jouw aanpassingen + wat je toevoegde.
-  kast() {
+  // Zonder je verkleedkast: die doet niet mee in voorstellen, tassen en tellingen.
+  kast() { return this.metVerkleed().filter(i => !i.verkleed); },
+  verkleed() { return this.metVerkleed().filter(i => i.verkleed); },
+  // Alles wat je hebt, om een bewaarde (feest)look compleet te laten zien.
+  metVerkleed() {
     const weg = new Set(opslag.lees().weg);
     return this.alles().filter(i => !weg.has(i.id));
   },
@@ -23,7 +27,7 @@ export const app = {
     const s = opslag.lees();
     return this.data.kast.concat(s.nieuw).map(i => s.items[i.id] ? { ...i, ...s.items[i.id] } : i);
   },
-  item(id) { return this.kast().find(i => i.id === id); },
+  item(id) { return this.metVerkleed().find(i => i.id === id); },
   outfits() { return opslag.lees().outfits || []; },
   mappen() { return opslag.lees().mappen || []; },
   bij: opslag.bij,
