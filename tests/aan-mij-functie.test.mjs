@@ -13,18 +13,23 @@ const ok = (c, t, x) => { console.log((c ? '✓ ' : '✗ ') + t + (!c && x !== u
 const json = (d, s = 200) => new Response(JSON.stringify(d), { status: s });
 
 const goed = { steps: [{ type: 'thought' }, { type: 'model_output', content: [{ type: 'text', text: 'hier' }, { type: 'image', mime_type: 'image/jpeg', data: 'QUJD' }] }] };
-let google = [], geeft = () => json(goed), opgehaald = [];
+let kast = {}, google = [], geeft = () => json(goed), opgehaald = [];
 globalThis.fetch = async (url, o = {}) => {
   if (url.startsWith('https://generativelanguage.googleapis.com/')) { google.push({ kop: o.headers, ...JSON.parse(o.body) }); return geeft(); }
   const pad = url.replace('http://x', '');
   if (pad === '/auth/v1/user') { const t = o.headers.Authorization.slice(7); return t === 'jet' ? json({ id: 'jet-id' }) : t === 'ander' ? json({ id: 'ander-id' }) : json({}, 401); }
   if (pad.startsWith('/rest/')) return json([{ user_id: 'jet-id' }]);
+  const m = pad.match(/\/(aan-mij\/.+)$/);
+  if (m) {
+    if (o.method === 'POST') kast[m[1]] = Buffer.from(o.body).toString(); else if (o.method === 'DELETE') delete kast[m[1]];
+    return m[1] in kast ? new Response(kast[m[1]]) : json({}, 400);
+  }
   opgehaald.push(pad);
   return /weg/.test(pad) ? json({}, 404) : new Response(new Uint8Array(100000).fill(65));
 };
 let doe;
 const env = { SUPABASE_URL: 'http://x', SUPABASE_SERVICE_ROLE_KEY: 's', GRIETTE_PRIVE_WACHTWOORD: 'geheim', GEMINI_API_KEY: 'sleutel' };
-globalThis.Deno = { env: { get: k => env[k] }, serve: f => { doe = f; } };
+globalThis.Deno = { env: { get: k => env[k], toObject: () => ({ ...env }) }, serve: f => { doe = f; } };
 console.error = () => {};
 await import(pathToFileURL(bestand));
 const vraag = async (b, headers = { authorization: 'Bearer jet' }) => { const r = await doe(new Request('http://x', { method: 'POST', headers, body: JSON.stringify(b) })); return { s: r.status, d: await r.json() }; };
@@ -52,6 +57,23 @@ for (const [s, m, re] of [[400, 'API key not valid', /sleutel/], [429, 'credits 
   ok(r.s === 502 && re.test(r.d.fout), `Google zegt "${m}": ${r.d.fout}`, r);
 }
 geeft = () => json({ steps: [] }); ok(/geen beeld/.test((await vraag(look)).d.fout), 'geen beeld terug: dat zegt hij');
-delete env.GEMINI_API_KEY; r = await vraag(look); ok(r.s === 503 && /sleutel/.test(r.d.fout), 'zonder sleutel: duidelijke melding');
+geeft = () => json(goed); const nr = 'abc12345xyz';
+ok(JSON.stringify((await vraag({ ophalen: nr })).d) === '{}', 'nog niet klaar: dat hoor je');
+await vraag({ ...look, nr }); google = [];
+ok(kast['aan-mij/abc12345xyz.jpg'] === 'ABC' && (await vraag({ ophalen: nr })).d.beeld === 'data:image/jpeg;base64,QUJD' && !google.length, 'het beeld ligt klaar, ophalen kost niets', kast);
+ok((await vraag({ ophalen: nr }, {})).s === 401, 'alleen Jet kan het ophalen');
+ok((await vraag({ klaar: '../griette-inspo/x' })).s === 400 && (await vraag({ ophalen: '../x/abcdefgh' })).s === 400, 'geen andere paden');
+await vraag({ klaar: nr }); ok(!Object.keys(kast).length, 'daarna wordt het opgeruimd');
+delete env.GEMINI_API_KEY; geeft = () => json(goed);
+env['gemini_api_key '] = ' "sleutel" '; google = []; ok((await vraag(look)).s === 200 && google[0].kop['x-goog-api-key'] === 'sleutel', 'een slordig ingevulde naam of sleutel werkt ook');
+const nep = 'AQ.' + 'nep_Sleutel-123'.repeat(3);
+env['gemini_api_key '] = `curl "https://x" \\\n  -H 'x-goog-api-key: ${nep}' \\\n  -d '{"model": "x"}'`; google = []; await vraag(look);
+ok(google[0]?.kop['x-goog-api-key'] === nep, 'het hele voorbeeld van Google geplakt: hij haalt de sleutel eruit');
+let log = ''; console.error = (...x) => { log += x.join(' '); };
+geeft = () => { throw new TypeError(`Invalid header value: "${nep}"`); }; r = await vraag(look);
+geeft = () => json({ error: { message: 'fout met ' + nep } }, 500); const r2 = await vraag(look);
+ok(log && !(log + JSON.stringify(r) + JSON.stringify(r2)).includes('nep_Sleutel'), 'de sleutel komt nooit in de logs of in een melding', log);
+env['gemini_api_key '] = 'zomaar wat tekst'; ok((await vraag(look)).s === 503, 'tekst zonder sleutel: duidelijke melding');
+delete env['gemini_api_key ']; r = await vraag(look); ok(r.s === 503 && /sleutel/.test(r.d.fout), 'zonder sleutel: duidelijke melding');
 console.log(fout ? `\n${fout} fout` : '\nalles goed');
 process.exit(fout ? 1 : 0);
