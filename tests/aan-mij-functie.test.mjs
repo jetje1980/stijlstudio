@@ -54,6 +54,14 @@ for (const [s, m, re] of [[400, 'API key not valid', /sleutel/], [429, 'credits 
 geeft = () => json({ steps: [] }); ok(/geen beeld/.test((await vraag(look)).d.fout), 'geen beeld terug: dat zegt hij');
 delete env.GEMINI_API_KEY; geeft = () => json(goed);
 env['gemini_api_key '] = ' "sleutel" '; google = []; ok((await vraag(look)).s === 200 && google[0].kop['x-goog-api-key'] === 'sleutel', 'een slordig ingevulde naam of sleutel werkt ook');
+const nep = 'AQ.' + 'nep_Sleutel-123'.repeat(3);
+env['gemini_api_key '] = `curl "https://x" \\\n  -H 'x-goog-api-key: ${nep}' \\\n  -d '{"model": "x"}'`; google = []; await vraag(look);
+ok(google[0]?.kop['x-goog-api-key'] === nep, 'het hele voorbeeld van Google geplakt: hij haalt de sleutel eruit');
+let log = ''; console.error = (...x) => { log += x.join(' '); };
+geeft = () => { throw new TypeError(`Invalid header value: "${nep}"`); }; r = await vraag(look);
+geeft = () => json({ error: { message: 'fout met ' + nep } }, 500); const r2 = await vraag(look);
+ok(log && !(log + JSON.stringify(r) + JSON.stringify(r2)).includes('nep_Sleutel'), 'de sleutel komt nooit in de logs of in een melding', log);
+env['gemini_api_key '] = 'zomaar wat tekst'; ok((await vraag(look)).s === 503, 'tekst zonder sleutel: duidelijke melding');
 delete env['gemini_api_key ']; r = await vraag(look); ok(r.s === 503 && /sleutel/.test(r.d.fout), 'zonder sleutel: duidelijke melding');
 console.log(fout ? `\n${fout} fout` : '\nalles goed');
 process.exit(fout ? 1 : 0);

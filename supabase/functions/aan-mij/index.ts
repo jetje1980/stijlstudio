@@ -35,13 +35,19 @@ function base64(b: Uint8Array) {
 }
 
 // De sleutel van Google. Met de hand ingevuld op een telefoon gaat er snel iets
-// mis: een kleine letter, een spatie erachter, aanhalingstekens eromheen.
+// mis: een kleine letter, een spatie erachter, of het hele voorbeeld van Google
+// geplakt in plaats van alleen de sleutel. Dan halen we de sleutel eruit.
+const SLEUTEL = /AQ\.[\w-]{20,}|AIza[\w-]{30,}/;
+// Een fouttekst kan de sleutel bevatten: nooit zo in de logs of naar de app.
+const veilig = (t: unknown) => String(t || "").replace(/AQ\.[\w-]+|AIza[\w-]+/g, "[sleutel]").replace(/header value:[\s\S]*/i, "header value").slice(0, 200);
 const schoon = (n: string) => n.trim().toUpperCase().replace(/[^A-Z]+/g, "_");
 function googleSleutel() {
   const alle = Deno.env.toObject();
   const naam = Object.keys(alle).find((n) => n === "GEMINI_API_KEY" && alle[n].trim())
     || Object.keys(alle).find((n) => ["GEMINI_API_KEY", "GOOGLE_API_KEY", "GEMINI_KEY"].includes(schoon(n)) && alle[n].trim());
-  return naam ? alle[naam].trim().replace(/^["']|["']$/g, "") : "";
+  if (!naam) return "";
+  const w = alle[naam].trim().replace(/^["']|["']$/g, "");
+  return (w.match(SLEUTEL) || [])[0] || (/^[\x21-\x7e]+$/.test(w) ? w : "");
 }
 // Bij het opstarten in de logs: staat hij erin? Nooit de sleutel zelf, en ook
 // geen onbekende namen, want misschien is de sleutel als naam ingevuld.
@@ -82,7 +88,7 @@ Deno.serve(async (req: Request) => {
       return antwoord({ fout: "Geen toegang." }, 401);
     }
     const sleutel = googleSleutel();
-    if (!sleutel) return antwoord({ fout: "De sleutel van Google staat er nog niet in." }, 503);
+    if (!sleutel) return antwoord({ fout: "De sleutel van Google staat er nog niet goed in." }, 503);
 
     let v: Record<string, unknown>;
     try { v = (await req.json()) || {}; } catch { return antwoord({ fout: "onleesbare aanvraag" }, 400); }
@@ -114,7 +120,7 @@ Deno.serve(async (req: Request) => {
     });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) {
-      const m = String(d?.error?.message || "").slice(0, 200);
+      const m = veilig(d?.error?.message);
       console.error("google", r.status, m);
       if (/api key/i.test(m) || r.status === 401 || r.status === 403) return antwoord({ fout: "Google herkent de sleutel niet. Kijk of hij goed geplakt is." }, 502);
       if (r.status === 402 || /credit|billing|prepa|spend/i.test(m)) return antwoord({ fout: "Je tegoed bij Google is op, of betalen staat nog niet aan." }, 502);
@@ -126,7 +132,7 @@ Deno.serve(async (req: Request) => {
     if (!uit) return antwoord({ fout: "Google maakte er geen beeld van. Probeer het nog eens." }, 502);
     return antwoord({ beeld: `data:${uit.mime_type || "image/jpeg"};base64,${uit.data}` });
   } catch (e) {
-    console.error((e as Error).name, (e as Error).message);
+    console.error((e as Error).name, veilig((e as Error).message));
     return antwoord({ fout: (e as Error).name === "TimeoutError" ? "Het duurde te lang. Probeer het nog eens." : "Het beeld maken lukte niet." }, 502);
   }
 });
