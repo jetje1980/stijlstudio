@@ -28,9 +28,9 @@ function gelijk(a: string, b: string) {
   return verschil === 0;
 }
 
-// Alleen foto's uit onze eigen opslag, en niet onbeperkt veel.
+// Alleen foto's uit onze eigen opslag, met een ruime grens tegen misbruik.
 function keurFotos(lijst: unknown) {
-  if (!Array.isArray(lijst) || lijst.length > 20) return null;
+  if (!Array.isArray(lijst) || lijst.length > 200) return null;
   const uit = lijst.map((f) => ({ id: String(f?.id || "").slice(0, 60), url: String(f?.url || "").slice(0, 400), soort: String(f?.soort || "").slice(0, 30) }));
   return uit.every((f) => f.id && f.url.startsWith(FOTO_BRON)) ? uit : null;
 }
