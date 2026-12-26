@@ -126,6 +126,10 @@ export function detail(app, id, klaar) {
   const b = blad(`
     <img class="groot-foto" alt="" hidden>
     <h2>${esc(i.naam)}</h2>
+    <div class="rij" style="margin:0 0 12px">
+      <button class="knop" data-a="maak" type="button">Outfit hiermee</button>
+      <button class="knop licht" data-a="vandaag" type="button">Vandaag aan</button>
+    </div>
     <div id="foto-vak"></div>
     <dl class="labels">
       <dt>Kleur</dt><dd>${i.kleur.map(k => stip(k) + ' ' + esc(k)).join(' &nbsp; ') || '—'}</dd>
@@ -144,10 +148,6 @@ export function detail(app, id, klaar) {
     ${rapportZegt.length ? `<h3>Je rapport zegt</h3><ul class="tips">${rapportZegt.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
     ${bsBijHtml(i, app.kast())}
     <div class="rij" style="margin-top:16px">
-      <button class="knop" data-a="maak" type="button">Outfit hiermee</button>
-      <button class="knop licht" data-a="vandaag" type="button">Vandaag aan</button>
-    </div>
-    <div class="rij" style="margin-top:8px">
       <button class="knop licht" data-a="labels" type="button">Labels aanpassen</button>
       <button class="knop licht" data-a="verkleed" type="button">Naar verkleedkast</button>
     </div>

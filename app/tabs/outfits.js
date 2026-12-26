@@ -67,6 +67,7 @@ export function zoekOutfits(outfits, woorden, perId, mappen) {
   return outfits.filter(o => { const t = zoekTekst(o, perId, mappen); return delen.every(d => t.includes(d)); });
 }
 export const inArchief = (o, mappen) => !!o.archief || mappen.some(m => m.archief && m.id === o.map);
+let meerOpen = false;
 let vandaagSeed = 0, vandaagOutfit = null, vandaagGehad = [], vandaagSleutel = '';
 const vandaagDatum = () => new Date().toISOString().slice(0, 10);
 
@@ -99,11 +100,7 @@ function lijst(el, app) {
     <div class="kaart" id="vandaag">${gedragen.length ? `<p class="klein">Vandaag bijgehouden: ${esc(gedragen.map(i => i.naam).join(', '))}</p>` : ''}<p class="klein">Ik zoek iets voor vandaag…</p></div>
     ${komendePlannen(app).map(m => `<a class="kaart plan-kaart" href="#outfits/plan/${encodeURIComponent(m.id)}" style="display:block;text-decoration:none;color:inherit;margin-top:12px">
       <b>${esc(`${m.emoji || ''} ${m.naam}`)}</b> <span class="klein">· ${esc(overHoeveel(m.plan.datum))}</span>
-      <span class="klein" style="display:block">${nogTeDoen(m) ? `Nog ${nogTeDoen(m)} ${nogTeDoen(m) === 1 ? 'ding' : 'dingen'} te regelen · ` : ''}je looks en het plan →</span></a>`).join('')}
-    <div class="rij" style="margin-top:12px">
-      <button class="knop licht" id="spiegel" type="button">Spiegelcheck</button>
-      <a class="knop licht" href="#outfits">Mijn outfits →</a>
-    </div>` : `
+      <span class="klein" style="display:block">${nogTeDoen(m) ? `Nog ${nogTeDoen(m)} ${nogTeDoen(m) === 1 ? 'ding' : 'dingen'} te regelen · ` : ''}je looks en het plan →</span></a>`).join('')}` : `
     <div class="tab-kop"><div><h1>Outfits</h1><p class="sub">${sterren.length} ⭐ · ${actief.length} in je overzicht${archief.length ? ` · ${archief.length} in je archief` : ''}</p></div></div>
     <div class="rij" style="margin-bottom:12px">
       <a class="knop" href="#outfits/maak">Nieuwe outfit</a>
@@ -129,7 +126,6 @@ function lijst(el, app) {
     ${alles.length > zicht.length ? `<button class="knop licht vol" id="meer-outfits" type="button" style="margin-top:12px">Laat er meer zien (nog ${alles.length - zicht.length})</button>` : ''}`;
   const opnieuw = () => lijst(el, app);
   if (deel === 'vandaag') {
-    $('#spiegel').addEventListener('click', () => spiegel(app));
     if (!weerInfo) haalWeer().then(() => { if ($('#vandaag', el)) { vandaagOutfit = null; lijst(el, app); } });
     setTimeout(() => vandaag(el, app), 30);
     return;
@@ -191,22 +187,29 @@ function vandaag(el, app, opnieuw) {
   }
   const o = vandaagOutfit;
   const bijgehouden = plek.querySelector('p.klein') && /bijgehouden/.test(plek.querySelector('p.klein').textContent) ? plek.querySelector('p.klein').outerHTML : '';
-  if (!o) { plek.innerHTML = bijgehouden + '<p class="klein">Ik vind nu niets passends. Kijk of je kast labels heeft.</p>'; return; }
-  // de jas kies je zelf: welke, en of hij echt nodig is
-  plek.innerHTML = bijgehouden + (o.centraal && o.items.includes(o.centraal) ? `<p class="klein">Vandaag uit je kast gehaald: <b>${esc(o.centraal.naam)}</b></p>` : '') + outfitHtml(o) + `
-    <div class="chips"><button class="chip" data-slot="jas" type="button">${o.slots.jas ? 'Andere jas, of zonder' : 'Jas erbij?'}</button><button class="chip" data-v="erbij" type="button">＋ Stuk erbij</button><button class="chip" data-v="oordeel" type="button">Wat vind je ervan?</button></div>
+  // Twee knoppen in beeld; de rest staat onder Meer, zodat je niet hoeft te
+  // kiezen uit tien knoppen voor je je aankleedt.
+  const meer = knoppen => `<details class="meer"${meerOpen ? ' open' : ''}><summary>Meer</summary>
+      <div class="rij">${knoppen}<button class="knop licht" id="spiegel" data-v="spiegel" type="button">Spiegelcheck</button></div></details>`;
+  plek.innerHTML = bijgehouden + (!o ? '<p class="klein">Ik vind nu niets passends. Kijk of je kast labels heeft.</p>' + meer('')
+    : (o.centraal && o.items.includes(o.centraal) ? `<p class="klein">Vandaag uit je kast gehaald: <b>${esc(o.centraal.naam)}</b></p>` : '') + outfitHtml(o) + `
     <div class="rij" style="margin-top:10px">
       <button class="knop" data-v="aan" type="button">Vandaag aan</button>
       <button class="knop licht" data-v="andere" type="button">Andere</button>
+    </div>` + meer(`
+      <button class="knop licht" data-slot="jas" type="button">${o.slots.jas ? 'Andere jas, of zonder' : 'Jas erbij?'}</button>
+      <button class="knop licht" data-v="erbij" type="button">＋ Stuk erbij</button>
       <button class="knop licht" data-v="kleur" type="button">Andere kleur</button>
+      <button class="knop licht" data-v="oordeel" type="button">Wat vind je ervan?</button>
       <button class="knop licht" data-v="kaart" type="button">Kaart</button>
-      <a class="knop licht" href="#outfits/maak">Bijsturen</a>
-    </div>`;
+      <a class="knop licht" href="#outfits/maak">Bijsturen</a>`));
+  $('.meer', plek).addEventListener('toggle', e => { meerOpen = e.target.open; });
   plek.onclick = e => {
     const zet = nieuw => { vandaagOutfit = nieuw; vandaag(el, app); };
     const st = e.target.closest('[data-slot]');
     if (st) return wissel(app, vandaagOutfit, st.dataset.slot, zet, vandaagCtx(app));
     const a = e.target.closest('[data-v]'); if (!a) return;
+    if (a.dataset.v === 'spiegel') return spiegel(app);
     if (a.dataset.v === 'aan') { vandaagBijhouden(app, vandaagOutfit); lijst(el, app); }
     if (a.dataset.v === 'andere') { vandaagSeed++; vandaag(el, app, true); }
     if (a.dataset.v === 'kleur') andereKleurBlad(app, vandaagOutfit, vandaagCtx(app), [], zet);

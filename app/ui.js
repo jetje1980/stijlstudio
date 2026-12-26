@@ -49,6 +49,25 @@ export function chips(naam, opties, gekozen, { meer = false } = {}) {
     `<button type="button" class="chip${(meer ? (gekozen || []).includes(w) : gekozen === w) ? ' aan' : ''}" data-w="${esc(w)}">${label}</button>`).join('')}</div>`;
 }
 
+// De terugknop van je telefoon sluit het bovenste venster. Elk open venster
+// is daarvoor één stap in de geschiedenis: {blad: 1}, {blad: 2}, … Sluit je met
+// het kruisje, dan gaat die stap er ook weer af.
+const vensters = [];
+const stap = () => (history.state && history.state.blad) || 0;
+const nogOpen = () => {
+  // main.js haalt vensters weg als je naar een ander scherm gaat
+  for (let n = vensters.length - 1; n >= 0; n--) if (!vensters[n].isConnected) vensters.splice(n, 1);
+  return vensters.length;
+};
+const gelijk = () => { const te = stap() - nogOpen(); if (te > 0) history.go(-te); };
+if (typeof window !== 'undefined') {   // de rekentests laden dit bestand zonder browser
+  if (stap()) history.replaceState(null, '');   // herladen met een venster open: dat is nu weg
+  window.addEventListener('popstate', () => {
+    while (nogOpen() > stap()) vensters[vensters.length - 1].sluit();
+    gelijk();
+  });
+}
+
 // Onderblad dat over de pagina schuift. Geeft het element terug.
 export function blad(html, { opSluiten } = {}) {
   const achter = document.createElement('div');
@@ -58,13 +77,21 @@ export function blad(html, { opSluiten } = {}) {
   document.body.classList.add('blad-open');
   requestAnimationFrame(() => achter.classList.add('open'));
   const sluit = () => {
+    const plek = vensters.indexOf(achter);
+    if (plek < 0) return;   // al dicht
+    vensters.splice(plek, 1);
     achter.classList.remove('open');
-    document.body.classList.remove('blad-open');
+    document.body.classList.toggle('blad-open', nogOpen() > 0);
+    // Even wachten: soms gaat er meteen een ander venster of scherm open.
+    setTimeout(gelijk, 0);
     setTimeout(() => achter.remove(), 250);
     opSluiten && opSluiten();
   };
   achter.addEventListener('click', e => { if (e.target === achter || e.target.closest('.blad-dicht')) sluit(); });
   achter.sluit = sluit;
+  nogOpen();
+  vensters.push(achter);
+  if (stap() < vensters.length) history.pushState({ blad: vensters.length }, '');
   return achter;
 }
 
