@@ -1,0 +1,107 @@
+// "Lauren ziet de foto's niet. Ook kan ze nu nog bij de rest van de app.
+//  Zet er een inlog op met wachtwoord."
+// De echte functie (supabase/functions/lauren) draait hier niet; de nagebootste
+// doet hetzelfde. node tests/slot.test.cjs
+const http = require('http'), fs = require('fs'), path = require('path');
+const root = path.resolve(__dirname, '..');
+const typen = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json' };
+const gevraagd = [];
+const server = http.createServer((q, r) => {
+  gevraagd.push(q.url);
+  const f = path.join(root, decodeURIComponent(q.url.split('?')[0]).replace(/\/$/, '/index.html'));
+  fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end(); } else { r.writeHead(200, { 'content-type': typen[path.extname(f)] || 'application/octet-stream' }); r.end(d); } });
+}).listen(8787, '127.0.0.1');
+const { chromium } = require('playwright');
+let fout = 0;
+const ok = (c, t, extra) => { console.log((c ? '✓ ' : '✗ ') + t + (!c && extra ? '  → ' + extra : '')); if (!c) fout++; };
+// Een echte hostnaam, want op 127.0.0.1 staat het slot open.
+const SITE = 'http://stijl.test:8787/';
+
+(async () => {
+  const b = await chromium.launch({ args: ['--host-resolver-rules=MAP stijl.test 127.0.0.1'] });
+  let laurenWw = 'geheim-l', online = true, bewaarLukt = true;
+  const bewaard = [];
+  const toestel = async () => {
+    const c = await b.newContext({ viewport: { width: 390, height: 844 } });
+    const p = await c.newPage();
+    p.fouten = []; p.on('pageerror', e => p.fouten.push(e.message));
+    p.on('dialog', d => d.accept());
+    await p.route(/^https?:\/\/(?!stijl\.test)/, r => r.abort());
+    const json = (r, b, status = 200) => r.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, body: JSON.stringify(b) });
+    await p.route(/functions\/v1\/lauren/, r => {
+      if (!online) return r.abort();
+      if (r.request().method() === 'OPTIONS') return json(r, {});
+      const v = JSON.parse(r.request().postData());
+      if (v.actie === 'fotos') { bewaard.push(v); return bewaarLukt ? json(r, { ok: true }) : json(r, { fout: 'x' }, 502); }
+      return v.wachtwoord === laurenWw
+        ? json(r, { stukken: [{ id: 'lauren-1', naam: 'Roze trui', maat: '152', soort: 'trui', kleur: 'roze', foto: 'https://res.cloudinary.com/x/image/upload/v1/a.jpg' }] })
+        : json(r, { fout: 'Dat wachtwoord klopt niet.' }, 401);
+    });
+    await p.route(/functions\/v1\/griette-prive/, r => {
+      if (r.request().method() === 'OPTIONS') return json(r, {});
+      return r.request().headers()['x-griette-wachtwoord'] === 'geheim-jet' ? json(r, { value: null }) : json(r, { fout: 'Geen toegang tot deze opslag.' }, 401);
+    });
+    return p;
+  };
+  const erin = async (p, w) => { await p.fill('#slot-ww', w); await p.click('#slot-ok'); };
+
+  // Een vreemd toestel
+  let p = await toestel();
+  gevraagd.length = 0;
+  await p.goto(SITE + '#kast'); await p.waitForSelector('#slot-ww');
+  ok(!(await p.isVisible('.tabs')), 'zonder wachtwoord: geen menu');
+  ok(await p.$('.tegel') === null, 'en geen kast, ook niet via een directe link');
+  ok(!gevraagd.some(u => /data\//.test(u)), 'de kast wordt niet eens geladen', gevraagd.join(' '));
+  await erin(p, 'zomaar iets'); await p.waitForFunction(() => /klopt niet/.test(document.querySelector('#slot-st').textContent));
+  ok(!(await p.evaluate(() => localStorage.getItem('stijlstudio-wachtwoord'))), 'fout wachtwoord: niet binnen, en niet bewaard');
+
+  // Lauren
+  await erin(p, 'geheim-l'); await p.waitForSelector('#l-raster .tegel');
+  ok(/Roze trui/.test(await p.textContent('#l-raster')), 'Lauren ziet haar stukken');
+  ok(/a\.jpg/.test(await p.$eval('#l-raster img', x => x.src)), 'met foto');
+  ok(!(await p.isVisible('.tabs')) && await p.$('main a[href="#kast"]') === null, 'zonder weg naar de rest');
+  ok(await p.$('#l-nieuw') === null && await p.$('#l-ww') === null, 'en zonder iets te kunnen veranderen');
+  await p.click('#l-raster .tegel'); await p.waitForSelector('.blad h2');
+  ok(await p.$('.blad [data-a]') === null, 'ook niet in het stuk zelf');
+  for (const h of ['#kast', '#outfits', '#stijl', '#vandaag']) {
+    await p.goto(SITE + '?h=' + h.slice(1) + h); await p.waitForSelector('#l-raster .tegel');
+    ok(await p.$eval('h1', x => x.textContent) === 'Lauren' && !(await p.isVisible('.tabs')), h + ' brengt haar ook op haar eigen pagina');
+  }
+  // Foto's erbij: alleen dat veld van dat stuk gaat naar de server.
+  const probeer = () => p.evaluate(async () => {
+    const { laurenApp } = await import('./app/slot.js');
+    const st = [{ id: 'lauren-1', naam: 'Roze trui' }, { id: 'lauren-2', naam: 'Jas' }];
+    let hertekend = 0;
+    const a = laurenApp(st, 'geheim-l', () => hertekend++);
+    a.bij(s => { s.lauren.stukken[0].naam = 'Anders'; (s.lauren.stukken[0].fotos ||= []).push({ id: 'f1', url: 'https://res.cloudinary.com/dhggari0g/x.jpg', soort: 'spiegel' }); });
+    await new Promise(k => setTimeout(k, 400));
+    return { fotos: st[0].fotos.length, hertekend };
+  });
+  let u = await probeer();
+  ok(bewaard.length === 1 && bewaard[0].id === 'lauren-1' && bewaard[0].fotos.length === 1 && !('naam' in bewaard[0]) && u.fotos === 1, 'Lauren kan een foto bij een stuk zetten, en verder niets', JSON.stringify(bewaard));
+  bewaarLukt = false; u = await probeer();
+  ok(u.fotos === 0 && u.hertekend === 1, 'lukt bewaren niet, dan doet haar scherm ook niet alsof', JSON.stringify(u));
+  await p.reload(); await p.waitForSelector('#l-raster .tegel');
+
+  online = false; await p.reload(); await p.waitForSelector('#l-raster .tegel');
+  ok(true, 'zonder internet staat haar laatste lijst er nog');
+  online = true; laurenWw = 'nieuw'; await p.reload(); await p.waitForSelector('#slot-ww');
+  ok(/veranderd/.test(await p.textContent('#slot-st')), 'nieuw wachtwoord: opnieuw inloggen');
+  ok(p.fouten.length === 0, 'geen fouten', p.fouten.join(' | '));
+
+  // Jet
+  p = await toestel();
+  await p.goto(SITE); await p.waitForSelector('#slot-ww');
+  await erin(p, 'geheim-jet'); await p.waitForSelector('#vandaag .stuk', { timeout: 15000 });
+  ok(await p.isVisible('.tabs'), 'Jet komt met haar eigen wachtwoord in de hele app');
+  await p.reload(); await p.waitForSelector('#vandaag .stuk');
+  ok(await p.$('#slot-ww') === null, 'en hoeft het maar één keer in te vullen');
+  await p.click('.tabs a[data-tab="kast"]'); await p.click('a[href="#kast/lauren"]');
+  await p.click('summary:has-text("Zo komt Lauren erin")'); await p.fill('#l-ww', 'zeester'); await p.click('#l-ww-ok');
+  ok(await p.evaluate(() => JSON.parse(localStorage.getItem('stijlstudio-v2')).lauren.wachtwoord) === 'zeester', 'Jet kan Laurens wachtwoord veranderen');
+  ok(p.fouten.length === 0, 'geen fouten', p.fouten.join(' | '));
+
+  await b.close(); server.close();
+  console.log(fout ? '\n' + fout + ' fout' : '\nalles goed');
+  process.exit(fout ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });
