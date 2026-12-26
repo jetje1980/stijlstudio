@@ -207,7 +207,8 @@ label.lab { display: block; font-size: 12px; letter-spacing: .1em; text-transfor
 .palet { display: flex; flex-wrap: wrap; gap: 10px; margin: 6px 0 10px; }
 .palet span { display: flex; align-items: center; gap: 6px; font-size: 13px; }
 .methode-voorbeelden { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 8px; }
-.methode-voorbeelden span { display: inline-flex; gap: 0; }
+.methode-voorbeelden span, .methode-voorbeelden button { display: inline-flex; gap: 0; }
+.methode-voorbeelden button { align-items: center; min-height: 44px; padding: 0 16px 0 10px; border: 1px solid var(--lijn); border-radius: 22px; background: none; cursor: pointer; }
 .methode-voorbeelden .stip { width: 22px; height: 22px; margin-right: -6px; border: 2px solid var(--kaart); }
 .inspo { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .inspo img { aspect-ratio: 3/4; object-fit: cover; border-radius: 10px; width: 100%; }

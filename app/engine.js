@@ -1,7 +1,7 @@
 // De stylist die rekent. Geen AI: regels uit het rapport, de kleurmanieren,
 // sfeer, wensen en weer. Alles wat hier gebeurt is na te rekenen, dus elke
 // outfit komt echt uit de kast en houdt zich aan wat je koos.
-import { info, herken, hoofdkleur, METHODEN, ZWAAR } from './kleur.js';
+import { info, herken, hoofdkleur, METHODEN, ZWAAR, pastBij, pastBijPalet } from './kleur.js';
 import { keur as keurBroekSchoen, isHogeLaars } from './broek-schoen.js';
 import { verhouding, verhoudingUitDelen, verhoudingVanStukken, verhoudingLijkt,
          silhouetVan, silhouetLijkt, stofVan, stofLijkt } from './vorm.js';
@@ -840,6 +840,9 @@ export function maakOutfit(slots, ctx) {
   const kleding = items.filter(i => ROLLEN_KLEDING.includes(i.rol));
   const extra = items.filter(i => !ROLLEN_KLEDING.includes(i.rol));
   const o = { slots, items, kleur: herken(kleding, extra) };
+  // Koos je een manier, dan telt ook wat er volgens je rapport bij hoort.
+  if (ctx.methode && o.kleur.methode !== ctx.methode && pastBij(ctx.methode, kleding, extra) === 'ja')
+    o.kleur = { methode: ctx.methode, ...METHODEN[ctx.methode], families: [...new Set(kleding.map(i => info(hoofdkleur(i)).fam))] };
   o.check = controleer(o, ctx.rapport, ctx);
   const tegen = contrast(o);
   if (tegen) o.check = { ...o.check, tips: o.check.tips.concat(tegen.basis === 'stoer'
@@ -900,6 +903,7 @@ function pools(kast, ctx) {
 // Past een outfit bij wat er gevraagd is (manier, kleur, wensen, anker)?
 function voldoet(o, ctx) {
   if (ctx.methode && o.kleur.methode !== ctx.methode) return false;
+  if ((ctx.palet || ctx.inKleding) && (ctx.palet || ctx.methode) && kleurKans(o, ctx) < 1) return false;
   if (ctx.kleur) {
     // de hoofdkleur van een kledingstuk telt, niet de stippen op een blouse
     const fam = info(ctx.kleur).fam;
@@ -923,13 +927,37 @@ const metRiem = o => o.slots.boven && o.slots.onder && o.slots.boven.pasvorm ===
 const herstelbaar = o => harde(o).every(p => p.regel === 'textuur' || p.regel === 'armen' || (p.regel === 'silhouet' && metRiem(o)));
 
 // Het skelet (boven+onder of één geheel) aankleden met schoen, laag, jas, tas.
+// Hoe dicht zit deze look bij de kleuren die je koos? 1 = klopt, 0.5 = er mist
+// nog een kleur, 0 = er zit iets in wat er niet bij hoort.
+function kleurKans(o, ctx) {
+  if (!ctx.methode && !ctx.palet) return 0;
+  const kleding = o.items.filter(i => ROLLEN_KLEDING.includes(i.rol));
+  const extra = o.items.filter(i => !ROLLEN_KLEDING.includes(i.rol));
+  // Een gele tas mét een blauwe muts bij rode kleding wordt een allegaartje:
+  // hoogstens één kleur mag alleen in je accessoires zitten.
+  if (ctx.inKleding) {
+    const inKleding = new Set(kleding.map(i => info(hoofdkleur(i)).fam));
+    const los = new Set(extra.map(i => info(hoofdkleur(i))).filter(k => !k.neutraal && !inKleding.has(k.fam)).map(k => k.fam));
+    if (los.size > 1) return 0;
+  }
+  if (ctx.palet) return KANS[pastBijPalet(ctx.palet, kleding, extra)];
+  if (o.kleur.methode !== ctx.methode) return KANS[pastBij(ctx.methode, kleding, extra)];
+  // Geheel zwart met een rode tas en een gele muts is op papier analoog, maar
+  // dat is niet wat je bedoelt als je die manier kiest: de kleuren horen in je
+  // kleding te zitten, niet alleen in wat eraan hangt.
+  if (!ctx.inKleding || !['split', 'analoog', 'colorblock'].includes(ctx.methode)) return 1;
+  const kleuren = new Set(kleding.map(i => info(hoofdkleur(i))).filter(k => !k.neutraal).map(k => k.fam));
+  return kleuren.size >= 2 || pastBij(ctx.methode, kleding, extra) === 'ja' ? 1 : 0.5;
+}
+const KANS = { ja: 1, bijna: 0.5, nee: 0 };
+
 // Een aanvulling mag de gekozen kleurmanier niet breken: een gekleurd vest
 // over een monochrome look maakt er iets anders van. `gebruikt` telt wat al
 // in eerdere voorstellen zit, zodat niet elke outfit dezelfde laarsjes krijgt.
 function kleedAan(basis, p, ctx, gebruikt = new Map()) {
   const ankerIn = rol => (ctx.anker || []).map(id => ctx.perId[id]).filter(i => i && slotVan(i) === rol);
   let o = maakOutfit(basis, ctx);
-  const past = n => !ctx.methode || n.kleur.methode === ctx.methode;
+  const past = n => (!ctx.methode || n.kleur.methode === ctx.methode) && (!(ctx.palet || (ctx.inKleding && ctx.methode)) || kleurKans(n, ctx) === 1);
   const probeer = (rol, kandidaten, verplicht) => {
     // Een trui die als laagje in de kast staat kan ook als bovenstuk dienen.
     // Staat hij al in de outfit, dan mag hij er niet nóg een keer in: dat gaf
@@ -947,7 +975,9 @@ function kleedAan(basis, p, ctx, gebruikt = new Map()) {
       if (nieuweFout(o, n)) continue;
       const w = n.score - (gebruikt.get(k.id) || 0) * 1.2;
       if (past(n) && w > besteW) { beste = n; besteW = w; }
-      if (w > noodW) { nood = n; noodW = w; }
+      // Klopt de kleur nog niet, dan liever een stuk dat de weg ernaartoe openhoudt.
+      const wNood = w + kleurKans(n, ctx) * 12;
+      if (wNood > noodW) { nood = n; noodW = wNood; }
     }
     if (verplicht) { o = beste || nood || o; return; }
     if (beste && (besteW > o.score || !past(o))) o = beste;
@@ -1031,7 +1061,7 @@ export function stelVoor(kast, ctx, aantal = 3) {
   // aankleden. Is er een manier gekozen, dan gaan skeletten die al in die
   // manier zitten voor.
   // een wijd-op-wijd-skelet telt nog als fout tot de riem erbij is; niet te vroeg wegzetten
-  const voorrang = o => o.score + (ctx.methode && o.kleur.methode === ctx.methode ? 6 : 0) + (!o.check.ok && herstelbaar(o) ? 20 : 0);
+  const voorrang = o => o.score + kleurKans(o, ctx) * 10 + (!o.check.ok && herstelbaar(o) ? 20 : 0);
   const snel = skeletten.map(sk => maakOutfit(sk, ctx)).filter(herstelbaar)
     .sort((a, b) => voorrang(b) - voorrang(a));
   // Geen broek of shirt vult de hele voorronde: anders blijven van 66 broeken
@@ -1039,7 +1069,9 @@ export function stelVoor(kast, ctx, aantal = 3) {
   // Een kaal jurkje haalt in de voorronde minder punten dan twee stukken; het zijn
   // er weinig, dus die mogen allemaal door.
   const heel = snel.filter(o => o.slots.heel).slice(0, 40);
-  const kern = heel.concat(beurt(snel.filter(o => !o.slots.heel), { boven: 6, onder: 10 }, 260 - heel.length));
+  // Wil je veel looks in één kleurmanier zien, dan zoeken we ook dieper.
+  const ruim = aantal > 30;
+  const kern = heel.concat(beurt(snel.filter(o => !o.slots.heel), ruim ? { boven: 14, onder: 20 } : { boven: 6, onder: 10 }, (ruim ? 600 : 260) - heel.length));
   const kandidaten = [];
   for (const o of kern) {
     const vol = kleedAan(o.slots, p, ctx);
@@ -1133,7 +1165,7 @@ function kiesDivers(lijst, aantal, verschillendeManieren, seed) {
   const vloer = Math.max(...lijst.map(o => o.score), -Infinity) - 4;
   // jeans, broek, rok, jurk: niet drie keer jeans als je kast meer kan
   const vorm = o => o.slots.heel ? 'heel' : o.slots.onder.soort;
-  const vormVol = o => gekozen.filter(g => vorm(g) === vorm(o)).length >= Math.ceil(aantal / (aantal >= 6 ? 4 : 3));
+  const vormVol = o => gekozen.filter(g => vorm(g) === vorm(o)).length >= Math.ceil(Math.min(aantal, 30) / (aantal >= 6 ? 4 : 3));
   const zelfdeBoven = o => o.slots.boven && gekozen.some(g => g.slots.boven === o.slots.boven);
   const zelfdeOnder = o => o.slots.onder && gekozen.some(g => g.slots.onder === o.slots.onder);
   // ronde 0: andere manier, ander boven- én onderstuk; 1: ander boven- en
@@ -1152,6 +1184,8 @@ function kiesDivers(lijst, aantal, verschillendeManieren, seed) {
       if (ronde < 2 && zelfdeOnder(o)) continue;
       // variatie, maar niet ten koste van alles: geen zwakke look om de variatie
       if (ronde < 4 && o.score < vloer - (ronde ? 0 : 2)) continue;
+      // en in een lange lijst geen opvulling: liever minder looks dan matige
+      if (aantal > 30 && o.score < vloer - 5) continue;
       gekozen.push(o); gezien.add(k); manieren.add(o.kleur.methode);
     }
   }

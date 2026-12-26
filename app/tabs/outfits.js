@@ -3,7 +3,8 @@
 // kleurmanieren, en stuur je daarna bij.
 import { planKaart, koppelPlan, planBlad, komendePlannen, heeftPlan, overHoeveel } from './plan.js';
 import { stelVoor, dagLook, alternatieven, maakOutfit, slotVan, andereKleur, voegStukToe, beoordeel, SFEREN, WENSEN, weerKlasse, geschatteTemp, outfitPastBijWeer } from '../engine.js';
-import { METHODEN, info } from '../kleur.js';
+import { METHODEN, info, lijktOp } from '../kleur.js';
+import { klopt } from '../vorm.js';
 import { esc, $, $$, collage, foto, blad, melding, chips, stip, tegel, verklein, extraFotos } from '../ui.js';
 import { tekenKaart, deelOfBewaar } from '../kaart.js';
 import { vertelOver, spiegelcheck, FOTO_CENT } from '../ai.js';
@@ -15,8 +16,12 @@ import { dag, draag, dragenHtml, koppelDragen, onthoudLook } from './dragen.js';
 const MANIEREN = ['tonsurton', 'mono', 'accent', 'analoog', 'split', 'colorblock', 'neutraal'];
 const KLEURKEUZE = ['donkerblauw', 'lichtblauw', 'bruin', 'camel', 'zwart', 'ecru', 'groen', 'olijf/khaki', 'rood', 'roze', 'paars', 'geel', 'oranje', 'turquoise'];
 
-const keuze = { open: false, anker: [], sfeer: [], sjiek: 0.5, schuif: false, contrast: null, printMix: false, methode: null, kleur: null, wensen: [], weer: null, seed: 0 };
+const keuze = { open: false, anker: [], sfeer: [], sjiek: 0.5, schuif: false, contrast: null, printMix: false, methode: null, palet: null, kleur: null, wensen: [], weer: null, seed: 0 };
 let weerInfo = null;
+
+// Alles wat je kunt bijsturen weer op niets. Ook wat Stijl meegeeft als je daar
+// een kleur probeert: een oude keuze (rood, sjiek) zou stilletjes looks wegstrepen.
+export const SCHOON = { sfeer: [], schuif: false, sjiek: 0.5, contrast: null, printMix: false, methode: null, palet: null, kleur: null, wensen: [], seed: 0 };
 
 // Vanuit Stijl: "probeer deze kleurmanier met mijn kast".
 export function zetKeuze(k) { Object.assign(keuze, { anker: [], seed: 0 }, k); }
@@ -581,7 +586,7 @@ export const contrastSchuif = w => `<div class="schuif"><span>puur</span><input 
 function samenvatting() {
   return [keuze.sfeer.map(k => SFEREN[k].naam).join(' × '), keuze.schuif && (keuze.sjiek < 0.4 ? 'comfy' : keuze.sjiek > 0.6 ? 'sjiek' : 'midden'),
     keuze.contrast != null && (keuze.contrast === 0 ? 'puur' : keuze.contrast >= 0.5 ? 'stoer × lief' : null), keuze.printMix && 'print op print',
-    keuze.methode && METHODEN[keuze.methode].naam, keuze.kleur, ...keuze.wensen.map(w => WENSEN[w].naam.toLowerCase())].filter(Boolean).join(' · ');
+    keuze.methode && METHODEN[keuze.methode].naam, keuze.palet && keuze.palet.join(', '), keuze.kleur, ...keuze.wensen.map(w => WENSEN[w].naam.toLowerCase())].filter(Boolean).join(' · ');
 }
 
 function maker(el, app) {
@@ -622,21 +627,23 @@ function maker(el, app) {
       ${samenvatting() ? '<button class="chip" id="wis" type="button" style="margin-top:8px">Alles wissen</button>' : ''}
     </details>
 
+    ${keuze.palet ? `<div class="rij" style="margin-top:14px"><button class="chip aan" id="palet-weg" type="button">${keuze.palet.map(k => stip(k, 14)).join('')} ${esc(keuze.palet.join(', '))} ×</button></div>` : ''}
     <div id="voorstellen" style="margin-top:18px"></div>`;
+  const pw = $('#palet-weg'); if (pw) pw.addEventListener('click', () => { keuze.palet = null; maker(el, app); });
 
   if (!weerInfo && !keuze.weer) haalWeer().then(() => maker(el, app)).catch(() => {});
 
   const kies = (naam, fn) => $$(`[data-chips="${naam}"] .chip`, el).forEach(b => b.addEventListener('click', () => { fn(b.dataset.w); keuze.seed = 0; maker(el, app); }));
   kies('weer', w => { keuze.weer = w; });
   kies('sfeer', w => { keuze.sfeer = keuze.sfeer.includes(w) ? keuze.sfeer.filter(x => x !== w) : keuze.sfeer.concat(w); });
-  kies('methode', w => { keuze.methode = w || null; });
-  kies('kleur', w => { keuze.kleur = w || null; });
+  kies('methode', w => { keuze.methode = w || null; keuze.palet = null; });
+  kies('kleur', w => { keuze.kleur = w || null; keuze.palet = null; });
   kies('wensen', w => { keuze.wensen = keuze.wensen.includes(w) ? keuze.wensen.filter(x => x !== w) : keuze.wensen.concat(w); });
   $('#sjiek').addEventListener('change', e => { keuze.sjiek = +e.target.value; keuze.schuif = true; keuze.seed = 0; maker(el, app); });
   $('#contrast').addEventListener('change', e => { keuze.contrast = +e.target.value; keuze.seed = 0; maker(el, app); });
   $('#printmix').addEventListener('click', () => { keuze.printMix = !keuze.printMix; keuze.seed = 0; maker(el, app); });
   $('.bijsturen').addEventListener('toggle', e => { keuze.open = e.target.open; });
-  const wis = $('#wis'); if (wis) wis.addEventListener('click', () => { Object.assign(keuze, { sfeer: [], schuif: false, sjiek: 0.5, contrast: null, printMix: false, methode: null, kleur: null, wensen: [], seed: 0 }); maker(el, app); });
+  const wis = $('#wis'); if (wis) wis.addEventListener('click', () => { Object.assign(keuze, SCHOON); maker(el, app); });
   $$('[data-anker-weg]', el).forEach(b => b.addEventListener('click', () => { keuze.anker = keuze.anker.filter(x => x !== b.dataset.ankerWeg); maker(el, app); }));
   $('#kies-anker').addEventListener('click', () => kiesAnker(app, kast, () => maker(el, app)));
 
@@ -645,15 +652,40 @@ function maker(el, app) {
   setTimeout(() => toonVoorstellen(el, app), 30);
 }
 
+const kloptHtml = o => `<p class="klein" data-klopt>${klopt(o).map(([k, z]) => `<b>${k}</b> ${esc(z)}`).join('<br>')}</p>`;
+
+// Zoeken op een kleurmanier, of op precies de kleuren uit een voorbeeld. Dan
+// kijkt de motor door je hele kast. Levert een rijtje kleuren weinig op, dan
+// vullen looks in dezelfde manier aan, en staat erbij wat je kast mist.
+const RUIM = 90, GENOEG = 6;
+function zoekOpKleur(app, ctx) {
+  const kast = app.draagbaar(keuze.anker);
+  const zoek = extra => stelVoor(kast, { ...ctx, inKleding: true, ...extra }, RUIM);
+  if (!keuze.palet) return { lijst: zoek({}) };
+  const precies = zoek({ methode: null, palet: keuze.palet });
+  if (precies.length >= GENOEG) return { lijst: precies };
+  const kleding = kast.filter(i => ['boven', 'onder', 'heel', 'laag', 'jas'].includes(i.rol));
+  const mist = keuze.palet.filter(k => !kleding.some(i => i.kleur[0] && lijktOp(k, i.kleur[0])));
+  const rest = zoek({ palet: null });
+  const sl = o => o.items.map(i => i.id).sort().join('|');
+  const al = new Set(precies.map(sl));
+  const extra = rest.filter(o => !al.has(sl(o)));
+  const naam = METHODEN[keuze.methode].naam.toLowerCase();
+  const waarom = mist.length ? `In je kast zit geen kledingstuk in ${mist.map(k => k.split('/')[0]).join(' of ')}.` : 'Je hebt de kleuren wel, maar samen geven ze bij dit weer weinig looks die aan je rapport voldoen.';
+  return { lijst: precies.concat(extra), extra: new Set(extra),
+    uitleg: `${precies.length ? `Precies deze kleuren: ${precies.length} ${precies.length === 1 ? 'look' : 'looks'}.` : 'Precies deze kleuren lukt nu niet.'} ${waarom}${extra.length ? ` ${precies.length ? 'Daarna zie' : 'Hieronder zie'} je dezelfde manier (${naam}) met andere kleuren.` : ''}` };
+}
+
 // Eén keer ruim zoeken, daarna bladeren: met een vast stuk zes per keer,
 // zonder drie. "Andere voorstellen" laat de volgende zien, niet bijna dezelfde.
 let voorraad = { sleutel: null, lijst: [], pagina: 0 };
 function toonVoorstellen(el, app) {
   // `dag` en `recent`: morgen andere looks bovenaan, en niet wat je net droeg
   const ctx = { ...context(app), dag: Math.floor(Date.now() / 864e5), recent: netGedragen(app) };
-  const per = keuze.anker.length ? 6 : 3;
-  const sl = JSON.stringify({ ...ctx, geheugen: null, seed: null, smaak: null, perId: null });
-  if (voorraad.sleutel !== sl) voorraad = { sleutel: sl, lijst: stelVoor(app.draagbaar(keuze.anker), ctx, 30), pagina: 0 };
+  const opKleur = !!(keuze.methode || keuze.palet);
+  const per = keuze.anker.length || opKleur ? 6 : 3;
+  const sl = JSON.stringify({ ...ctx, palet: keuze.palet, geheugen: null, seed: null, smaak: null, perId: null });
+  if (voorraad.sleutel !== sl) voorraad = { sleutel: sl, pagina: 0, ...(opKleur ? zoekOpKleur(app, ctx) : { lijst: stelVoor(app.draagbaar(keuze.anker), ctx, 30) }) };
   const paginas = Math.max(1, Math.ceil(voorraad.lijst.length / per));
   const begin = (voorraad.pagina % paginas) * per;
   const lijst = voorraad.lijst.slice(begin, begin + per);
@@ -663,7 +695,7 @@ function toonVoorstellen(el, app) {
     plek.innerHTML = `<div class="kaart"><b>Dit lukt niet met je kast.</b><p class="klein">Met deze combinatie van keuzes vind ik geen outfit die aan je rapport voldoet. Laat een keuze los, bijvoorbeeld de kleur of een wens.</p></div>`;
     return;
   }
-  plek.innerHTML = lijst.map((o, n) => `<div class="kaart" data-n="${n}">${outfitHtml(o)}
+  plek.innerHTML = (voorraad.uitleg ? `<p class="klein" data-uitleg>${esc(voorraad.uitleg)}</p>` : '') + lijst.map((o, n) => `<div class="kaart" data-n="${n}">${voorraad.extra?.has(o) ? '<span class="bron">zelfde manier, andere kleuren</span> ' : ''}${outfitHtml(o)}${opKleur ? kloptHtml(o) : ''}
     <p class="waarom" data-waarom></p>
     <div class="rij" style="margin-top:10px">
       <button class="knop" data-a="bewaar" type="button">Bewaren</button>
@@ -684,7 +716,7 @@ function toonVoorstellen(el, app) {
       const vervang = nieuw => {
         o = nieuw; lijst[+kaart.dataset.n] = nieuw; ai = null;
         const knoppen = kaart.querySelector('.rij').outerHTML;
-        kaart.innerHTML = outfitHtml(o) + '<p class="waarom" data-waarom></p>' + knoppen;
+        kaart.innerHTML = outfitHtml(o) + (opKleur ? kloptHtml(o) : '') + '<p class="waarom" data-waarom></p>' + knoppen;
       };
       const st = e.target.closest('[data-slot]');
       if (st) return wissel(app, o, st.dataset.slot, vervang);
