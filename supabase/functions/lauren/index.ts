@@ -3,9 +3,9 @@
 // Lauren logt in met een eigen wachtwoord en krijgt alleen haar eigen stukken
 // terug. Niet Jets kast, outfits of notities, en ook geen prijzen of
 // bestelnummers. Schrijven kan ze twee dingen: de extra foto's bij een eigen
-// stuk (actie "fotos") en een nieuw stuk (actie "stuk"). Het wachtwoord staat bij de gegevens
-// zelf (lauren.wachtwoord), zodat Jet het in de app kan veranderen; het gaat
-// nooit mee terug.
+// stuk (actie "fotos") en een nieuw stuk (actie "stuk"). Het wachtwoord staat
+// bij de gegevens zelf (lauren.wachtwoord), zodat Jet het in de app kan
+// veranderen; het gaat nooit mee terug.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
 const CORS = {
@@ -14,7 +14,9 @@ const CORS = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const VELDEN = ["id", "naam", "maat", "winkel", "soort", "kleur", "foto", "besteld", "teKlein", "fotos"];
-const FOTO_BRON = "https://res.cloudinary.com/dhggari0g/";
+// De oude openbare opslag, en haar eigen map in de afgesloten fotomap.
+const FOTO_BRONNEN = ["https://res.cloudinary.com/dhggari0g/", "kluis:griette-lauren/"];
+const vanOns = (u: string) => FOTO_BRONNEN.some((b) => u.startsWith(b));
 
 function antwoord(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
@@ -32,7 +34,7 @@ function gelijk(a: string, b: string) {
 function keurFotos(lijst: unknown) {
   if (!Array.isArray(lijst) || lijst.length > 200) return null;
   const uit = lijst.map((f) => ({ id: String(f?.id || "").slice(0, 60), url: String(f?.url || "").slice(0, 400), soort: String(f?.soort || "").slice(0, 30) }));
-  return uit.every((f) => f.id && f.url.startsWith(FOTO_BRON)) ? uit : null;
+  return uit.every((f) => f.id && vanOns(f.url)) ? uit : null;
 }
 
 // Een nieuw stuk: alleen deze velden, als korte tekst. Null = niet goed.
@@ -41,7 +43,7 @@ function keurStuk(s: Record<string, unknown> | undefined) {
   const tekst = (v: unknown, n: number) => (typeof v === "string" ? v.trim().slice(0, n) : "");
   const id = tekst(s?.id, 40), naam = tekst(s?.naam, 80), soort = tekst(s?.soort, 20), foto = tekst(s?.foto, 400);
   if (!/^lauren-[a-z0-9-]{4,32}$/.test(id) || !naam || !SOORTEN.includes(soort)) return null;
-  if (foto && !foto.startsWith(FOTO_BRON)) return null;
+  if (foto && !vanOns(foto)) return null;
   return { id, naam, maat: tekst(s?.maat, 20), winkel: tekst(s?.winkel, 40), soort, kleur: tekst(s?.kleur, 30), foto: foto || null };
 }
 
