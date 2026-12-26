@@ -14,17 +14,26 @@ const vandaag = () => new Date().toISOString().slice(0, 10);
 let melding_ = '';
 const lijst = app => app.staat().inspo || [];
 
+// "Hier straal ik": foto's van jezelf in looks waarin jij je goed voelt. Alleen
+// inspiratie: wat je erop draagt hoeft niet in je kast te hangen, en komt daar
+// ook niet in. Je gevoel verschilt per gelegenheid, dus alleen de foto's van een
+// gewone dag sturen je dagelijkse voorstellen; een pak voor het podium niet.
+const GELEGENHEDEN = { dag: 'Gewone dag', werk: 'Werk', podium: 'Podium of portret', feest: 'Feest of etentje' };
+const vanJou = x => x.map === 'jij';
+const teltDagelijks = x => !vanJou(x) || x.gelegenheid === 'dag';
+
 // Je smaak van nu. Met `ids` (een tasbord) alleen die beelden, en sterker.
 export function huidigeSmaak(app, ids = null) {
   const alle = lijst(app);
   // op een tasbord telt ook wat je nog niet checkte: je koos het zelf
   if (ids && ids.length) return smaakVan(alle.filter(x => ids.includes(x.id)), vandaag(), 1.6, true);
-  return smaakVan(alle, vandaag());
+  return smaakVan(alle.filter(teltDagelijks), vandaag());
 }
 
 export function inspiratie(el, app) {
   bezigTeLang(app);
-  const alle = lijst(app);
+  const straal = lijst(app).filter(vanJou).reverse();
+  const alle = lijst(app).filter(x => !vanJou(x));
   const checken = alle.filter(x => ['te checken', 'fout', 'lezen'].includes(x.status));
   const bevestigd = alle.filter(x => x.status === 'bevestigd').reverse();
   const archief = alle.filter(x => x.status === 'archief').reverse();
@@ -34,6 +43,10 @@ export function inspiratie(el, app) {
     <label class="knop vol" style="text-align:center">＋ Screenshots toevoegen<input type="file" accept="image/*" multiple id="inspo-in" hidden></label>
     <p class="klein" id="inspo-st">${esc(melding_)}</p>
     ${sm ? smaakHtml(sm) : ''}
+    <h3>Hier straal ik${straal.length ? ` (${straal.length})` : ''}</h3>
+    <p class="klein">Foto's van jezelf waarop je je goed voelt. Heb je de kleren niet (meer)? Geeft niet: ik gebruik ze als inspiratie, niet als stuk uit je kast.</p>
+    <label class="knop licht vol" style="text-align:center">＋ Foto's van mezelf<input type="file" accept="image/*" multiple id="straal-in" hidden></label>
+    ${straal.length ? `<div class="outfit-lijst" style="margin-top:10px">${straal.map(straalKaart).join('')}</div>` : ''}
     ${checken.filter(x => x.status === 'fout').length > 1 ? `<button class="knop licht vol" id="alles-opnieuw" type="button" style="margin-top:10px">Alle ${checken.filter(x => x.status === 'fout').length} mislukte opnieuw lezen</button>` : ''}
     ${checken.length ? `<h3>Nog even checken</h3>${checken.map(x => `<div class="kaart rij" style="flex-wrap:nowrap;align-items:center">
       <img src="${esc(foto(x.beeld, 160))}" alt="" style="width:64px;height:80px;object-fit:cover;border-radius:8px;flex:none">
@@ -45,6 +58,16 @@ export function inspiratie(el, app) {
   // de lijst tekent opnieuw per beeld; de voortgang blijft staan
   const voortgang = { set textContent(t) { melding_ = t; const x = $('#inspo-st'); if (x) x.textContent = t; } };
   $('#inspo-in').addEventListener('change', e => voegToe(app, [...e.target.files], () => inspiratie(el, app), voortgang, {}, () => inspiratie(el, app)));
+  $('#straal-in').addEventListener('change', e => voegToe(app, [...e.target.files], () => inspiratie(el, app), voortgang, { map: 'jij' }, () => inspiratie(el, app)));
+  $$('[data-gel]', el).forEach(k => k.addEventListener('change', () => {
+    app.bij(s => { s.inspo.find(y => y.id === k.dataset.gel).gelegenheid = k.value; });
+    inspiratie(el, app);
+  }));
+  $$('[data-lees]', el).forEach(b => b.addEventListener('click', async () => {
+    b.disabled = true; voortgang.textContent = 'Foto opnieuw lezen…';
+    if (await analyseer(app, b.dataset.lees, voortgang)) voortgang.textContent = '';
+    inspiratie(el, app);
+  }));
   $$('[data-check]', el).forEach(b => b.addEventListener('click', () => {
     const x = lijst(app).find(y => y.id === b.dataset.check);
     if (x.status === 'fout') return analyseer(app, x.id, $('#inspo-st')).then(() => checkBlad(app, x.id, () => inspiratie(el, app)));
@@ -79,6 +102,12 @@ const kaartje = x => `<div class="outfit-tegel"><img src="${esc(foto(x.beeld, 40
   <span class="klein">${esc(x.analyse?.samenvatting || '')}</span>
   <div class="rij" style="margin-top:6px"><button class="chip" data-na="${esc(x.id)}" type="button">Maak na</button>
   <button class="chip" data-arch="${esc(x.id)}" type="button">${x.status === 'archief' ? 'Terug' : 'Archief'}</button>
+  <button class="chip" data-weg="${esc(x.id)}" type="button" aria-label="Verwijderen">×</button></div></div>`;
+
+const straalKaart = x => `<div class="outfit-tegel"><img src="${esc(foto(x.beeld, 400))}" alt="" loading="lazy" style="width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:10px">
+  <span class="klein">${x.status === 'lezen' ? 'Bezig met lezen…' : x.status === 'fout' ? 'Lezen lukte niet.' : esc(x.analyse?.samenvatting || '')}</span>
+  <select class="veld" data-gel="${esc(x.id)}" aria-label="Gelegenheid" style="margin-top:6px"><option value="">Waar was dit voor?</option>${Object.entries(GELEGENHEDEN).map(([k, t]) => `<option value="${k}"${x.gelegenheid === k ? ' selected' : ''}>${t}</option>`).join('')}</select>
+  <div class="rij" style="margin-top:6px">${x.analyse ? `<button class="chip" data-na="${esc(x.id)}" type="button">Maak na</button>` : x.status === 'fout' ? `<button class="chip" data-lees="${esc(x.id)}" type="button">Opnieuw</button>` : ''}
   <button class="chip" data-weg="${esc(x.id)}" type="button" aria-label="Verwijderen">×</button></div></div>`;
 
 // Wat de app nu als jouw smaak ziet: de sterkste dingen per soort.
@@ -136,7 +165,7 @@ async function analyseer(app, id, status) {
   const x = lijst(app).find(y => y.id === id);
   try {
     const a = await inspoAnalyse(x.beeld);
-    app.bij(s => { const y = s.inspo.find(z => z.id === id); y.analyse = a; y.status = 'te checken'; });
+    app.bij(s => { const y = s.inspo.find(z => z.id === id); y.analyse = a; y.status = vanJou(y) ? 'bevestigd' : 'te checken'; });   // foto's van jezelf koos je al
     bezig.delete(id);
     return true;
   } catch (e) {
