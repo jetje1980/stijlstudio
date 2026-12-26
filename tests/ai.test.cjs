@@ -44,7 +44,7 @@ const JPG = Buffer.from('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP/////////////////////
     }
     await r.fulfill({ status: 200, contentType: 'application/json', body: antwoord(t) });
   });
-  await p.route(/api\.cloudinary\.com/, r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ secure_url: 'https://res.cloudinary.com/dhggari0g/image/upload/v1/griette-wardrobe/griette_test.jpg' }) }));
+  const map = await require('./fotomap.cjs')(p);
 
   // 1. "Waarom?" bij een voorstel
   await p.goto('http://127.0.0.1:8769/#outfits/maak'); await p.waitForSelector('#voorstellen .kaart', { timeout: 15000 });
@@ -65,7 +65,7 @@ const JPG = Buffer.from('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP/////////////////////
   ok(await p.inputValue('.labelform [name="naam"]') === 'Rode wollen trui', 'AI vult de naam in');
   ok(await p.inputValue('.labelform [name="soort"]') === 'trui' && await p.inputValue('.labelform [name="kleur1"]') === 'rood', 'AI vult soort en kleur in');
   const vl = vragen[vragen.length - 1];
-  ok(vl.model === 'claude-haiku-5-5' && vl.output_config?.effort === 'low' && vl.messages[0].content.some(c => c.type === 'image' && c.source.type === 'url' && /c_limit,w_1200,h_1200/.test(c.source.url)), 'labels via Haiku 5.5, weinig nadenken, foto verkleind');
+  ok(vl.model === 'claude-haiku-5-5' && vl.output_config?.effort === 'low' && vl.messages[0].content.some(c => c.type === 'image' && c.source.type === 'base64' && /^\/9j\//.test(c.source.data)), 'labels via Haiku 5.5, weinig nadenken, foto als beeld mee en niet als link');
   await p.click('#bewaar'); await p.waitForTimeout(300);
   ok(await p.$$eval('.raster .tegel', x => x.length) === voor + 1, 'het nieuwe stuk staat in de kast');
 
@@ -90,7 +90,7 @@ const JPG = Buffer.from('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP/////////////////////
   ok(await p.$eval('#ck-sf .chip[data-w="street"]', x => x.classList.contains('aan')), 'check: sfeer staat voorgeselecteerd');
   await p.click('#ck-st .chip[data-n="3"]');
   const vi = vragen[vragen.length - 1];
-  ok(vi.model === 'claude-haiku-5-5' && vi.messages[0].content.some(c => c.type === 'image' && /c_limit,w_1200/.test(c.source.url)), 'inspiratie: via Haiku 5.5, beeld verkleind');
+  ok(vi.model === 'claude-haiku-5-5' && vi.messages[0].content.some(c => c.type === 'image' && c.source.type === 'base64'), 'inspiratie: via Haiku 5.5, beeld gaat mee');
   await p.click('#ck-ok'); await p.waitForTimeout(400);
   const st = await p.evaluate(() => JSON.parse(localStorage.getItem('stijlstudio-v2')).inspo);
   ok(st.length === 1 && st[0].status === 'bevestigd' && st[0].analyse.stukken.length === 3 && st[0].analyse.stukken[0].rol === 'jas', 'wat je wegtikt telt niet mee; de rest is bevestigd');
