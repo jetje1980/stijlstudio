@@ -84,7 +84,27 @@ const ok = (c, t, extra) => { console.log((c ? '✓ ' : '✗ ') + t + (!c && ext
   await p.click('[data-item="v-rol"]'); await p.click('.blad-achter.open [data-naar="kast"]'); await dicht();
   await p.goto(url + '?x=8#kast/verkleed'); await p.waitForSelector('#v-raster .tegel');
   ok((await ids('#v-raster')).includes('v-rol'), 'terugzetten brengt het terug in je verkleedkast');
-  await p.screenshot({ path: '/tmp/verkleed.png' });
+
+  // Bij Beslissen kan een nieuw stuk er meteen heen.
+  await p.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('stijlstudio-v2'));
+    const stuk = id => ({ id, naam: 'Stuk ' + id, soort: 'top', rol: 'boven', kleur: ['geel'], textuur: 'glad', pasvorm: 'recht', warmte: 1, formeel: 2, comfort: 3, seizoen: 'altijd', maat: 'M', winkel: 'Zara', foto: 'icons/icon.svg' });
+    s.beslissen = [stuk('b-1'), stuk('b-2')];
+    localStorage.setItem('stijlstudio-v2', JSON.stringify(s));
+  });
+  await p.goto(url + '?x=9#kast/beslissen'); await p.waitForSelector('.beslis');
+  // Met foto is de kolom met knoppen smal: geen knop mag eruit steken.
+  const breed = await p.evaluate(() => Math.max(...[...document.querySelectorAll('.beslis')].flatMap(k => [...k.querySelectorAll('button')].map(b => b.getBoundingClientRect().right - k.getBoundingClientRect().right))));
+  ok(breed < 0, 'de keuzes passen op een telefoon', String(breed));
+  if (process.env.PLAATJE) await p.screenshot({ path: process.env.PLAATJE });
+  await p.click('[data-id="b-1"] [data-naar="verkleed"]'); await p.click('[data-id="b-2"] [data-naar="weg"]');
+  await p.click('[data-w="weg"]'); await p.click('[data-item="b-2"]'); await p.click('.blad-achter.open [data-naar="verkleed"]'); await dicht();
+  await p.goto(url + '?x=10#kast/verkleed'); await p.waitForSelector('#v-raster .tegel');
+  v = await ids('#v-raster');
+  ok(v.includes('b-1') && v.includes('b-2'), 'vanuit Beslissen en Weg kan het naar je verkleedkast');
+  await p.goto(url + '?x=11#kast'); await p.waitForSelector('#raster .tegel');
+  k = await ids('#raster');
+  ok(!k.includes('b-1') && !k.includes('b-2'), 'en dan hangt het niet in je gewone kast');
 
   ok(errs.length === 0, 'geen fouten', errs.join(' | '));
   await b.close(); server.close();
