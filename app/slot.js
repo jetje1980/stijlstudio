@@ -32,6 +32,7 @@ async function haalLauren(w) {
 // Lukt dat niet, dan staat ook haar scherm weer zoals het was.
 export function laurenApp(stukken, w, opnieuw) {
   const staat = { lauren: { stukken } };
+  let rij = Promise.resolve();   // één voor één, anders kan een oude lijst een nieuwere overschrijven
   return {
     staat: () => staat,
     bij(fn) {
@@ -41,7 +42,7 @@ export function laurenApp(stukken, w, opnieuw) {
       for (const s of staat.lauren.stukken) {
         const was = oud.get(s.id), wordt = JSON.stringify(s.fotos || []);
         if (was === undefined || was === wordt) continue;
-        vraagLauren({ wachtwoord: w, actie: 'fotos', id: s.id, fotos: s.fotos || [] })
+        rij = rij.then(() => vraagLauren({ wachtwoord: w, actie: 'fotos', id: s.id, fotos: JSON.parse(wordt) }))
           .then(r => { if (!r.ok) throw new Error('gaf ' + r.status); })
           .catch(() => {
             // Intussen al iets anders gewijzigd? Dan niet terugdraaien.

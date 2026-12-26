@@ -167,7 +167,7 @@ function kennis(el, app) {
         zonder dat jij kiest.</p></details></details>
     <div class="kaart"><b>Je stylingfoto's naar de stylist</b>
       <p class="klein" style="margin:4px 0 8px">Als je bij "Waarom?" vraagt wat een outfit doet, gaan je eigen
-        foto's van die stukken mee — de soorten "zo gestyled" en "zoals ik het draagt", hoogstens drie.
+        foto's van die stukken mee — de soorten "zo gestyled" en "spiegelselfie", hoogstens drie.
         Dan ziet de stylist hoe iets valt en hoe jij het draagt, in plaats van alleen de labels te lezen.
         <b>Dat kost geld:</b> ongeveer ${esc((3 * FOTO_CENT).toFixed(1).replace('.', ','))} dollarcent
         extra per vraag bij drie foto's (een foto is zo'n 1.800 tokens, het model kost $2 per miljoen).
