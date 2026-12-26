@@ -13,8 +13,10 @@ const euro = p => '€ ' + Number(p).toFixed(2).replace('.', ',');
 // Eén plek die schrijft, zodat een lege staat (nog nooit iets voor Lauren) ook werkt.
 const wijzig = (app, fn) => app.bij(s => { const l = (s.lauren ||= {}); l.stukken ||= []; fn(l); });
 
-export default function laurenPagina(el, app) {
-  const opnieuw = () => laurenPagina(el, app);
+// `kijken`: Lauren zelf, met haar eigen wachtwoord. Kijken en foto's erbij, maar
+// geen weg terug naar Jets kast. `uit` is haar uitlogknop.
+export default function laurenPagina(el, app, { kijken = false, uit } = {}) {
+  const opnieuw = () => laurenPagina(el, app, { kijken, uit });
   const alle = laurenStukken(app);
   const past = alle.filter(i => !i.teKlein), klein = alle.filter(i => i.teKlein);
   if (!klein.length) filter.klein = false;
@@ -25,23 +27,44 @@ export default function laurenPagina(el, app) {
     .sort((a, b) => (b.besteld || '').localeCompare(a.besteld || ''));
 
   el.innerHTML = `
-    <p class="klein"><a href="#kast">← Kast</a></p>
+    ${kijken ? '' : '<p class="klein"><a href="#kast">← Kast</a></p>'}
     <div class="tab-kop"><div><h1>Lauren</h1><p class="sub">${past.length} ${past.length === 1 ? 'stuk' : 'stuks'}${klein.length ? ` · ${klein.length} te klein` : ''}</p></div>
-      <button class="knop" id="l-nieuw" type="button">＋ Stuk</button></div>
+      ${kijken ? '<button class="chip" id="l-uit" type="button">Uitloggen</button>' : '<button class="knop" id="l-nieuw" type="button">＋ Stuk</button>'}</div>
     ${soorten.length > 1 || klein.length ? `<div class="zoek">
       ${soorten.length > 1 ? chips('l-soort', [['', 'Alles'], ...soorten.map(s => [s, s])], filter.soort) : ''}
       ${klein.length ? `<div class="chips"><button type="button" class="chip${filter.klein ? ' aan' : ''}" id="l-klein">Te klein (${klein.length})</button></div>` : ''}
     </div>` : ''}
     <div class="raster" id="l-raster">${lijst.map(i => tegel({ ...i, kleur: [i.kleur] }, i.maat ? `<span class="label">${esc(i.maat)}</span>` : '')).join('')
-      || '<p class="leeg-melding" style="grid-column:1/-1">Hier komt de kleding van Lauren. Voeg een stuk toe met de knop bovenaan.</p>'}</div>`;
+      || '<p class="leeg-melding" style="grid-column:1/-1">Hier komt de kleding van Lauren.</p>'}</div>
+    ${kijken ? '' : toegangHtml(app)}`;
 
   $$('[data-chips="l-soort"] .chip', el).forEach(b => b.addEventListener('click', () => { filter.soort = b.dataset.w; opnieuw(); }));
   const k = $('#l-klein', el); if (k) k.addEventListener('click', () => { filter.klein = !filter.klein; opnieuw(); });
-  $('#l-nieuw', el).addEventListener('click', () => bewerk(app, null, opnieuw));
-  $('#l-raster', el).addEventListener('click', e => { const t = e.target.closest('[data-item]'); if (t) detail(app, t.dataset.item, opnieuw); });
+  if (kijken) $('#l-uit', el).addEventListener('click', uit);
+  else {
+    $('#l-nieuw', el).addEventListener('click', () => bewerk(app, null, opnieuw));
+    koppelToegang(el, app);
+  }
+  $('#l-raster', el).addEventListener('click', e => { const t = e.target.closest('[data-item]'); if (t) detail(app, t.dataset.item, opnieuw, kijken); });
 }
 
-function detail(app, id, klaar) {
+// Jet bepaalt met welk wachtwoord Lauren binnenkomt.
+function toegangHtml(app) {
+  const w = (app.staat().lauren || {}).wachtwoord || '';
+  return `<details class="kaart" style="margin-top:18px"><summary class="klein">Zo komt Lauren erin</summary>
+    <p class="klein" style="margin:8px 0">Lauren opent stijlstudio.app en vult dit wachtwoord in. Ze ziet dan alleen deze pagina, zonder prijzen. Ze kan foto's bij een stuk zetten, verder niets veranderen. Hoofdletters maken niet uit.</p>
+    <div class="rij"><input class="veld" id="l-ww" value="${esc(w)}" placeholder="nog geen wachtwoord" autocomplete="off" style="flex:1">
+      <button class="knop" id="l-ww-ok" type="button">Bewaren</button></div></details>`;
+}
+function koppelToegang(el, app) {
+  $('#l-ww-ok', el).addEventListener('click', () => {
+    const w = $('#l-ww', el).value.trim();
+    wijzig(app, l => { l.wachtwoord = w; });
+    melding(w ? 'Wachtwoord van Lauren bewaard' : 'Lauren kan er nu niet in');
+  });
+}
+
+function detail(app, id, klaar, kijken) {
   const i = laurenStukken(app).find(x => x.id === id);
   if (!i) return;
   const rij = (kop, w) => w ? `<dt>${kop}</dt><dd>${w}</dd>` : '';
@@ -56,11 +79,11 @@ function detail(app, id, klaar) {
       ${rij('Besteld', i.besteld && esc(datumNL(i.besteld)))}
       ${rij('Prijs', i.prijs ? esc(euro(i.prijs)) : '')}
     </dl>
-    <div class="rij" style="margin-top:16px">
+    ${kijken ? '' : `<div class="rij" style="margin-top:16px">
       <button class="knop" data-a="klein" type="button">${i.teKlein ? 'Past toch nog' : 'Te klein'}</button>
       <button class="knop licht" data-a="bewerk" type="button">Aanpassen</button>
       <button class="knop licht" data-a="weg" type="button">Verwijderen</button>
-    </div>`);
+    </div>`}`);
   b.addEventListener('click', e => {
     const a = e.target.closest('[data-a]'); if (!a) return;
     if (a.dataset.a === 'bewerk') { b.sluit(); bewerk(app, i, klaar); return; }
