@@ -24,6 +24,9 @@ const ok = (c, t, extra) => { console.log((c ? '✓ ' : '✗ ') + t + (!c && ext
     await p.click('#l-nieuw'); await p.waitForSelector('#l-naam');
     await p.fill('#l-naam', naam); await p.fill('#l-maat', maat); await p.selectOption('#l-soort', soort);
     await p.click('#l-ok'); await p.waitForTimeout(400);
+    // Je staat meteen bij de foto's van het nieuwe stuk.
+    ok(await p.isVisible('.blad [data-fsoort="eigen"] >> xpath=..'), naam + ": door naar de foto's");
+    await p.click('.blad-dicht'); await p.waitForTimeout(400);
   };
 
   await p.goto('http://127.0.0.1:8779/#kast');

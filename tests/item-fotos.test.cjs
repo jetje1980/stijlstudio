@@ -121,8 +121,7 @@ const JPG = Buffer.from('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP/////////////////////
     return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ secure_url: 'https://res.cloudinary.com/dhggari0g/image/upload/v1/lauren_x.jpg' }) }); });
   await p.click('.blad-dicht'); await p.waitForTimeout(400);
   await p.goto('http://127.0.0.1:8775/#kast/lauren'); await p.click('#l-nieuw');
-  await p.fill('#l-naam', 'Trui'); await p.click('#l-ok'); await p.waitForTimeout(500);
-  await p.click('#l-raster .tegel');
+  await p.fill('#l-naam', 'Trui'); await p.click('#l-ok'); await p.waitForSelector('.blad [data-fsoort]'); await p.waitForTimeout(400);
   for (const s of ['eigen', 'winkel', 'gedragen']) { await p.setInputFiles(`[data-fsoort="${s}"]`, bestand); await p.waitForTimeout(500); }
   const lf = await p.evaluate(() => JSON.parse(localStorage.getItem('stijlstudio-v2')).lauren.stukken[0].fotos);
   ok(lf.map(f => f.soort).join() === 'eigen,winkel,gedragen', "Lauren: de drie soorten foto's staan bij haar stuk", JSON.stringify(lf));

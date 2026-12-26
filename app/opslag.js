@@ -91,6 +91,9 @@ export const leeg = () => ({
 let staat = leeg();
 let luisteraars = [];
 let wachtrij = null;
+let openstaand = false;   // hier staat iets dat nog niet online is
+let laadFout = false;     // ophalen lukte niet: eerst opnieuw kijken, dan pas sturen
+let bezig = false, laatstGekeken = 0;
 export let syncStatus = 'alleen op dit toestel';
 // Wanneer de opslag voor het laatst iets van jou kreeg, en hoe groot dat was.
 // Puur om te kunnen laten zien wat er staat voordat je iets overschrijft.
@@ -100,6 +103,7 @@ export const lees = () => staat;
 export function bij(fn) {
   fn(staat);
   staat.bijgewerkt = Date.now();
+  openstaand = true;
   try { localStorage.setItem(SLEUTEL, JSON.stringify(staat)); } catch (e) { console.warn('opslaan lukte niet', e); }
   clearTimeout(wachtrij);
   wachtrij = setTimeout(stuurNaarSupabase, 1500);
@@ -139,9 +143,11 @@ export async function laad() {
     syncStatus = link && link.fout ? link.fout : 'alleen op dit toestel — nog niet ingelogd';
     return staat;
   }
+  laadFout = false;
   try {
     const d = (await viaLogin('lees')) || (await poort('lees'));
     const ver = d.value && JSON.parse(d.value);
+    laatstGekeken = Date.now();
     opslagKant = { tel: telStaat(ver), staat: ver };
     const hierVeranderd = !basis || !gelijk(staat, basis);
     if (ver && basis && hierVeranderd && !gelijk(ver, basis)) {
@@ -189,7 +195,7 @@ export async function laad() {
       mogenDuwen = false;
       syncStatus = 'twee versies — kies bij Stijl welke kant leidt';
     }
-  } catch (e) { syncStatus = 'sync: ' + e.message; }
+  } catch (e) { laadFout = true; syncStatus = nietOnline(e); }
   return staat;
 }
 
@@ -200,14 +206,52 @@ let mogenDuwen = false;
 export const magAutomatischSyncen = () => mogenDuwen;
 export function laatSyncenToe() { mogenDuwen = true; }
 
+const nietOnline = e => `nog niet online bewaard (${e.message})`;
+
+// Alles hoort online te staan, niet alleen op dit toestel. Lukt sturen niet
+// (geen bereik), dan proberen we het vanzelf opnieuw: na een halve minuut, als
+// er weer internet is, en als je de app wegklapt of weer opent. Bij het openen
+// halen we ook op wat er op een ander toestel bij kwam.
+async function bijwerken() {
+  if (!ingelogd() && !wachtwoord()) return;
+  if (laadFout) {
+    await laad();
+    if (laadFout) return;
+    samengevoegdLuisteraars.forEach(l => l(staat));
+  }
+  if (openstaand) return stuurNaarSupabase();
+  if (!mogenDuwen || !basis || bezig || Date.now() - laatstGekeken < 30000) return;
+  try {
+    const d = (await viaLogin('lees')) || (await poort('lees'));
+    laatstGekeken = Date.now();
+    if (openstaand || bezig) return;   // intussen iets veranderd: dat voegt zelf samen
+    const ver = d.value && JSON.parse(d.value);
+    if (!ver || gelijk(ver, basis)) return;
+    staat = { ...leeg(), ...ver };
+    bewaarLokaal();
+    zetBasis(ver);
+    syncStatus = 'gesynchroniseerd';
+    samengevoegdLuisteraars.forEach(l => l(staat));
+  } catch (e) { /* niets kwijt: hier was niets veranderd */ }
+}
+window.addEventListener('online', bijwerken);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') bijwerken();
+  else if (openstaand && !laadFout) { clearTimeout(wachtrij); stuurNaarSupabase(); }
+});
+
 async function stuurNaarSupabase() {
   if (!ingelogd() && !wachtwoord()) return;
+  if (laadFout) { await bijwerken(); if (laadFout) { opnieuwProberen(); luisteraars.forEach(l => l(staat)); } return; }
+  // Eén tegelijk; wat er intussen bij komt, gaat er direct achteraan.
+  if (bezig) { clearTimeout(wachtrij); wachtrij = setTimeout(stuurNaarSupabase, 500); return; }
   if (!mogenDuwen) {
     syncStatus = 'nog niet gekoppeld — kies eerst welke kant leidt';
     luisteraars.forEach(l => l(staat));
     return;
   }
   try {
+    bezig = true;
     // Eerst kijken wat er nu online staat. Veranderde daar iets sinds dit
     // toestel het laatst keek (je laptop, je stylist), dan voegen we dat
     // samen. Zonder deze stap overschreef je telefoon het gewoon.
@@ -222,13 +266,19 @@ async function stuurNaarSupabase() {
       }
     }
     const online = { value: JSON.stringify(staat) };
+    openstaand = false;
     if (!(await viaLogin('schrijf', online))) await poort('schrijf', online);
-    zetBasis(staat);
+    // De basis is wat er verstuurd is, niet wat er nu staat: tikte je tijdens
+    // het versturen iets aan, dan zou dat anders als "al online" tellen.
+    zetBasis(JSON.parse(online.value));
+    laatstGekeken = Date.now();
     syncStatus = samen ? 'samengevoegd' : 'gesynchroniseerd';
     if (samen) samengevoegdLuisteraars.forEach(l => l(staat));
-  } catch (e) { syncStatus = 'sync: ' + e.message; }
+  } catch (e) { openstaand = true; syncStatus = nietOnline(e); opnieuwProberen(); }
+  bezig = false;
   luisteraars.forEach(l => l(staat));
 }
+function opnieuwProberen() { clearTimeout(wachtrij); wachtrij = setTimeout(stuurNaarSupabase, 30000); }
 // Kwam er bij het opslaan iets van elders bij? Dan mag het scherm opnieuw.
 const samengevoegdLuisteraars = [];
 export const naSamenvoegen = fn => samengevoegdLuisteraars.push(fn);
@@ -281,7 +331,7 @@ export async function probeerSync() {
 export async function duwNaarOpslag() {
   const online = { value: JSON.stringify(staat) };
   if (!(await viaLogin('schrijf', online))) await poort('schrijf', online);
-  zetBasis(staat);
+  zetBasis(JSON.parse(online.value));
   syncStatus = 'gesynchroniseerd';
   opslagKant = { tel: telStaat(staat), staat: staat };
   luisteraars.forEach(l => l(staat));

@@ -21,6 +21,7 @@ const SITE = 'http://stijl.test:8787/';
   const b = await chromium.launch({ args: ['--host-resolver-rules=MAP stijl.test 127.0.0.1'] });
   let laurenWw = 'geheim-l', online = true, bewaarLukt = true;
   const bewaard = [];
+  const opServer = [{ id: 'lauren-1', naam: 'Roze trui', maat: '152', soort: 'trui', kleur: 'roze', foto: 'https://res.cloudinary.com/x/image/upload/v1/a.jpg' }];
   const toestel = async () => {
     const c = await b.newContext({ viewport: { width: 390, height: 844 } });
     const p = await c.newPage();
@@ -32,9 +33,10 @@ const SITE = 'http://stijl.test:8787/';
       if (!online) return r.abort();
       if (r.request().method() === 'OPTIONS') return json(r, {});
       const v = JSON.parse(r.request().postData());
-      if (v.actie === 'fotos') { bewaard.push(v); return bewaarLukt ? json(r, { ok: true }) : json(r, { fout: 'x' }, 502); }
+      if (v.actie && bewaarLukt) { if (v.actie === 'stuk') opServer.push(v.stuk); else (opServer.find(x => x.id === v.id) || {}).fotos = v.fotos; }
+      if (v.actie) { bewaard.push(v); return bewaarLukt ? json(r, { ok: true }) : json(r, { fout: 'x' }, 502); }
       return v.wachtwoord === laurenWw
-        ? json(r, { stukken: [{ id: 'lauren-1', naam: 'Roze trui', maat: '152', soort: 'trui', kleur: 'roze', foto: 'https://res.cloudinary.com/x/image/upload/v1/a.jpg' }] })
+        ? json(r, { stukken: opServer })
         : json(r, { fout: 'Dat wachtwoord klopt niet.' }, 401);
     });
     await p.route(/functions\/v1\/griette-prive/, r => {
@@ -60,7 +62,8 @@ const SITE = 'http://stijl.test:8787/';
   ok(/Roze trui/.test(await p.textContent('#l-raster')), 'Lauren ziet haar stukken');
   ok(/a\.jpg/.test(await p.$eval('#l-raster img', x => x.src)), 'met foto');
   ok(!(await p.isVisible('.tabs')) && await p.$('main a[href="#kast"]') === null, 'zonder weg naar de rest');
-  ok(await p.$('#l-nieuw') === null && await p.$('#l-ww') === null, 'en zonder iets te kunnen veranderen');
+  ok(await p.$('#l-ww') === null, 'en zonder het wachtwoord te kunnen veranderen');
+  ok(/＋ foto/.test(await p.textContent('#l-raster .tegel')) && await p.isVisible('#l-nieuw'), "op de pagina zelf staat dat ze foto's en stukken kan toevoegen");
   await p.click('#l-raster .tegel'); await p.waitForSelector('.blad h2');
   ok(await p.$('.blad [data-a]') === null, 'ook niet in het stuk zelf');
   // Wel haar foto's: via de knop, met een nagebootste Cloudinary.
@@ -70,7 +73,24 @@ const SITE = 'http://stijl.test:8787/';
   await p.waitForFunction(() => document.querySelectorAll('.extra-fotos figure').length === 3, null, { timeout: 8000 }).catch(() => {});
   const laatst = bewaard[bewaard.length - 1] || { fotos: [] };
   ok(laatst.id === 'lauren-1' && laatst.fotos.length === 2 && laatst.fotos.every(f => f.soort === 'gedragen'), "maar ze kan er zelf spiegelselfies bij zetten", JSON.stringify(bewaard));
+  await p.click('.blad-dicht'); await p.waitForTimeout(400);
+  // Een nieuw stuk, en dat staat ook op een ander toestel.
   bewaard.length = 0;
+  await p.click('#l-nieuw'); await p.fill('#l-naam', 'Blauwe jas'); await p.selectOption('#l-soort', 'jas');
+  await p.setInputFiles('#l-foto', jpg); await p.waitForFunction(() => /klaar/.test(document.querySelector('#l-st').textContent));
+  await p.click('#l-ok'); await p.waitForSelector('.blad [data-fsoort]'); await p.waitForTimeout(400);
+  ok(bewaard.length === 1 && bewaard[0].actie === 'stuk' && bewaard[0].stuk.naam === 'Blauwe jas', 'een nieuw stuk gaat naar de server', JSON.stringify(bewaard));
+  const q = await toestel();
+  await q.goto(SITE); await q.waitForSelector('#slot-ww'); await erin(q, 'geheim-l'); await q.waitForSelector('#l-raster .tegel');
+  ok(/Blauwe jas/.test(await q.textContent('#l-raster')), 'en staat ook op haar andere toestel');
+  await q.click('#l-raster .tegel:has-text("Roze trui")'); await q.waitForSelector('.extra-fotos figure');
+  ok((await q.$$('.extra-fotos figure')).length === 3, "net als de foto's die ze toevoegde");
+  await q.context().close();
+  await p.click('.blad-dicht'); await p.waitForTimeout(400);
+  bewaarLukt = false;
+  await p.click('#l-nieuw'); await p.fill('#l-naam', 'Mislukt'); await p.click('#l-ok'); await p.waitForTimeout(500);
+  ok(!/Mislukt/.test(await p.textContent('#l-raster')), 'lukt bewaren niet, dan staat het stuk er ook niet');
+  bewaarLukt = true; bewaard.length = 0;
   for (const h of ['#kast', '#outfits', '#stijl', '#vandaag']) {
     await p.goto(SITE + '?h=' + h.slice(1) + h); await p.waitForSelector('#l-raster .tegel');
     ok(await p.$eval('h1', x => x.textContent) === 'Lauren' && !(await p.isVisible('.tabs')), h + ' brengt haar ook op haar eigen pagina');
