@@ -71,6 +71,7 @@ export const leeg = () => ({
   weg: [],            // verwijderde stukken
   beslissen: [],      // stukken waarvan je nog kiest: kast, Vinted of weg
   vinted: [],         // {id, sinds, album}: te verkopen; staan ook in weg
+  verkocht: [],       // {id, datum}: al verkocht; staan ook in weg
   outfits: null,      // null = nog niet overgenomen uit data/outfits.json
   mappen: null,
   gedragen: {},       // datum → [ids]
@@ -115,7 +116,7 @@ function gelijkeAfkomst(hier, daar) {
   const ids = (lijst, veld) => new Set((lijst || []).map(x => (x && x[veld]) || x));
   const onbekend = (a, b) => [...a].some(x => !b.has(x));
   if (onbekend(new Set(Object.keys(daar.items || {})), new Set(Object.keys(hier.items || {})))) return false;
-  for (const veld of ['nieuw', 'tassen', 'inspo', 'kennis', 'gekocht', 'vinted']) {
+  for (const veld of ['nieuw', 'tassen', 'inspo', 'kennis', 'gekocht', 'vinted', 'verkocht']) {
     if (onbekend(ids(daar[veld], 'id'), ids(hier[veld], 'id'))) return false;
   }
   // Beslist op dit toestel? Dan staat het stuk nu in nieuw.

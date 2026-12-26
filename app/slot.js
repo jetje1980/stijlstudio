@@ -32,6 +32,7 @@ async function haalLauren(w) {
 // Lukt dat niet, dan staat ook haar scherm weer zoals het was.
 export function laurenApp(stukken, w, opnieuw) {
   const staat = { lauren: { stukken } };
+  let rij = Promise.resolve();   // één voor één, anders kan een oude lijst een nieuwere overschrijven
   return {
     staat: () => staat,
     bij(fn) {
@@ -41,7 +42,7 @@ export function laurenApp(stukken, w, opnieuw) {
       for (const s of staat.lauren.stukken) {
         const was = oud.get(s.id), wordt = JSON.stringify(s.fotos || []);
         if (was === undefined || was === wordt) continue;
-        vraagLauren({ wachtwoord: w, actie: 'fotos', id: s.id, fotos: s.fotos || [] })
+        rij = rij.then(() => vraagLauren({ wachtwoord: w, actie: 'fotos', id: s.id, fotos: JSON.parse(wordt) }))
           .then(r => { if (!r.ok) throw new Error('gaf ' + r.status); })
           .catch(() => {
             // Intussen al iets anders gewijzigd? Dan niet terugdraaien.
@@ -81,7 +82,8 @@ function vraag(el, melding = '') {
     <button class="knop vol" id="slot-ok" type="submit">Naar binnen</button>
     <p class="klein" id="slot-st" role="status"></p>
     <details><summary class="klein">Jet, wachtwoord kwijt?</summary>
-      <p class="klein">Zet een nieuw wachtwoord in Supabase bij <a href="https://supabase.com/dashboard/project/osuqtfsxmquwqsbgzlqn/functions/secrets" target="_blank" rel="noopener">Edge Functions › Secrets</a>,
+      <p class="klein">Op een toestel waar de app nog open gaat, zie je het bij Stijl › Kennis › Jouw wachtwoord.</p>
+      <p class="klein">Heb je dat niet? Zet dan een nieuw wachtwoord in Supabase bij <a href="https://supabase.com/dashboard/project/osuqtfsxmquwqsbgzlqn/functions/secrets" target="_blank" rel="noopener">Edge Functions › Secrets</a>,
       bij <code>GRIETTE_PRIVE_WACHTWOORD</code>. Je raakt er niets mee kwijt.</p></details>
   </form>`;
   const st = $('#slot-st', el), knop = $('#slot-ok', el);

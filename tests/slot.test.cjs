@@ -63,6 +63,14 @@ const SITE = 'http://stijl.test:8787/';
   ok(await p.$('#l-nieuw') === null && await p.$('#l-ww') === null, 'en zonder iets te kunnen veranderen');
   await p.click('#l-raster .tegel'); await p.waitForSelector('.blad h2');
   ok(await p.$('.blad [data-a]') === null, 'ook niet in het stuk zelf');
+  // Wel haar foto's: via de knop, met een nagebootste Cloudinary.
+  await p.route(/api\.cloudinary\.com/, r => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ secure_url: 'https://res.cloudinary.com/dhggari0g/image/upload/v1/s.jpg' }) }));
+  const jpg = { name: 's.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=', 'base64') };
+  await p.setInputFiles('.blad [data-fsoort="gedragen"]', [jpg, jpg]);
+  await p.waitForFunction(() => document.querySelectorAll('.extra-fotos figure').length === 3, null, { timeout: 8000 }).catch(() => {});
+  const laatst = bewaard[bewaard.length - 1] || { fotos: [] };
+  ok(laatst.id === 'lauren-1' && laatst.fotos.length === 2 && laatst.fotos.every(f => f.soort === 'gedragen'), "maar ze kan er zelf spiegelselfies bij zetten", JSON.stringify(bewaard));
+  bewaard.length = 0;
   for (const h of ['#kast', '#outfits', '#stijl', '#vandaag']) {
     await p.goto(SITE + '?h=' + h.slice(1) + h); await p.waitForSelector('#l-raster .tegel');
     ok(await p.$eval('h1', x => x.textContent) === 'Lauren' && !(await p.isVisible('.tabs')), h + ' brengt haar ook op haar eigen pagina');
@@ -96,6 +104,12 @@ const SITE = 'http://stijl.test:8787/';
   ok(await p.isVisible('.tabs'), 'Jet komt met haar eigen wachtwoord in de hele app');
   await p.reload(); await p.waitForSelector('#vandaag .stuk');
   ok(await p.$('#slot-ww') === null, 'en hoeft het maar één keer in te vullen');
+  await p.goto(SITE + '?k=1#stijl/kennis'); await p.waitForSelector('#ww-toon');
+  ok(!(await p.textContent('#scherm')).includes('geheim-jet'), 'haar wachtwoord staat niet zomaar in beeld');
+  await p.click('#ww-toon');
+  ok(await p.textContent('#ww-zicht') === 'geheim-jet', 'maar ze kan het wel opvragen');
+  await p.click('#ww-toon');
+  ok(!(await p.textContent('#scherm')).includes('geheim-jet'), 'en weer verbergen');
   await p.click('.tabs a[data-tab="kast"]'); await p.click('a[href="#kast/lauren"]');
   await p.click('summary:has-text("Zo komt Lauren erin")'); await p.fill('#l-ww', 'zeester'); await p.click('#l-ww-ok');
   ok(await p.evaluate(() => JSON.parse(localStorage.getItem('stijlstudio-v2')).lauren.wachtwoord) === 'zeester', 'Jet kan Laurens wachtwoord veranderen');

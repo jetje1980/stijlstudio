@@ -1,13 +1,14 @@
 // Kast: alles wat je hebt, snel gefilterd. Per stuk: labels, hoe vaak je het
 // droeg, en meteen een outfit eromheen.
 import { info } from '../kleur.js';
-import { esc, $, $$, tegel, stip, foto, blad, melding, datum, chips, verklein, upload } from '../ui.js';
+import { esc, $, $$, tegel, stip, foto, blad, melding, datum, chips, verklein, upload, extraFotos } from '../ui.js';
 import { formulier, koppel, leesFormulier } from '../labels.js';
 import { labelsVoorFoto } from '../ai.js';
 import { syncStatus } from '../opslag.js';
 import { broekenBij, schoenenBij } from '../broek-schoen.js';
 import laurenPagina from './lauren.js';
 import verkleedPagina, { naarVerkleedkast, detail as verkleedDetail } from './verkleed.js';
+import { kastFotoVak } from './fotos.js';
 import beslissenPagina, { teBeslissen, verplaats } from './beslissen.js';
 
 const ROLLEN = [['', 'Alles'], ['boven', 'Boven'], ['onder', 'Onder'], ['heel', 'Jurk & set'], ['laag', 'Laagjes'], ['jas', 'Jassen'], ['schoen', 'Schoenen'], ['tas', 'Tassen'], ['accessoire', 'Accessoires']];
@@ -66,70 +67,6 @@ export default function kastTab(el, app, [sub]) {
 }
 
 // ── Eén stuk ────────────────────────────────────────────────────────────────
-// ── MEER FOTO'S BIJ EEN STUK ─────────────────────────────────────────────────
-// "ook kon ik eerder nog meer foto's bij items toevoegen van bijv voorbeeld
-//  hoe het is gestyled"
-//
-// Dat kon in de oude app en is bij de herbouw weggevallen. Eén productfoto
-// zegt wat iets is, niet hoe het valt of hoe jij het draagt. Het soort staat
-// erbij, want daar heeft de stylist meer aan dan aan nóg een plaatje. De
-// hoofdfoto blijft één vaste foto: die staat overal als miniatuur en moet
-// voorspelbaar blijven.
-export const FOTO_SOORTEN = [
-  ['gestyled', 'zo gestyled'],
-  ['gedragen', 'zoals ik het draag'],
-  ['detail', 'detail'],
-  ['plat', 'plat gelegd'],
-];
-const soortLabel = s => (FOTO_SOORTEN.find(([k]) => k === s) || [, 'extra'])[1];
-export const extraFotos = i => (i && Array.isArray(i.fotos) ? i.fotos.filter(f => f && f.url) : []);
-
-function extraFotosHtml(i) {
-  const f = extraFotos(i);
-  return `<div class="extra-fotos">
-    ${f.map((x, n) => `<figure><img src="${esc(foto(x.url, 300))}" alt="" loading="lazy">
-      <figcaption>${esc(soortLabel(x.soort))}</figcaption>
-      <button class="chip" data-fweg="${n}" type="button" aria-label="Deze foto weghalen">×</button></figure>`).join('')}
-    <label class="extra-toe">＋ Foto erbij<input type="file" accept="image/*" multiple id="extra-in" hidden></label>
-  </div>
-  <div class="rij wrap" id="extra-soort" style="margin-top:6px">
-    ${FOTO_SOORTEN.map(([k, l], n) => `<button class="chip${n === 0 ? ' aan' : ''}" data-fsoort="${esc(k)}" type="button">${esc(l)}</button>`).join('')}
-  </div>
-  <p class="klein" id="extra-st" style="margin:4px 0 0">${f.length ? f.length + ' extra foto' + (f.length === 1 ? '' : "'s") + ' bij dit stuk.' : 'Kies eerst wat voor foto het is, dan voeg je hem toe.'}</p>`;
-}
-
-function regelExtraFotos(b, app, id, opnieuw) {
-  let soort = FOTO_SOORTEN[0][0];
-  const st = $('#extra-st', b);
-  $$('[data-fsoort]', b).forEach(c => c.addEventListener('click', () => {
-    soort = c.dataset.fsoort;
-    $$('[data-fsoort]', b).forEach(d => d.classList.toggle('aan', d === c));
-  }));
-  $$('[data-fweg]', b).forEach(c => c.addEventListener('click', () => {
-    const n = +c.dataset.fweg;
-    app.bij(s => { const o = (s.items[id] ||= {}); o.fotos = extraFotos({ fotos: o.fotos }).filter((_, k) => k !== n); });
-    opnieuw();
-  }));
-  const in_ = $('#extra-in', b);
-  if (!in_) return;
-  in_.addEventListener('change', async e => {
-    const files = [...e.target.files];
-    for (const [n, f] of files.entries()) {
-      if (st) st.textContent = `Foto ${n + 1} van ${files.length} uploaden…`;
-      try {
-        const fid = 'f-' + Date.now().toString(36) + n;
-        const url = await upload(await verklein(f, 1400), 'griette-item-extra', `${id}_${fid}`);
-        app.bij(s => { const o = (s.items[id] ||= {}); (o.fotos ||= []).push({ id: fid, url, soort }); });
-      } catch (err) {
-        // Niet stil mislukken: anders denk je dat de foto erbij staat.
-        if (st) st.textContent = 'Uploaden lukte niet: ' + err.message + ' De foto is niet toegevoegd.';
-        return;
-      }
-    }
-    opnieuw();
-  });
-}
-
 // ── WELKE BROEKEN BIJ DEZE SCHOEN, EN OMGEKEERD ──────────────────────────────
 // "bij mijn New Balance sneakers welke broeken daarbij kunnen. Bij mijn Adidas
 //  en bij mijn Puma sneakers. Daarvan wil ik ook precies weten welke jeans wel
@@ -187,9 +124,9 @@ export function detail(app, id, klaar) {
   // een set (joggingpak, co-ord): twee stukken die bij elkaar horen
   const maatje = i.set ? app.kast().find(x => x.set === i.set && x.id !== id) : null;
   const b = blad(`
-    ${i.foto ? `<img class="groot-foto" src="${esc(foto(i.foto, 900))}" alt="">` : ''}
+    <img class="groot-foto" alt="" hidden>
     <h2>${esc(i.naam)}</h2>
-    ${extraFotosHtml(i)}
+    <div id="foto-vak"></div>
     <dl class="labels">
       <dt>Kleur</dt><dd>${i.kleur.map(k => stip(k) + ' ' + esc(k)).join(' &nbsp; ') || '—'}</dd>
       <dt>Soort</dt><dd>${esc([i.soort, i.snit, i.snit ? '' : i.pasvorm, TAILLE[i.taille], i.lengte].filter(Boolean).join(' · '))}</dd>
@@ -200,6 +137,7 @@ export function detail(app, id, klaar) {
     </dl>
     <div class="rij" style="margin-top:12px">
       <button class="knop licht" data-a="vinted" type="button">Naar Vinted</button>
+      <button class="knop licht" data-a="verkocht" type="button">Al verkocht</button>
       <button class="knop licht" data-a="weg" type="button">Weg</button>
     </div>
     ${rapportZegt.length ? `<h3>Je rapport zegt</h3><ul class="tips">${rapportZegt.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
@@ -216,9 +154,7 @@ export function detail(app, id, klaar) {
       ? '<button class="knop licht" data-a="set-los" type="button">Set losmaken</button>'
       : '<button class="knop licht" data-a="set" type="button">Maak een set met…</button>'}</div>` : ''}`, { opSluiten: klaar });
 
-  // Opnieuw tekenen is: dit venster sluiten en hetzelfde venster opnieuw
-  // openen. Zonder het sluiten stapelen ze op elkaar en tik je op het oude.
-  regelExtraFotos(b, app, id, () => { b.sluit(); detail(app, id, klaar); });
+  kastFotoVak(app, id, b);
 
   b.addEventListener('click', e => {
     const a = e.target.closest('[data-a]'); if (!a) return;
@@ -249,11 +185,11 @@ export function detail(app, id, klaar) {
       app.bij(s => { for (const x of [id, maatje.id]) s.items[x] = { ...(s.items[x] || {}), set: null }; });
       b.sluit(); melding('Set losgemaakt');
     }
-    if (a.dataset.a === 'weg' || a.dataset.a === 'vinted') {
+    if (['vinted', 'verkocht', 'weg'].includes(a.dataset.a)) {
       const n = inOutfits.length;
-      if (!confirm(`${i.naam} ${a.dataset.a === 'weg' ? 'uit je kast halen' : 'naar Vinted'}?${n ? ` Het zit in ${n} outfit${n === 1 ? '' : 's'}.` : ''} Terugzetten kan altijd bij Beslissen.`)) return;
+      if (!confirm(`${i.naam} ${{ vinted: 'naar Vinted', verkocht: 'is al verkocht', weg: 'uit je kast halen' }[a.dataset.a]}?${n ? ` Het zit in ${n} outfit${n === 1 ? '' : 's'}.` : ''} Terugzetten kan altijd bij Beslissen.`)) return;
       verplaats(app, id, a.dataset.a);
-      b.sluit(); melding(a.dataset.a === 'weg' ? 'Staat bij Weg' : 'Staat bij Vinted');
+      b.sluit(); melding({ vinted: 'Staat bij Vinted', verkocht: 'Staat bij Verkocht', weg: 'Staat bij Weg' }[a.dataset.a]);
     }
   });
 }

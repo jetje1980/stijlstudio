@@ -6,7 +6,7 @@ const typen = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 const server = http.createServer((q, r) => {
   const f = path.join(root, decodeURIComponent(q.url.split('?')[0]).replace(/\/$/, '/index.html'));
   fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end(); } else { r.writeHead(200, { 'content-type': typen[path.extname(f)] || 'application/octet-stream' }); r.end(d); } });
-}).listen(8783, '127.0.0.1');
+}).listen(8797, '127.0.0.1');
 const { chromium } = require('playwright');
 let fout = 0;
 const ok = (c, t, extra) => { console.log((c ? '✓ ' : '✗ ') + t + (!c && extra ? '  → ' + extra : '')); if (!c) fout++; };
@@ -17,7 +17,7 @@ const ok = (c, t, extra) => { console.log((c ? '✓ ' : '✗ ') + t + (!c && ext
   const errs = []; p.on('pageerror', e => errs.push(e.message));
   p.on('dialog', d => d.accept());
   await p.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
-  const url = 'http://127.0.0.1:8783/';
+  const url = 'http://127.0.0.1:8797/';
   const ids = plek => p.$$eval(plek + ' .tegel', x => x.map(y => y.dataset.item));
   const dicht = () => p.waitForSelector('.blad-achter', { state: 'detached' });
 

@@ -3,8 +3,9 @@
 // data/kast.json), maar app.kast() laat het weg: het komt dus nooit in
 // voorstellen, tassen of tellingen. Feestlooks die je bewaarde, vinden het nog
 // wel, via app.metVerkleed().
-import { esc, $, tegel, stip, foto, blad, melding, verklein, upload } from '../ui.js';
+import { esc, $, tegel, stip, blad, melding, verklein, upload } from '../ui.js';
 import { formulier, koppel, leesFormulier } from '../labels.js';
+import { kastFotoVak } from './fotos.js';
 import { verplaats } from './beslissen.js';
 
 const zet = (app, id, velden) => app.bij(s => { s.items[id] = { ...(s.items[id] || {}), ...velden }; });
@@ -29,8 +30,9 @@ export function detail(app, id, klaar = () => {}) {
   const looks = app.outfits().filter(o => o.items.includes(id));
   const rij = (kop, w) => w ? `<dt>${kop}</dt><dd>${w}</dd>` : '';
   const b = blad(`
-    ${i.foto ? `<img class="groot-foto" src="${esc(foto(i.foto, 900))}" alt="">` : ''}
+    <img class="groot-foto" alt="" hidden>
     <h2>${esc(i.naam)}</h2>
+    <div id="foto-vak"></div>
     ${i.beschrijving ? `<p class="klein">${esc(i.beschrijving)}</p>` : ''}
     <dl class="labels">
       ${rij('Maat', esc(i.maat))}
@@ -44,7 +46,8 @@ export function detail(app, id, klaar = () => {}) {
     <div class="rij" style="margin-top:8px">
       <button class="knop licht" data-a="vinted" type="button">Naar Vinted</button>
       <button class="knop licht" data-a="weg" type="button">Weg</button>
-    </div>`);
+    </div>`, { opSluiten: klaar });
+  kastFotoVak(app, id, b);
   b.addEventListener('click', e => {
     const a = e.target.closest('[data-a]'); if (!a) return;
     const w = a.dataset.a;

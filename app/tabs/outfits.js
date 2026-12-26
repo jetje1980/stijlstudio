@@ -4,11 +4,12 @@
 import { planKaart, koppelPlan, planBlad, komendePlannen, heeftPlan, overHoeveel } from './plan.js';
 import { stelVoor, alternatieven, maakOutfit, slotVan, andereKleur, voegStukToe, beoordeel, SFEREN, WENSEN, weerKlasse, geschatteTemp, outfitPastBijWeer } from '../engine.js';
 import { METHODEN, info } from '../kleur.js';
-import { esc, $, $$, collage, foto, blad, melding, chips, stip, tegel, verklein } from '../ui.js';
+import { esc, $, $$, collage, foto, blad, melding, chips, stip, tegel, verklein, extraFotos } from '../ui.js';
 import { tekenKaart, deelOfBewaar } from '../kaart.js';
 import { vertelOver, spiegelcheck, FOTO_CENT } from '../ai.js';
 import { huidigeSmaak } from './inspo.js';
-import { detail as itemDetail, extraFotos, FOTO_SOORTEN } from './kast.js';
+import { detail as itemDetail } from './kast.js';
+import { soortLabel } from './fotos.js';
 
 const MANIEREN = ['tonsurton', 'mono', 'accent', 'analoog', 'split', 'colorblock', 'neutraal'];
 const KLEURKEUZE = ['donkerblauw', 'lichtblauw', 'bruin', 'camel', 'zwart', 'ecru', 'groen', 'olijf/khaki', 'rood', 'roze', 'paars', 'geel', 'oranje', 'turquoise'];
@@ -778,7 +779,6 @@ function spiegel(app) {
 // stiksel helpt hier niet. Hoogstens drie, want elke foto kost geld.
 const NUTTIG = ['gestyled', 'gedragen'];
 const MAX_FOTOS = 3;
-const soortWoord = s => (FOTO_SOORTEN.find(([k]) => k === s) || [, s])[1];
 
 export function stylingFotosVoor(app, o) {
   const instel = app.staat().instel || {};
@@ -787,7 +787,7 @@ export function stylingFotosVoor(app, o) {
   for (const i of o.items) {
     for (const f of extraFotos(i)) {
       if (!NUTTIG.includes(f.soort)) continue;
-      uit.push({ url: f.url, naam: i.naam, wat: soortWoord(f.soort) });
+      uit.push({ url: f.url, naam: i.naam, wat: soortLabel(f.soort) });
     }
   }
   return uit.slice(0, MAX_FOTOS);
