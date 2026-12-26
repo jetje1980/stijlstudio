@@ -31,10 +31,10 @@ function hoekKleur(im) {
     return `rgb(${d[0]},${d[1]},${d[2]})`;
   } catch { return KLEUR.kaart; }
 }
-function vul(ctx, im, x, y, w, h, item) {
+function vul(ctx, im, x, y, w, h, item, helemaal = HEEL.includes(item.rol)) {
   ctx.save();
   ctx.beginPath(); ctx.roundRect(x, y, w, h, 22); ctx.clip();
-  const heel = im && HEEL.includes(item.rol);
+  const heel = im && helemaal;
   ctx.fillStyle = !im ? hex(item.kleur[0]) : heel ? hoekKleur(im) : KLEUR.kaart;
   ctx.fillRect(x, y, w, h);
   if (im) {
@@ -109,7 +109,7 @@ export async function tekenKaart({ titel, ondertitel, items, notitie, mij }) {
     ctx.restore();
     const al = lijf.concat(rest), kol = al.length > 3 ? 2 : 1, rijen = Math.ceil(al.length / kol);
     const w = (x - gat - M - gat * (kol - 1)) / kol, h = (hoogte - gat * (rijen - 1)) / rijen;
-    al.forEach((it, n) => vul(ctx, van(it), M + (n % kol) * (w + gat), top + Math.floor(n / kol) * (h + gat), w, h, it));
+    al.forEach((it, n) => vul(ctx, van(it), M + (n % kol) * (w + gat), top + Math.floor(n / kol) * (h + gat), w, h, it, true));
   // links: boven groter dan onder; een jurk alleen
   } else if (lijf.length === 2) {
     const h1 = Math.round((hoogte - gat) * 0.54);

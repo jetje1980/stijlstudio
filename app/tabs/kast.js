@@ -9,6 +9,7 @@ import { broekenBij, schoenenBij } from '../broek-schoen.js';
 import laurenPagina from './lauren.js';
 import verkleedPagina, { naarVerkleedkast, detail as verkleedDetail } from './verkleed.js';
 import { kastFotoVak } from './fotos.js';
+import { dag, draag } from './dragen.js';
 import beslissenPagina, { teBeslissen, verplaats } from './beslissen.js';
 
 const ROLLEN = [['', 'Alles'], ['boven', 'Boven'], ['onder', 'Onder'], ['heel', 'Jurk & set'], ['laag', 'Laagjes'], ['jas', 'Jassen'], ['schoen', 'Schoenen'], ['tas', 'Tassen'], ['accessoire', 'Accessoires']];
@@ -161,9 +162,7 @@ export function detail(app, id, klaar) {
     const a = e.target.closest('[data-a]'); if (!a) return;
     if (a.dataset.a === 'maak') { b.sluit(); app.ga('#outfits/maak/' + encodeURIComponent(id)); }
     if (a.dataset.a === 'vandaag') {
-      const d = new Date().toISOString().slice(0, 10);
-      app.bij(s => { const l = (s.gedragen[d] ||= []); if (!l.includes(id)) l.push(id); });
-      melding('Bijgehouden: vandaag gedragen');
+      draag(app, [id]);
     }
     if (a.dataset.a === 'binnen') {
       app.bij(s => { s.items[id] = { ...(s.items[id] || {}), naam: zonderOnderweg(i.naam) }; });
@@ -325,7 +324,7 @@ function inzicht(el, app) {
   const kast = app.kast();
   const log = app.draaglog();
   const kleding = kast.filter(i => ['boven', 'onder', 'heel', 'laag', 'jas', 'schoen', 'tas'].includes(i.rol));
-  const vandaag = new Date().toISOString().slice(0, 10);
+  const vandaag = dag();
   const dagen = d => Math.round((new Date(vandaag) - new Date(d)) / 864e5);
   const vaak = kleding.filter(i => log[i.id]).sort((a, b) => log[b.id].length - log[a.id].length).slice(0, 8);
   const lang = kleding.filter(i => log[i.id] && dagen(log[i.id][0]) > 60).sort((a, b) => log[a.id][0].localeCompare(log[b.id][0])).slice(0, 8);
