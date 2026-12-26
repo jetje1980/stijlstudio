@@ -7,7 +7,32 @@ import { kleurNamen } from '../kleur.js';
 import { syncStatus } from '../opslag.js';
 
 export const SOORTEN = ['trui', 'top', 'broek', 'jeans', 'rok', 'jurk', 'jas', 'schoenen', 'accessoire', 'overig'];
-const filter = { soort: '', klein: false };
+const filter = { soort: '', lijst: 'kast' };
+
+// Waar een stuk nu is. `waar` is leeg zolang het in de kast hangt; `teKlein`
+// staat daar los van, zodat een te klein stuk ook te koop kan. Een stuk gaat
+// nooit echt weg uit de lijst, dus terugzetten kan altijd.
+const LIJSTEN = [['kast', 'In de kast'], ['klein', 'Te klein'], ['vinted', 'Vinted'], ['verkocht', 'Verkocht'], ['weg', 'Weg']];
+const lijstVan = i => i.waar || (i.teKlein ? 'klein' : 'kast');
+const GEKOZEN = {
+  kast: 'Hangt weer in de kast', klein: 'Staat bij Te klein', vinted: 'Staat bij Vinted', verkocht: 'Verkocht, mooi!', weg: 'Staat bij Weg',
+};
+// Er past maar weinig op een tegel: koos Lauren iets, dan ziet Jet alleen dat.
+const labels = (i, kijken) => !kijken && (i.gekozen || {}).door === 'Lauren' ? '<span class="label">koos Lauren</span>'
+  : (i.maat ? `<span class="label">${esc(i.maat)}</span>` : '') + (['verkocht', 'weg'].includes(i.waar) ? '' : '<span class="label foto-erbij">＋ foto</span>');
+const vandaag = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+
+// Eén keuze op één stuk: 'terug', 'klein', 'past', 'vinted', 'verkocht' of 'weg'.
+// `gekozen` onthoudt wie het koos, zodat Jet ziet wat Lauren deed.
+export function kies(stuk, keuze, door) {
+  if (keuze === 'klein') stuk.teKlein = true;
+  else if (keuze === 'past') delete stuk.teKlein;
+  else if (keuze === 'terug') delete stuk.waar;
+  else stuk.waar = keuze;
+  if (keuze === 'past') delete stuk.gekozen;
+  else stuk.gekozen = { door, op: vandaag() };
+  if (lijstVan(stuk) === 'kast') delete stuk.gekozen;
+}
 
 export const laurenStukken = app => ((app.staat().lauren || {}).stukken || []);
 const datumNL = d => new Date(d + 'T12:00').toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -17,13 +42,15 @@ const euro = p => '€ ' + Number(p).toFixed(2).replace('.', ',');
 const wijzig = (app, fn) => app.bij(s => { const l = (s.lauren ||= {}); l.stukken ||= []; fn(l); });
 
 // `kijken`: Lauren zelf, met haar eigen wachtwoord. Ze kan foto's en nieuwe
-// stukken toevoegen, niets aanpassen of weghalen, en heeft geen weg terug naar Jets kast. `uit` is haar uitlogknop.
+// stukken toevoegen en kiezen of iets te klein is, naar Vinted gaat, verkocht of
+// weg is. Naam en maat aanpassen doet Jet. Ze heeft geen weg terug naar Jets kast. `uit` is haar uitlogknop.
 export default function laurenPagina(el, app, { kijken = false, uit } = {}) {
   const opnieuw = () => laurenPagina(el, app, { kijken, uit });
   const alle = laurenStukken(app);
-  const past = alle.filter(i => !i.teKlein), klein = alle.filter(i => i.teKlein);
-  if (!klein.length) filter.klein = false;
-  const basis = filter.klein ? klein : past;
+  const aantal = l => alle.filter(i => lijstVan(i) === l).length;
+  if (!aantal(filter.lijst)) filter.lijst = 'kast';
+  const basis = alle.filter(i => lijstVan(i) === filter.lijst), inKast = aantal('kast');
+  const lijsten = LIJSTEN.filter(([l]) => l === 'kast' || aantal(l)).map(([l, t]) => [l, `${t} (${aantal(l)})`]);
   const soorten = SOORTEN.filter(s => basis.some(i => i.soort === s));
   if (!soorten.includes(filter.soort)) filter.soort = '';
   const lijst = basis.filter(i => !filter.soort || i.soort === filter.soort)
@@ -31,19 +58,19 @@ export default function laurenPagina(el, app, { kijken = false, uit } = {}) {
 
   el.innerHTML = `
     ${kijken ? '' : '<p class="klein"><a href="#kast">← Kast</a></p>'}
-    <div class="tab-kop"><div><h1>Lauren</h1><p class="sub">${past.length} ${past.length === 1 ? 'stuk' : 'stuks'}${klein.length ? ` · ${klein.length} te klein` : ''}</p></div>
+    <div class="tab-kop"><div><h1>Lauren</h1><p class="sub">${inKast} ${inKast === 1 ? 'stuk' : 'stuks'}</p></div>
       <div class="rij">${kijken ? '<button class="chip" id="l-uit" type="button">Uitloggen</button>' : `<span class="sync">${esc(syncStatus)}</span>`}<button class="knop" id="l-nieuw" type="button">＋ Stuk</button></div></div>
-    ${lijst.length ? '<p class="klein" style="margin:0 0 10px">Tik op een stuk om er foto\'s bij te zetten.</p>' : ''}
-    ${soorten.length > 1 || klein.length ? `<div class="zoek">
+    ${lijst.length ? '<p class="klein" style="margin:0 0 10px">Tik op een stuk voor foto\'s, of om te kiezen waar het heen gaat.</p>' : ''}
+    ${soorten.length > 1 || lijsten.length > 1 ? `<div class="zoek">
+      ${lijsten.length > 1 ? chips('l-lijst', lijsten, filter.lijst) : ''}
       ${soorten.length > 1 ? chips('l-soort', [['', 'Alles'], ...soorten.map(s => [s, s])], filter.soort) : ''}
-      ${klein.length ? `<div class="chips"><button type="button" class="chip${filter.klein ? ' aan' : ''}" id="l-klein">Te klein (${klein.length})</button></div>` : ''}
     </div>` : ''}
-    <div class="raster" id="l-raster">${lijst.map(i => tegel({ ...i, kleur: [i.kleur] }, (i.maat ? `<span class="label">${esc(i.maat)}</span>` : '') + '<span class="label foto-erbij">＋ foto</span>')).join('')
-      || '<p class="leeg-melding" style="grid-column:1/-1">Hier komt de kleding van Lauren.</p>'}</div>
+    <div class="raster" id="l-raster">${lijst.map(i => tegel({ ...i, kleur: [i.kleur] }, labels(i, kijken))).join('')
+      || `<p class="leeg-melding" style="grid-column:1/-1">${alle.length ? 'Er hangt nu niets in de kast.' : 'Hier komt de kleding van Lauren.'}</p>`}</div>
     ${kijken ? '' : toegangHtml(app)}`;
 
   $$('[data-chips="l-soort"] .chip', el).forEach(b => b.addEventListener('click', () => { filter.soort = b.dataset.w; opnieuw(); }));
-  const k = $('#l-klein', el); if (k) k.addEventListener('click', () => { filter.klein = !filter.klein; opnieuw(); });
+  $$('[data-chips="l-lijst"] .chip', el).forEach(b => b.addEventListener('click', () => { filter.lijst = b.dataset.w; opnieuw(); }));
   if (kijken) $('#l-uit', el).addEventListener('click', uit);
   else koppelToegang(el, app);
   $('#l-nieuw', el).addEventListener('click', () => bewerk(app, null, opnieuw, kijken));
@@ -54,7 +81,7 @@ export default function laurenPagina(el, app, { kijken = false, uit } = {}) {
 function toegangHtml(app) {
   const w = (app.staat().lauren || {}).wachtwoord || '';
   return `<details class="kaart" style="margin-top:18px"><summary class="klein">Zo komt Lauren erin</summary>
-    <p class="klein" style="margin:8px 0">Lauren opent stijlstudio.app en vult dit wachtwoord in. Ze ziet dan alleen deze pagina, zonder prijzen. Ze kan foto's en nieuwe stukken toevoegen, verder niets veranderen. Hoofdletters maken niet uit.</p>
+    <p class="klein" style="margin:8px 0">Lauren opent stijlstudio.app en vult dit wachtwoord in. Ze ziet dan alleen deze pagina, zonder prijzen. Ze kan foto's en nieuwe stukken toevoegen, en kiezen of iets te klein is, naar Vinted gaat, verkocht of weg is. Wat zij kiest, zie jij hier terug met “koos Lauren”. Alles is terug te zetten. Hoofdletters maken niet uit.</p>
     <div class="rij"><input class="veld" id="l-ww" value="${esc(w)}" placeholder="nog geen wachtwoord" autocomplete="off" style="flex:1">
       <button class="knop" id="l-ww-ok" type="button">Bewaren</button></div></details>`;
 }
@@ -70,9 +97,20 @@ function detail(app, id, klaar, kijken) {
   const i = laurenStukken(app).find(x => x.id === id);
   if (!i) return;
   const rij = (kop, w) => w ? `<dt>${kop}</dt><dd>${w}</dd>` : '';
+  const knop = (a, t, extra = ' licht') => `<button class="knop${extra}" data-a="${a}" type="button">${t}</button>`;
+  const g = i.gekozen;
   const b = blad(`
     <img class="groot-foto" alt="" hidden>
     <h2>${esc(i.naam)}</h2>
+    ${lijstVan(i) === 'kast' ? '' : `<p class="klein">${LIJSTEN.find(l => l[0] === lijstVan(i))[1]}${g ? `, gekozen door ${esc(g.door)} op ${esc(datumNL(g.op))}` : ''}.</p>`}
+    ${i.waar ? knop('terug', i.teKlein ? 'Terug naar Te klein' : 'Terug in de kast', ' vol') : ''}
+    <div class="rij" style="margin:12px 0;flex-wrap:wrap">
+      ${i.waar ? '' : i.teKlein ? knop('past', 'Past toch nog') : knop('klein', 'Te klein')}
+      ${i.waar === 'vinted' ? '' : knop('vinted', 'Naar Vinted')}
+      ${i.waar === 'verkocht' ? '' : knop('verkocht', i.waar === 'vinted' ? 'Verkocht' : 'Al verkocht')}
+      ${i.waar === 'weg' ? '' : knop('weg', 'Weg')}
+      ${kijken ? '' : knop('bewerk', 'Aanpassen')}
+    </div>
     <div id="foto-vak"></div>
     <dl class="labels">
       ${rij('Maat', esc(i.maat))}
@@ -81,12 +119,7 @@ function detail(app, id, klaar, kijken) {
       ${rij('Winkel', esc(i.winkel))}
       ${rij('Besteld', i.besteld && esc(datumNL(i.besteld)))}
       ${rij('Prijs', i.prijs ? esc(euro(i.prijs)) : '')}
-    </dl>
-    ${kijken ? '' : `<div class="rij" style="margin-top:16px">
-      <button class="knop" data-a="klein" type="button">${i.teKlein ? 'Past toch nog' : 'Te klein'}</button>
-      <button class="knop licht" data-a="bewerk" type="button">Aanpassen</button>
-      <button class="knop licht" data-a="weg" type="button">Verwijderen</button>
-    </div>`}`);
+    </dl>`);
   fotoVak($('#foto-vak', b), {
     id, map: 'griette-lauren', groot: $('.groot-foto', b),
     stuk: () => laurenStukken(app).find(x => x.id === id),
@@ -95,15 +128,12 @@ function detail(app, id, klaar, kijken) {
   b.addEventListener('click', e => {
     const a = e.target.closest('[data-a]'); if (!a) return;
     if (a.dataset.a === 'bewerk') { b.sluit(); bewerk(app, i, klaar); return; }
-    if (a.dataset.a === 'klein') {
-      wijzig(app, l => { const x = l.stukken.find(y => y.id === id); if (x) x.teKlein = !i.teKlein; });
-      melding(i.teKlein ? 'Staat weer bij wat past' : 'Staat nu bij te klein');
-    } else {
-      if (!confirm(`${i.naam} van Laurens pagina halen?`)) return;
-      wijzig(app, l => { l.stukken = l.stukken.filter(y => y.id !== id); });
-      melding('Verwijderd');
-    }
-    b.sluit(); klaar();
+    let nu = 'kast';
+    wijzig(app, l => {
+      const x = l.stukken.find(y => y.id === id); if (!x) return;
+      kies(x, a.dataset.a, kijken ? 'Lauren' : 'Jet'); nu = lijstVan(x);
+    });
+    b.sluit(); melding(GEKOZEN[nu]); klaar();
   });
 }
 
