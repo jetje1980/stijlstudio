@@ -119,6 +119,7 @@ label.lab { display: block; font-size: 12px; letter-spacing: .1em; text-transfor
 .beslis img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 10px; display: block; }
 .beslis .klein { margin: 0 0 10px; }
 .beslis .rij { margin-top: 8px; }
+.beslis .rij .knop { flex: 1 1 auto; padding-left: 10px; padding-right: 10px; }
 
 /* ── Kaarten en outfits ───────────────────────────────────── */
 .kaart { background: var(--kaart); border: 1px solid var(--lijn); border-radius: var(--r); padding: 14px; margin-bottom: 12px; }
