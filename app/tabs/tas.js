@@ -245,7 +245,7 @@ export default function tasTab(el, app) {
   // Een bewaarde keuze: de opties opnieuw uitrekenen, je keuzes terugzetten.
   if (tas.herstel && !tas.uitkomst) {
     const oud = tas.herstel; tas.herstel = null;
-    tas.uitkomst = uitSelectie(app.kast(), opties(app));
+    tas.uitkomst = uitSelectie(app.draagbaar(tas.moetMee), opties(app));
     const terug = vanPlan(app, oud).plan;
     tas.uitkomst.plan.forEach((p, n) => { const t = terug[n]; if (t && t.outfit && t.dag === p.dag && t.moment === p.moment) p.outfit = t.outfit; });
     tas.uitkomst.plan.push(...terug.filter(t => t.extra && t.outfit).map(t => ({ ...t, opties: [] })));
@@ -342,7 +342,7 @@ function reken(el, app, daarna, ingepakt = []) {
   plek.innerHTML = `<p class="klein">${kies ? 'Ik zoek alle outfits uit je stukken…' : 'Ik pak je tas… dit duurt een paar tellen.'}</p>`;
   const oud = tas.uitkomst;
   setTimeout(() => {
-    tas.uitkomst = kies ? uitSelectie(app.kast(), opties(app)) : pakTas(app.kast(), opties(app, ingepakt));
+    tas.uitkomst = kies ? uitSelectie(app.draagbaar(tas.moetMee), opties(app)) : pakTas(app.draagbaar(tas.moetMee), opties(app, ingepakt));
     // al gekozen outfits blijven staan zolang ze nog kunnen
     if (kies && oud && oud.keuze) tas.uitkomst.plan.forEach((p, n) => {
       const was = oud.plan[n] && oud.plan[n].outfit;
@@ -470,7 +470,7 @@ function toonUitkomst(el, app) {
   }));
   const mv = $('#meer-van');
   if (mv) mv.addEventListener('click', () => {
-    const r = meerVan(app.kast(), k.map(x => x.item), tas.filter, opties(app));
+    const r = meerVan(app.draagbaar(k.map(x => x.item.id)), k.map(x => x.item), tas.filter, opties(app));
     const uit = $('#ruil-uit');
     if (!r) { uit.textContent = 'Met één ruil wordt het niet meer. Probeer een ander stuk als "moet mee".'; return; }
     uit.innerHTML = `Ruil <b>${esc(r.uit.naam)}</b> voor <b>${esc(r.in.naam)}</b>: van ${r.nu} naar ${r.n} looks. <a href="#" id="doe-ruil">Doen</a>`;
@@ -801,7 +801,7 @@ function lichterBlad(app, u, opnieuw) {
 function verrasBlad(app, u, opnieuw, vast) {
   // wat je bij "Wat niet mee" uitsloot, komt ook hier niet terug
   const uit = new Set(opties(app).uitsluiten);
-  const v = verrasMe(u.plan, app.kast().filter(i => !uit.has(i.id)), ctxVoor(app), app.data.rapport);
+  const v = verrasMe(u.plan, app.draagbaar().filter(i => !uit.has(i.id)), ctxVoor(app), app.data.rapport);
   const fx = l => l.length ? `<span class="klein">${esc(l.join(', '))}</span>` : '';
   const b = blad(`<h2>Verras me</h2>
     <p class="sub">${esc(v.samenvatting)}</p>
@@ -870,7 +870,7 @@ function toonKeuze(el, app) {
   const tegelVan = (o, i, n) => {
     const uitKast = o.items.filter(x => !eigen.has(x.id) && x.rol !== 'tas');
     // de stukken die het verschil maken eerst; een riem of sjaal mag wegvallen
-    const volg = ['heel', 'boven', 'onder', 'laag', 'jas', 'schoen', 'tas', 'riem', 'sjaal'];
+    const volg = ['heel', 'boven', 'onder', 'laag', 'jas', 'schoen', 'tas', 'riem', 'sjaal', 'sieraad'];
     const its = volg.map(r => o.slots[r]).filter(Boolean);
     const jas = o.slots.jas;
     return `<button class="outfit-tegel" data-kies="${i}|${n}" type="button">${collage(its)}
