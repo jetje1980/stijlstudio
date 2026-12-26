@@ -201,5 +201,26 @@ export function stofLijkt(a, b) {
   return p / 1.5;
 }
 
+// Waarom klopt deze look? Kleur, vorm en stof in gewone taal, elk één regel.
+// Alleen wat er echt te zien is: zonder bekende stof komt er geen stofregel.
+const en = l => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' en ' + l[l.length - 1];
+export function klopt(o) {
+  const v = verhouding(o.items);
+  const uit = [];
+  if (v.hoofd) {
+    const steun = v.steun.slice(0, 2).map(d => d.kleur), accent = v.accent.slice(0, 2).map(d => d.kleur);
+    uit.push(['Kleur', `${v.hoofd.kleur} voert de boventoon${steun.length ? `, ${en(steun)} ${steun.length > 1 ? 'steunen' : 'steunt'}` : ''}${accent.length ? `, met ${en(accent)} als accent` : ''}.`]);
+  }
+  const s = silhouetVan(o.slots);
+  uit.push(['Vorm', {
+    onder: 'ruim van onderen, rustig van boven', boven: 'ruim van boven, smaller van onderen',
+    beide: 'boven en onder ruim', geen: 'dicht bij je lijf',
+  }[s.volume] + (s.taille ? ', en je taille blijft zichtbaar.' : '.')]);
+  const stof = stofVan(o.items);
+  const zin = { 'soepel tegen stevig': 'zacht tegenover stevig', 'alles soepel': 'alles zacht', 'alles stevig': 'alles stevig', gemengd: 'een mix' }[stof.contrast];
+  if (zin) uit.push(['Stof', `${zin} (${stof.families.slice(0, 4).join(', ')}).`]);
+  return uit;
+}
+
 export const stofZin = s => !s ? '' : s.contrast
   + ((s.families || []).length ? ' (' + s.families.slice(0, 4).join(', ') + ')' : '');
