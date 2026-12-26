@@ -6,6 +6,7 @@ import { METHODEN } from '../kleur.js';
 import { esc, $, $$, foto, blad, melding, chips, stip, tegel, collage } from '../ui.js';
 import { outfitHtml, wissel, vanIds, andereKleurBlad, contrastSchuif, stukErbij, oordeelBlad } from './outfits.js';
 import { tekenKaart, deelOfBewaar } from '../kaart.js';
+import { beeldVan } from '../aanmij.js';
 import { huidigeSmaak, kiesBord } from './inspo.js';
 
 // Sporten kies je bij "wat ga je doen"; 'actief' kan nog in oude bewaarde tassen staan.
@@ -848,7 +849,7 @@ async function bewaarKaarten(u) {
   for (const p of u.plan) {
     if (!p.outfit) continue;
     const titel = `${p.dag} ${(MOMENT_LABEL[p.moment] || '').toLowerCase()}`;
-    const c = await tekenKaart({ titel, ondertitel: `${tas.bestemming || 'Weekendtas'} · ${p.outfit.kleur.naam}`, items: p.outfit.items });
+    const c = await tekenKaart({ titel, ondertitel: `${tas.bestemming || 'Weekendtas'} · ${p.outfit.kleur.naam}`, items: p.outfit.items, mij: beeldVan(p.outfit.items) });
     const r = await deelOfBewaar(c, titel);
     if (r === 'geannuleerd') break;
     await new Promise(res => setTimeout(res, 500)); // een telefoon laat te snelle downloads vallen

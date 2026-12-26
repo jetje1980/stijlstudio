@@ -31,10 +31,10 @@ function hoekKleur(im) {
     return `rgb(${d[0]},${d[1]},${d[2]})`;
   } catch { return KLEUR.kaart; }
 }
-function vul(ctx, im, x, y, w, h, item) {
+function vul(ctx, im, x, y, w, h, item, helemaal = HEEL.includes(item.rol)) {
   ctx.save();
   ctx.beginPath(); ctx.roundRect(x, y, w, h, 22); ctx.clip();
-  const heel = im && HEEL.includes(item.rol);
+  const heel = im && helemaal;
   ctx.fillStyle = !im ? hex(item.kleur[0]) : heel ? hoekKleur(im) : KLEUR.kaart;
   ctx.fillRect(x, y, w, h);
   if (im) {
@@ -66,7 +66,7 @@ function regels(ctx, tekst, maxB) {
 // stukken staan klein onderaan.
 const LIJF = ['heel', 'boven', 'onder'];
 const REST = ['laag', 'jas', 'schoen', 'tas', 'accessoire'];
-export async function tekenKaart({ titel, ondertitel, items, notitie }) {
+export async function tekenKaart({ titel, ondertitel, items, notitie, mij }) {
   await document.fonts.ready;
   const c = document.createElement('canvas');
   c.width = B; c.height = H;
@@ -98,15 +98,26 @@ export async function tekenKaart({ titel, ondertitel, items, notitie }) {
   const hoogte = onder - top, gat = 16;
   const links = rest.length ? Math.round((B - 2 * M - gat) * 0.6) : B - 2 * M;
   const beeld = await Promise.all(items.map(i => laadBeeld(foto(i.foto, 900))));
+  const jij = mij ? await laadBeeld(foto(mij, 1200)) : null;
   const van = i => beeld[items.indexOf(i)];
+  // Met een beeld van jou: rechts jij, links de stukken in twee kolommen.
+  if (jij) {
+    const jb = Math.min(Math.round(hoogte * jij.width / jij.height), Math.round((B - 2 * M) * 0.62)), x = B - M - jb;
+    ctx.save(); ctx.beginPath(); ctx.roundRect(x, top, jb, hoogte, 22); ctx.clip();
+    const s = Math.max(jb / jij.width, hoogte / jij.height);
+    ctx.drawImage(jij, x + (jb - jij.width * s) / 2, top + (hoogte - jij.height * s) / 2, jij.width * s, jij.height * s);
+    ctx.restore();
+    const al = lijf.concat(rest), kol = al.length > 3 ? 2 : 1, rijen = Math.ceil(al.length / kol);
+    const w = (x - gat - M - gat * (kol - 1)) / kol, h = (hoogte - gat * (rijen - 1)) / rijen;
+    al.forEach((it, n) => vul(ctx, van(it), M + (n % kol) * (w + gat), top + Math.floor(n / kol) * (h + gat), w, h, it, true));
   // links: boven groter dan onder; een jurk alleen
-  if (lijf.length === 2) {
+  } else if (lijf.length === 2) {
     const h1 = Math.round((hoogte - gat) * 0.54);
     vul(ctx, van(lijf[0]), M, top, links, h1, lijf[0]);
     vul(ctx, van(lijf[1]), M, top + h1 + gat, links, hoogte - h1 - gat, lijf[1]);
   } else if (lijf.length) vul(ctx, van(lijf[0]), M, top, links, hoogte, lijf[0]);
   // rechts: laag, jas, schoen, tas onder elkaar
-  if (rest.length) {
+  if (rest.length && !jij) {
     const x = M + links + gat, w = B - M - x;
     const h = (hoogte - gat * (rest.length - 1)) / rest.length;
     rest.forEach((it, n) => vul(ctx, van(it), x, top + n * (h + gat), w, h, it));
