@@ -11,6 +11,13 @@ export const SOORT_ROL = {
   tas: 'tas', riem: 'accessoire', sjaal: 'accessoire', pet: 'accessoire', muts: 'accessoire', sieraad: 'accessoire', zonnebril: 'accessoire',
   zwemkleding: 'zwem',
 };
+// Besteld maar nog niet binnen: zo staat het in de naam. Tot het er is, komt
+// het niet in je voorstellen.
+export const isOnderweg = i => /\(onderweg\)/i.test(i.naam || '');
+export const zonderOnderweg = naam => String(naam || '').replace(/\s*\(onderweg\)/i, '').trim();
+// 'ruim' is geen pasvorm die de regels kennen; zonder dit gleed een ruime
+// sweater op een wijde broek langs "nooit wijd op wijd".
+export const netjes = i => i.pasvorm === 'ruim' ? { ...i, pasvorm: 'wijd' } : i;
 export const TEXTUREN = ['glad', 'glans', 'fijn gebreid', 'grof gebreid', 'pluizig', 'denim', 'linnen', 'leer', 'suède', 'kant', 'structuur', 'metaal'];
 export const PRINTS = ['', 'streep', 'stip', 'ruit', 'luipaard', 'bloem', 'camouflage', 'patchwork'];
 export const PASVORMEN = ['aansluitend', 'recht', 'wijd', 'kort'];
@@ -29,7 +36,7 @@ export function formulier(item, kleuren) {
   const kl = kleuren.map(k => k.naam);
   return `<form class="labelform">
     <label class="lab">Naam</label><input class="veld" name="naam" value="${esc(item.naam || '')}">
-    <label class="lab">Wat is het</label>${select('soort', Object.keys(SOORT_ROL), item.soort)}
+    <label class="lab">Wat is het</label>${select('soort', (item.soort && !SOORT_ROL[item.soort] ? [item.soort] : []).concat(Object.keys(SOORT_ROL)), item.soort)}<input type="hidden" name="rolWas" value="${esc(item.rol || '')}">
     <label class="lab">Kleur ${stip(item.kleur?.[0] || 'multi', 12)}</label>
     <div class="rij">${select('kleur1', kl, item.kleur?.[0])}${select('kleur2', [''].concat(kl), item.kleur?.[1] || '')}</div>
     <label class="lab">Print</label>${select('print', PRINTS, item.print || '')}
@@ -71,7 +78,7 @@ export function leesFormulier(root) {
   const knop = n => { const a = f.querySelector(`[data-veld="${n}"] .chip.aan`); return a ? a.dataset.w : null; };
   const soort = v('soort');
   const uit = {
-    naam: v('naam').trim(), soort, rol: SOORT_ROL[soort] || 'accessoire',
+    naam: v('naam').trim(), soort, rol: SOORT_ROL[soort] || v('rolWas') || 'accessoire',
     kleur: [v('kleur1'), v('kleur2')].filter(Boolean),
     print: v('print') || null, textuur: v('textuur'), materiaal: v('materiaal').trim() || null,
     pasvorm: knop('pasvorm') || 'recht', warmte: +knop('warmte') || 2,

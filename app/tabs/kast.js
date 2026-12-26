@@ -2,7 +2,7 @@
 // droeg, en meteen een outfit eromheen.
 import { info } from '../kleur.js';
 import { esc, $, $$, tegel, stip, foto, rapportFoto, blad, melding, datum, chips, verklein, upload, extraFotos } from '../ui.js';
-import { formulier, koppel, leesFormulier } from '../labels.js';
+import { formulier, koppel, leesFormulier, isOnderweg, zonderOnderweg } from '../labels.js';
 import { labelsVoorFoto } from '../ai.js';
 import { syncStatus } from '../opslag.js';
 import { broekenBij, schoenenBij } from '../broek-schoen.js';
@@ -135,6 +135,7 @@ export function detail(app, id, klaar) {
       <dt>In outfits</dt><dd>${inOutfits.length}</dd>
       ${maatje ? `<dt>Set</dt><dd>met ${esc(maatje.naam)}</dd>` : ''}
     </dl>
+    ${isOnderweg(i) ? '<div class="kaart"><b>Nog onderweg</b><p class="klein" style="margin:4px 0 8px">Tot het binnen is, stel ik het niet voor.</p><button class="knop" data-a="binnen" type="button">Het is binnen</button></div>' : ''}
     <div class="rij" style="margin-top:12px">
       <button class="knop licht" data-a="vinted" type="button">Naar Vinted</button>
       <button class="knop licht" data-a="verkocht" type="button">Al verkocht</button>
@@ -163,6 +164,10 @@ export function detail(app, id, klaar) {
       const d = new Date().toISOString().slice(0, 10);
       app.bij(s => { const l = (s.gedragen[d] ||= []); if (!l.includes(id)) l.push(id); });
       melding('Bijgehouden: vandaag gedragen');
+    }
+    if (a.dataset.a === 'binnen') {
+      app.bij(s => { s.items[id] = { ...(s.items[id] || {}), naam: zonderOnderweg(i.naam) }; });
+      b.sluit(); melding('Hangt in je kast en doet mee');
     }
     if (a.dataset.a === 'verkleed') { naarVerkleedkast(app, id); b.sluit(); melding('Hangt in je verkleedkast'); }
     if (a.dataset.a === 'labels') { b.sluit(); bewerk(app, id, klaar); }

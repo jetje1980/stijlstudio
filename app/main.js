@@ -1,6 +1,7 @@
 // Opstarten: data laden, jouw aanpassingen erover, en de juiste tab tonen.
 import { zetHex } from './kleur.js';
 import { zetRapport } from './ai.js';
+import { isOnderweg, netjes } from './labels.js';
 import * as opslag from './opslag.js';
 import { $, $$, melding } from './ui.js';
 import { lokaal, magErin, voordeur } from './slot.js';
@@ -17,6 +18,9 @@ export const app = {
   // De kast zoals hij nu is: basis + jouw aanpassingen + wat je toevoegde.
   // Zonder je verkleedkast: die doet niet mee in voorstellen, tassen en tellingen.
   kast() { return this.metVerkleed().filter(i => !i.verkleed); },
+  // Waaruit de stylist kiest: je kast zonder wat nog onderweg is. Kies je zo'n
+  // stuk zelf (`toch`), dan mag het wel.
+  draagbaar(toch = []) { return this.kast().filter(i => !isOnderweg(i) || toch.includes(i.id)); },
   verkleed() { return this.metVerkleed().filter(i => i.verkleed); },
   // Alles wat je hebt, om een bewaarde (feest)look compleet te laten zien.
   metVerkleed() {
@@ -26,7 +30,7 @@ export const app = {
   // Ook wat eruit is (Vinted of weg), om het te laten zien en terug te zetten.
   alles() {
     const s = opslag.lees();
-    return this.data.kast.concat(s.nieuw).map(i => s.items[i.id] ? { ...i, ...s.items[i.id] } : i);
+    return this.data.kast.concat(s.nieuw).map(i => netjes(s.items[i.id] ? { ...i, ...s.items[i.id] } : i));
   },
   item(id) { return this.metVerkleed().find(i => i.id === id); },
   outfits() { return opslag.lees().outfits || []; },

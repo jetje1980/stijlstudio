@@ -58,6 +58,15 @@ export function info(naam) {
   return { naam, fam, neutraal: !!neutraal, licht: l, verzadigd: s, zwaar: ZWAAR.has(naam) };
 }
 
+// De hoofdkleur van een stuk, zoals hij in een outfit werkt. Een lichte
+// spijkerbroek heet in je kast 'lichtblauw', maar is denim: een rustige basis
+// volgens je rapport, geen accentkleur. Zonder dit heette elke combinatie van
+// jeans met bruin "neutraal + accent", en won die van alles.
+export const hoofdkleur = i => {
+  const k = i.kleur[0] || 'multi';
+  return i.textuur === 'denim' && info(k).fam === 'blauw' ? 'denimblauw' : k;
+};
+
 // Twee families liggen naast elkaar op de cirkel (binnen 60 graden).
 export function buren(a, b) {
   if (!(a in CIRKEL) || !(b in CIRKEL)) return false;
@@ -89,8 +98,8 @@ export const METHODEN = {
 // Welke kleurmanier is dit? `kleding` = boven/onder/heel/laag/jas,
 // `extra` = schoenen, tas, accessoires (tellen mee voor het accent).
 export function herken(kleding, extra = []) {
-  const hoofd = kleding.map(i => info(i.kleur[0] || 'multi'));
-  const alles = hoofd.concat(extra.map(i => info(i.kleur[0] || 'multi')));
+  const hoofd = kleding.map(i => info(hoofdkleur(i)));
+  const alles = hoofd.concat(extra.map(i => info(hoofdkleur(i))));
   const fams = new Set(hoofd.map(k => k.fam));
   const accentFams = [...new Set(alles.filter(k => !k.neutraal && k.fam !== 'multi').map(k => k.fam))];
   const kledingAccent = [...new Set(hoofd.filter(k => !k.neutraal).map(k => k.fam))];
