@@ -2,3 +2,5 @@
 # Voor de tests: tools/testdata.sh
 /data/
 /rapport/
+/.wrangler/
+/node_modules/

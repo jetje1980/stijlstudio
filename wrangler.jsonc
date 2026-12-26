@@ -1,0 +1,10 @@
+{
+  // De Stijl Studio bij Cloudflare: alleen de bestanden van de site, geen
+  // servercode en geen build-stap. Wat er mee naar internet gaat, staat in .assetsignore.
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "stijlstudio",
+  "compatibility_date": "2026-12-17",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": { "directory": ".", "not_found_handling": "none" }
+}
