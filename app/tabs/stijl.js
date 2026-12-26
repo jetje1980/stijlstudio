@@ -2,7 +2,7 @@
 // je rapport, en tips en trends van buiten staan er met een label bij.
 import { METHODEN } from '../kleur.js';
 import { esc, $, $$, stip, foto, rapportFoto, blad, melding, chips, verklein, upload, tegel } from '../ui.js';
-import { zetKeuze } from './outfits.js';
+import { zetKeuze, SCHOON } from './outfits.js';
 import { inspiratie } from './inspo.js';
 import { detail as itemDetail } from './kast.js';
 import { exporteer, vergeetBasis, wachtwoord, zetWachtwoord, probeerSync, syncStatus,
@@ -105,18 +105,21 @@ function basisHtml(app) {
 function kleur(el, app) {
   const r = app.data.rapport, k = app.data.kennis;
   el.innerHTML = `
-    <p class="sub">Zes manieren om kleur te combineren. Tik op "Probeer" en je ziet het met je eigen kast.</p>
+    <p class="sub">Zes manieren om kleur te combineren. Tik op een rijtje kleuren voor looks in precies die kleuren, of op "Probeer" voor alles wat zo kan.</p>
     ${r.methoden.map(m => `<div class="kaart">
       <div class="moment-kop"><h4>${esc(m.naam)}</h4><span class="bron${/beste|aanbevolen|kern/.test(m.rapport) ? ' rapport' : ''}">${esc(m.rapport)}</span></div>
       <p class="klein" style="margin:4px 0">${esc(m.uitleg)}</p>
-      <div class="methode-voorbeelden">${m.voorbeelden.map(v => `<span>${v.map(x => stip(x, 22)).join('')}</span>`).join('')}</div>
+      <div class="methode-voorbeelden">${m.voorbeelden.map(v => `<button type="button" data-palet="${esc(v.join('|'))}" data-manier="${esc(METHODE_ID[m.id])}" aria-label="Looks in ${esc(v.join(', '))}">${v.map(x => stip(x, 22)).join('')}</button>`).join('')}</div>
       <button class="knop licht" data-probeer="${esc(METHODE_ID[m.id])}" type="button" style="margin-top:10px">Probeer met mijn kast</button></div>`).join('')}
     ${k.kleurbronnen.length ? `<h2>Kleurbronnen</h2><p class="sub">Schema's die je eerder bewaarde: welke kleuren samen kunnen.</p>
       ${k.kleurbronnen.map(b => `<div class="kaart"><b>${esc(b.naam)}</b> <span class="bron">bron</span>
         ${Object.entries(b.paren).map(([hoofd, met]) => `<p class="klein" style="margin:6px 0 0">${stip(hoofd, 14)} <b>${esc(hoofd)}</b> met ${met.map(x => stip(x, 11) + ' ' + esc(x)).join(', ')}</p>`).join('')}
         ${Object.values(b.notities || {}).map(n => `<p class="klein">${esc(n)}</p>`).join('')}</div>`).join('')}` : ''}
     ${k.eigenKleuren.length ? `<h3>Jouw extra kleuren</h3><p class="klein">Buiten je rapport, door jou toegevoegd. De app behandelt ze als accent.</p>${palet(k.eigenKleuren)}` : ''}`;
-  $$('[data-probeer]', el).forEach(b => b.addEventListener('click', () => { zetKeuze({ methode: b.dataset.probeer }); location.hash = '#outfits/maak'; }));
+  $$('[data-probeer]', el).forEach(b => b.addEventListener('click', () => { zetKeuze({ ...SCHOON, methode: b.dataset.probeer }); location.hash = '#outfits/maak'; }));
+  $$('[data-palet]', el).forEach(b => b.addEventListener('click', () => {
+    zetKeuze({ ...SCHOON, methode: b.dataset.manier, palet: b.dataset.palet.split('|') }); location.hash = '#outfits/maak';
+  }));
 }
 const METHODE_ID = { split: 'split', tonsurton: 'tonsurton', analoog: 'analoog', accent: 'accent', mono: 'mono', colorblock: 'colorblock' };
 

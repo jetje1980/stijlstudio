@@ -55,5 +55,6 @@ Taal in code, commentaar en UI: Nederlands, informeel (je/jij).
 - `node tests/straal.test.cjs` — "Hier straal ik": foto's van jezelf als inspiratie, per gelegenheid, nooit in je kast.
 - `node tests/influencers.test.cjs` — Mijn influencers: toevoegen, screenshots erbij, notitie naar de stylist.
 - `node tests/verkleed.test.cjs` — de verkleedkast: niet in je kast of voorstellen, wel in je feestlook, toevoegen en terugzetten.
+- `node tests/kleur-proberen.test.cjs` — Stijl › Kleur: "Probeer" en een rijtje kleuren aantikken zoeken door je hele kast, met waarom het klopt.
 - `node tests/fotos-functie.test.mjs` — de echte functie `fotos`: wie bij welke foto's mag. `tests/fotomap.cjs` bootst hem na voor de andere tests.
 - `node tools/check.mjs` — laadt elke module echt in. `node --check` leest een .js als script en mist daardoor een backtick in een prompttekst, die de string stilletjes afsluit.

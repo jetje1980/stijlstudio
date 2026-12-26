@@ -147,3 +147,72 @@ export function herken(kleding, extra = []) {
   if (accentFams.length === 2) return r('colorblock', { families: accentFams });
   return r('mix', { families: accentFams });
 }
+
+// ── WAT KAN HIER OOK VOOR DOORGAAN? ─────────────────────────────────────────
+// `herken` geeft een look één naam. Maar rood met ecru en zand is niet alleen
+// "neutraal + accent": je rapport noemt één hoofdkleur met twee lichtere tinten
+// ook split-complementair (paars, lichtgrijs, zand). Koos je zelf een manier,
+// dan telt daarom ook wat er volgens de voorbeelden in je rapport bij hoort.
+// Antwoord: 'ja', 'bijna' (er mist nog een kleur) of 'nee' (er zit iets in wat
+// er niet bij hoort). Een neutrale jas, schoen of tas breekt nooit iets.
+const WARM = 40; // zand, camel en bruin liggen naast geel, oranje en rood
+const plek = fam => fam === 'bruin' ? WARM : CIRKEL[fam];
+const dichtbij = (a, b) => {
+  const d = Math.abs(plek(a) - plek(b));
+  return a === b || Math.min(d, 360 - d) <= 60;
+};
+const LICHT = 0.68;
+
+export function pastBij(methode, kleding, extra = []) {
+  const kern = kleding.map(i => ({ ...info(hoofdkleur(i)), rol: i.rol })).filter(k => !(k.rol === 'jas' && k.neutraal));
+  const los = extra.map(i => info(hoofdkleur(i)));
+  const accenten = [...new Set(kern.concat(los).filter(k => !k.neutraal).map(k => k.fam))];
+  if (!kern.length || accenten.includes('multi')) return 'nee';
+
+  if (methode === 'split') {
+    const kleur = kern.filter(k => !k.neutraal).sort((a, b) => a.licht - b.licht);
+    const hoofd = kleur[0];
+    if (!hoofd) return kern.every(k => k.licht >= LICHT) ? 'bijna' : 'nee';
+    const isTint = k => k.fam !== hoofd.fam && k.licht >= LICHT && k.licht > hoofd.licht;
+    if (!kern.every(k => k.fam === hoofd.fam || isTint(k))) return 'nee';
+    if (los.some(k => !k.neutraal && k.fam !== hoofd.fam && !isTint(k))) return 'nee';
+    const tinten = new Set(kern.concat(los).filter(isTint).map(k => k.fam));
+    return tinten.size >= 2 && kern.some(isTint) ? 'ja' : 'bijna';
+  }
+
+  if (methode === 'tonsurton') {
+    if (!accenten.length) return 'bijna';
+    if (accenten.length > 2 || !accenten.every(a => accenten.every(b => a === b || buren(a, b)))) return 'nee';
+    if (kern.some(k => k.neutraal && !['wit', 'grijs', 'bruin'].includes(k.fam))) return 'nee';
+    const toon = kern.filter(k => !k.neutraal);
+    const verschil = Math.max(...toon.map(k => k.licht)) - Math.min(...toon.map(k => k.licht));
+    // twee buurkleuren alleen als er een gedempte bij zit; anders is het analoog
+    const gedempt = accenten.length === 1 || toon.some(k => k.licht >= LICHT || k.verzadigd < 0.45);
+    return toon.length >= 2 && verschil >= 0.08 && gedempt ? 'ja' : 'bijna';
+  }
+
+  if (methode === 'analoog') {
+    if (kern.some(k => k.neutraal && !['wit', 'bruin'].includes(k.fam))) return 'nee';
+    const fams = [...new Set(accenten.concat(kern.some(k => k.fam === 'bruin') ? ['bruin'] : []))];
+    if (!fams.every(a => fams.every(b => dichtbij(a, b)))) return 'nee';
+    return accenten.length && fams.length >= 2 ? 'ja' : 'bijna';
+  }
+  return 'nee';
+}
+
+// Precies de kleuren uit een voorbeeld ("rood, roze en ijsblauw")? Een tint
+// ernaast telt mee: marine is ook donkerblauw. De kleuren zitten vooral in je
+// kleding, en er komt geen andere echte kleur bij.
+export const lijktOp = (a, b) => {
+  const x = info(a), y = info(b);
+  return a === b || (x.fam === y.fam && x.neutraal === y.neutraal && Math.abs(x.licht - y.licht) <= 0.22);
+};
+export function pastBijPalet(palet, kleding, extra = []) {
+  const kern = kleding.filter(i => !(i.rol === 'jas' && info(hoofdkleur(i)).neutraal)).map(hoofdkleur);
+  const los = extra.map(hoofdkleur);
+  const erbij = k => palet.some(p => lijktOp(p, k));
+  if (!kern.every(erbij) || los.some(k => !info(k).neutraal && !erbij(k))) return 'nee';
+  const inKern = palet.filter(p => kern.some(k => lijktOp(p, k))).length;
+  const alles = palet.every(p => kern.concat(los).some(k => lijktOp(p, k)));
+  return alles && inKern >= Math.min(2, palet.length) ? 'ja' : 'bijna';
+}
