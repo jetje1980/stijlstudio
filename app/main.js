@@ -3,6 +3,7 @@ import { zetHex } from './kleur.js';
 import { zetRapport } from './ai.js';
 import * as opslag from './opslag.js';
 import { $, $$ } from './ui.js';
+import { magErin, voordeur } from './slot.js';
 import kastTab from './tabs/kast.js';
 import outfitsTab, { vandaagTab } from './tabs/outfits.js';
 import tasTab from './tabs/tas.js';
@@ -68,12 +69,16 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 
 async function start() {
   nieuwsteVersie();
+  // laad() leest meteen wie er ingelogd is; het ophalen loopt nog door.
+  const geladen = opslag.laad();
+  if (!magErin()) { await geladen; return voordeur($('#scherm')); }
+  document.body.classList.remove('dicht');
   const [kast, rapport, kennis, outfits, rapportOutfits] = await Promise.all(
     ['kast', 'rapport', 'kennis', 'outfits', 'rapport-outfits'].map(n => fetch(`data/${n}.json?v=${VERSIE}`).then(r => r.json())));
   app.data = { kast, rapport, kennis, rapportOutfits, startOutfits: outfits };
   zetHex(kennis.kleuren);
   zetRapport(rapport);
-  await opslag.laad();
+  await geladen;
   // Eerste keer: je bestaande outfits en draaglog overnemen.
   if (!opslag.lees().outfits) {
     opslag.bij(s => {
