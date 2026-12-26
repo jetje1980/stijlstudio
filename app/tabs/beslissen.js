@@ -6,6 +6,7 @@
 // Wat eruit gaat, blijft bewaard (in data/kast.json of staat.nieuw) en staat
 // alleen in `weg`. Daardoor is terugzetten altijd één tik.
 import { esc, $$, tegel, foto, blad, melding, datum, chips } from '../ui.js';
+import { kastFotoVak } from './fotos.js';
 
 let lijst = 'beslis';
 
@@ -71,13 +72,15 @@ export default function beslissenPagina(el, app) {
 
 // Een stuk dat eruit is: terugzetten, of doorschuiven tussen Vinted en Weg.
 function eruit(app, i, v, klaar) {
-  const b = blad(`${i.foto ? `<img class="groot-foto" src="${esc(foto(i.foto, 900))}" alt="">` : ''}
+  const b = blad(`<img class="groot-foto" alt="" hidden>
     <h2>${esc(i.naam)}</h2>
+    <div id="foto-vak"></div>
     ${v ? `<p class="klein">Bij Vinted sinds ${esc(datum(v.sinds))}. ${v.album ? "De foto's staan in je Vinted-album." : "De foto's staan nog niet in je Vinted-album."}</p>` : ''}
     <button class="knop vol" data-naar="kast" type="button">Terug in mijn kast</button>
     <div class="rij" style="margin-top:8px">${v
       ? '<button class="knop licht" data-naar="weg" data-zeg="Verkocht, mooi!" type="button">Verkocht</button><button class="knop licht" data-naar="weg" data-zeg="Staat bij Weg" type="button">Toch weg</button>'
       : '<button class="knop licht" data-naar="vinted" data-zeg="Staat bij Vinted" type="button">Naar Vinted</button>'}</div>`);
+  kastFotoVak(app, i.id, b);
   $$('[data-naar]', b).forEach(k => k.addEventListener('click', () => {
     verplaats(app, i.id, k.dataset.naar);
     b.sluit(); melding(k.dataset.zeg || 'Hangt weer in je kast'); klaar();

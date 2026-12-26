@@ -21,6 +21,7 @@ const JPG = Buffer.from('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP/////////////////////
   const b = await chromium.launch();
   const p = await b.newPage({ viewport: { width: 390, height: 844 } });
   const errs = []; p.on('pageerror', e => errs.push(e.message));
+  p.on('dialog', d => d.accept());
   const uploads = [];
   await p.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
   await p.route(/api\.cloudinary\.com/, async r => {
@@ -38,17 +39,17 @@ const JPG = Buffer.from('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP/////////////////////
   await p.waitForSelector('.blad h2', { timeout: 10000 });
 
   // 1. Het vak staat er, met de soorten om uit te kiezen.
-  ok(await p.$('#extra-in') !== null, 'er is een knop om een foto toe te voegen');
-  const soorten = await p.$$eval('[data-fsoort]', xs => xs.map(x => x.textContent));
-  ok(soorten.length === 4, 'vier soorten foto', JSON.stringify(soorten));
+  ok(await p.$('[data-fsoort]') !== null, 'er is een knop om een foto toe te voegen');
+  const soorten = await p.$$eval('[data-fsoort]', xs => xs.map(x => x.parentElement.textContent));
+  ok(['eigen foto', 'winkelfoto', 'spiegelselfie'].every((w, n) => soorten[n].includes(w)), 'eigen, winkel en spiegelselfie staan vooraan', JSON.stringify(soorten));
   ok(/gestyled/.test(soorten.join(' ')), 'waaronder "zo gestyled" — waar zij om vroeg', JSON.stringify(soorten));
-  const st0 = await p.$eval('#extra-st', x => x.textContent);
-  ok(/Kies eerst/.test(st0), 'met uitleg dat je eerst het soort kiest', st0);
+  const st0 = await p.$eval('[data-fst]', x => x.textContent);
+  ok(/eigen foto.*Vinted/.test(st0), 'zegt dat er voor Vinted nog een eigen foto mist', st0);
 
   // 2. Een foto toevoegen als "zo gestyled".
   const bestand = path.join(require('os').tmpdir(), 'extra-test.jpg');
   fs.writeFileSync(bestand, JPG);
-  await p.setInputFiles('#extra-in', bestand);
+  await p.setInputFiles('[data-fsoort="gestyled"]', bestand);
   await p.waitForTimeout(1500);
   const na = await p.evaluate(i => {
     const s = JSON.parse(localStorage.getItem('stijlstudio-v2'));
@@ -62,13 +63,12 @@ const JPG = Buffer.from('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP/////////////////////
 
   // 3. Hij is te zien, met zijn soort eronder.
   const zicht = await p.$$eval('.extra-fotos figure', xs => xs.map(x => ({ cap: x.querySelector('figcaption').textContent, src: x.querySelector('img').getAttribute('src') })));
-  ok(zicht.length === 1, 'hij staat in beeld', JSON.stringify(zicht));
-  ok(/zo gestyled/.test(zicht[0].cap), 'met het soort eronder', zicht[0].cap);
-  ok(/c_limit,w_300/.test(zicht[0].src), 'klein ingeladen, niet op volle grootte', zicht[0].src);
+  ok(zicht.length === 2 && zicht[0].cap === 'hoofdfoto', 'hij staat in beeld, naast de hoofdfoto', JSON.stringify(zicht));
+  ok(/zo gestyled/.test(zicht[1].cap), 'met het soort eronder', zicht[1].cap);
+  ok(/c_limit,w_300/.test(zicht[1].src), 'klein ingeladen, niet op volle grootte', zicht[1].src);
 
   // 4. Een tweede foto met een ander soort.
-  await p.click('[data-fsoort="detail"]');
-  await p.setInputFiles('#extra-in', bestand);
+  await p.setInputFiles('[data-fsoort="detail"]', bestand);
   await p.waitForTimeout(1500);
   const twee = await p.evaluate(i => (JSON.parse(localStorage.getItem('stijlstudio-v2')).items[i] || {}).fotos || [], id);
   ok(twee.length === 2, 'twee foto\'s bij hetzelfde stuk', String(twee.length));
@@ -76,7 +76,7 @@ const JPG = Buffer.from('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP/////////////////////
   ok(twee[0].id !== twee[1].id, 'en elk een eigen id');
 
   // 5. Weghalen werkt, en alleen die ene.
-  await p.click('[data-fweg="0"]');
+  await p.click('[data-fweg]');
   await p.waitForTimeout(800);
   const over = await p.evaluate(i => (JSON.parse(localStorage.getItem('stijlstudio-v2')).items[i] || {}).fotos || [], id);
   ok(over.length === 1, 'één weggehaald laat de ander staan', JSON.stringify(over.map(x => x.soort)));
@@ -92,6 +92,42 @@ const JPG = Buffer.from('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP/////////////////////
     return Object.values(s.items).some(o => Array.isArray(o.fotos) && o.fotos.length);
   });
   ok(inStaat, 'het zit in de staat die naar de opslag gaat');
+
+  // 8. Geen maximum: twaalf eigen foto's in één keer, voor Vinted.
+  const eigen = () => p.evaluate(i => JSON.parse(localStorage.getItem('stijlstudio-v2')).items[i].fotos.filter(f => f.soort === 'eigen'), id);
+  await p.setInputFiles('[data-fsoort="eigen"]', Array(12).fill(bestand));
+  await p.waitForFunction(() => document.querySelectorAll('.extra-fotos figure').length === 14, null, { timeout: 15000 }).catch(() => {});
+  const e12 = await eigen();
+  ok(e12.length === 12 && new Set(e12.map(f => f.id)).size === 12, "twaalf eigen foto's in één keer, elk een eigen id", String(e12.length));
+  ok(!/Vinted/.test(await p.$eval('[data-fst]', x => x.textContent)), 'dan is de Vinted-melding weg');
+  await p.click('.extra-fotos figure:nth-child(3) [data-fkijk]');
+  ok(/extra_3/.test(await p.$eval('.blad .groot-foto', x => x.src)), 'een tik laat de foto groot zien', await p.$eval('.blad .groot-foto', x => x.src));
+
+  // Ook als het stuk al bij Vinted staat: juist dan heb je eigen foto's nodig.
+  await p.click('.blad [data-a="vinted"]'); await p.waitForTimeout(500);
+  await p.goto('http://127.0.0.1:8775/#kast/beslissen');
+  await p.click('[data-chips="b-lijst"] [data-w="vinted"]'); await p.click(`.raster [data-item="${id}"]`);
+  await p.setInputFiles('.blad [data-fsoort="eigen"]', bestand); await p.waitForTimeout(800);
+  ok((await eigen()).length === 13, 'bij Vinted kun je er nog een eigen foto bij zetten', String((await eigen()).length));
+
+  // 9. Mislukt uploaden: dat staat er, en er komt niets bij.
+  await p.route(/api\.cloudinary\.com/, r => r.fulfill({ status: 400, contentType: 'application/json', body: '{"error":{"message":"te groot"}}' }));
+  await p.setInputFiles('[data-fsoort="eigen"]', bestand); await p.waitForTimeout(800);
+  ok(/niet toegevoegd: te groot/.test(await p.$eval('[data-fst]', x => x.textContent)) && (await eigen()).length === 13, 'een mislukte foto wordt gemeld');
+  await p.unroute(/api\.cloudinary\.com/);
+
+  // 10. Bij Lauren werkt het hetzelfde, ook bij een stuk zonder hoofdfoto.
+  await p.route(/api\.cloudinary\.com/, r => { uploads.push(r.request().postData().match(/name="public_id"\r?\n\r?\n([^\r\n]+)/)[1]);
+    return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ secure_url: 'https://res.cloudinary.com/dhggari0g/image/upload/v1/lauren_x.jpg' }) }); });
+  await p.click('.blad-dicht'); await p.waitForTimeout(400);
+  await p.goto('http://127.0.0.1:8775/#kast/lauren'); await p.click('#l-nieuw');
+  await p.fill('#l-naam', 'Trui'); await p.click('#l-ok'); await p.waitForTimeout(500);
+  await p.click('#l-raster .tegel');
+  for (const s of ['eigen', 'winkel', 'gedragen']) { await p.setInputFiles(`[data-fsoort="${s}"]`, bestand); await p.waitForTimeout(500); }
+  const lf = await p.evaluate(() => JSON.parse(localStorage.getItem('stijlstudio-v2')).lauren.stukken[0].fotos);
+  ok(lf.map(f => f.soort).join() === 'eigen,winkel,gedragen', "Lauren: de drie soorten foto's staan bij haar stuk", JSON.stringify(lf));
+  ok(uploads.slice(-3).every(u => u.startsWith('griette-lauren/')), 'in haar eigen map', uploads.slice(-3).join());
+  ok(await p.$('#l-raster .tegel img') !== null, 'zonder hoofdfoto staat de eerste foto op de tegel');
 
   ok(errs.length === 0, 'geen fouten', errs.join(' | '));
   await b.close();
