@@ -17,6 +17,9 @@ const lijstVan = i => i.waar || (i.teKlein ? 'klein' : 'kast');
 const GEKOZEN = {
   kast: 'Hangt weer in de kast', klein: 'Staat bij Te klein', vinted: 'Staat bij Vinted', verkocht: 'Verkocht, mooi!', weg: 'Staat bij Weg',
 };
+// Er past maar weinig op een tegel: koos Lauren iets, dan ziet Jet alleen dat.
+const labels = (i, kijken) => !kijken && (i.gekozen || {}).door === 'Lauren' ? '<span class="label">koos Lauren</span>'
+  : (i.maat ? `<span class="label">${esc(i.maat)}</span>` : '') + (['verkocht', 'weg'].includes(i.waar) ? '' : '<span class="label foto-erbij">＋ foto</span>');
 const vandaag = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
 
 // Eén keuze op één stuk: 'terug', 'klein', 'past', 'vinted', 'verkocht' of 'weg'.
@@ -62,9 +65,7 @@ export default function laurenPagina(el, app, { kijken = false, uit } = {}) {
       ${lijsten.length > 1 ? chips('l-lijst', lijsten, filter.lijst) : ''}
       ${soorten.length > 1 ? chips('l-soort', [['', 'Alles'], ...soorten.map(s => [s, s])], filter.soort) : ''}
     </div>` : ''}
-    <div class="raster" id="l-raster">${lijst.map(i => tegel({ ...i, kleur: [i.kleur] }, (i.maat ? `<span class="label">${esc(i.maat)}</span>` : '')
-      + (!kijken && (i.gekozen || {}).door === 'Lauren' ? '<span class="label">koos Lauren</span>' : '')
-      + (['verkocht', 'weg'].includes(i.waar) ? '' : '<span class="label foto-erbij">＋ foto</span>'))).join('')
+    <div class="raster" id="l-raster">${lijst.map(i => tegel({ ...i, kleur: [i.kleur] }, labels(i, kijken))).join('')
       || `<p class="leeg-melding" style="grid-column:1/-1">${alle.length ? 'Er hangt nu niets in de kast.' : 'Hier komt de kleding van Lauren.'}</p>`}</div>
     ${kijken ? '' : toegangHtml(app)}`;
 
@@ -102,6 +103,14 @@ function detail(app, id, klaar, kijken) {
     <img class="groot-foto" alt="" hidden>
     <h2>${esc(i.naam)}</h2>
     ${lijstVan(i) === 'kast' ? '' : `<p class="klein">${LIJSTEN.find(l => l[0] === lijstVan(i))[1]}${g ? `, gekozen door ${esc(g.door)} op ${esc(datumNL(g.op))}` : ''}.</p>`}
+    ${i.waar ? knop('terug', i.teKlein ? 'Terug naar Te klein' : 'Terug in de kast', ' vol') : ''}
+    <div class="rij" style="margin:12px 0;flex-wrap:wrap">
+      ${i.waar ? '' : i.teKlein ? knop('past', 'Past toch nog') : knop('klein', 'Te klein')}
+      ${i.waar === 'vinted' ? '' : knop('vinted', 'Naar Vinted')}
+      ${i.waar === 'verkocht' ? '' : knop('verkocht', i.waar === 'vinted' ? 'Verkocht' : 'Al verkocht')}
+      ${i.waar === 'weg' ? '' : knop('weg', 'Weg')}
+      ${kijken ? '' : knop('bewerk', 'Aanpassen')}
+    </div>
     <div id="foto-vak"></div>
     <dl class="labels">
       ${rij('Maat', esc(i.maat))}
@@ -110,15 +119,7 @@ function detail(app, id, klaar, kijken) {
       ${rij('Winkel', esc(i.winkel))}
       ${rij('Besteld', i.besteld && esc(datumNL(i.besteld)))}
       ${rij('Prijs', i.prijs ? esc(euro(i.prijs)) : '')}
-    </dl>
-    ${i.waar ? knop('terug', i.teKlein ? 'Terug naar Te klein' : 'Terug in de kast', ' vol') : ''}
-    <div class="rij" style="margin-top:12px;flex-wrap:wrap">
-      ${i.waar ? '' : i.teKlein ? knop('past', 'Past toch nog') : knop('klein', 'Te klein')}
-      ${i.waar === 'vinted' ? '' : knop('vinted', 'Naar Vinted')}
-      ${i.waar === 'verkocht' ? '' : knop('verkocht', i.waar === 'vinted' ? 'Verkocht' : 'Al verkocht')}
-      ${i.waar === 'weg' ? '' : knop('weg', 'Weg')}
-      ${kijken ? '' : knop('bewerk', 'Aanpassen')}
-    </div>`);
+    </dl>`);
   fotoVak($('#foto-vak', b), {
     id, map: 'griette-lauren', groot: $('.groot-foto', b),
     stuk: () => laurenStukken(app).find(x => x.id === id),
