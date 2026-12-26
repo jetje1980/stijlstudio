@@ -16,8 +16,12 @@ export function stip(kleur, groot = 12) {
   return `<span class="stip" style="width:${groot}px;height:${groot}px;background:${hex(kleur)}" title="${esc(kleur)}"></span>`;
 }
 
+// Alle extra foto's van een stuk, en de foto die je als eerste ziet.
+export const extraFotos = i => (i && Array.isArray(i.fotos) ? i.fotos.filter(f => f && f.url) : []);
+export const eersteFoto = i => i.foto || (extraFotos(i)[0] || {}).url;
+
 export function tegel(item, extra = '') {
-  const f = foto(item.foto, 300);
+  const f = foto(eersteFoto(item), 300);
   return `<button class="tegel" data-item="${esc(item.id)}" type="button">
     ${f ? `<img src="${esc(f)}" alt="" loading="lazy">` : `<span class="tegel-leeg" style="background:${hex(item.kleur[0])}"></span>`}
     <span class="tegel-naam">${esc(item.naam)}</span>${extra}

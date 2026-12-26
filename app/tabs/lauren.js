@@ -1,7 +1,8 @@
 // Lauren: haar kleding, op een eigen pagina onder Kast. Haar stukken staan in
 // staat.lauren.stukken en dus nooit in app.kast(): ze tellen niet mee in jouw
 // kast en komen niet in outfits, tassen of "Wat draag ik?".
-import { esc, $, $$, tegel, stip, foto, blad, melding, chips, verklein, upload } from '../ui.js';
+import { esc, $, $$, tegel, stip, foto, blad, melding, chips, verklein, upload, extraFotos } from '../ui.js';
+import { fotoVak } from './fotos.js';
 
 export const SOORTEN = ['trui', 'top', 'broek', 'jeans', 'rok', 'jurk', 'jas', 'schoenen', 'accessoire', 'overig'];
 const filter = { soort: '', klein: false };
@@ -46,8 +47,9 @@ function detail(app, id, klaar) {
   if (!i) return;
   const rij = (kop, w) => w ? `<dt>${kop}</dt><dd>${w}</dd>` : '';
   const b = blad(`
-    ${i.foto ? `<img class="groot-foto" src="${esc(foto(i.foto, 900))}" alt="">` : ''}
+    <img class="groot-foto" alt="" hidden>
     <h2>${esc(i.naam)}</h2>
+    <div id="foto-vak"></div>
     <dl class="labels">
       ${rij('Maat', esc(i.maat))}
       ${rij('Kleur', i.kleur && stip(i.kleur) + ' ' + esc(i.kleur))}
@@ -61,6 +63,11 @@ function detail(app, id, klaar) {
       <button class="knop licht" data-a="bewerk" type="button">Aanpassen</button>
       <button class="knop licht" data-a="weg" type="button">Verwijderen</button>
     </div>`);
+  fotoVak($('#foto-vak', b), {
+    id, map: 'griette-lauren', groot: $('.groot-foto', b),
+    stuk: () => laurenStukken(app).find(x => x.id === id),
+    wijzig: fn => { wijzig(app, l => { const x = l.stukken.find(y => y.id === id); if (x) x.fotos = fn(extraFotos(x)); }); klaar(); },
+  });
   b.addEventListener('click', e => {
     const a = e.target.closest('[data-a]'); if (!a) return;
     if (a.dataset.a === 'bewerk') { b.sluit(); bewerk(app, i, klaar); return; }
