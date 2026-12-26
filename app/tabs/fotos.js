@@ -80,3 +80,10 @@ export function fotoVak(vak, { id, map, stuk, wijzig, groot }) {
   }
   teken();
 }
+
+// Hetzelfde vak voor een stuk uit jouw kast, ook als het al bij Vinted of Weg staat.
+export const kastFotoVak = (app, id, b) => fotoVak($('#foto-vak', b), {
+  id, map: 'griette-item-extra', groot: $('.groot-foto', b),
+  stuk: () => app.alles().find(x => x.id === id),
+  wijzig: fn => app.bij(s => { (s.items[id] ||= {}).fotos = fn(extraFotos({ ...s.nieuw.find(x => x.id === id), ...s.items[id] })); }),
+});

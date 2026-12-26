@@ -7,7 +7,8 @@ import { labelsVoorFoto } from '../ai.js';
 import { syncStatus } from '../opslag.js';
 import { broekenBij, schoenenBij } from '../broek-schoen.js';
 import laurenPagina from './lauren.js';
-import { fotoVak } from './fotos.js';
+import { kastFotoVak } from './fotos.js';
+import beslissenPagina, { teBeslissen, verplaats } from './beslissen.js';
 
 const ROLLEN = [['', 'Alles'], ['boven', 'Boven'], ['onder', 'Onder'], ['heel', 'Jurk & set'], ['laag', 'Laagjes'], ['jas', 'Jassen'], ['schoen', 'Schoenen'], ['tas', 'Tassen'], ['accessoire', 'Accessoires']];
 const TAILLE = { hoog: 'hoge taille', midden: 'middelhoge taille', laag: 'lage taille' };
@@ -20,6 +21,7 @@ export default function kastTab(el, app, [sub]) {
   if (sub === 'shop') return shop(el, app);
   if (sub === 'inzicht') return inzicht(el, app);
   if (sub === 'lauren') return laurenPagina(el, app);
+  if (sub === 'beslissen') return beslissenPagina(el, app);
   const kast = app.kast();
   const log = app.draaglog();
   const teCheck = kast.filter(i => !i.nagekeken).length;
@@ -27,7 +29,7 @@ export default function kastTab(el, app, [sub]) {
   el.innerHTML = `
     <div class="tab-kop"><div><h1>Kast</h1><p class="sub">${kast.length} stuks</p></div>
       <div class="rij"><span class="sync">${esc(syncStatus)}</span><button class="knop" id="nieuw" type="button">＋ Stuk</button></div></div>
-    <div class="chips"><span class="chip aan">Mijn kast</span><a class="chip" href="#kast/lauren" style="text-decoration:none">Lauren →</a></div>
+    <div class="chips"><span class="chip aan">Mijn kast</span><a class="chip" href="#kast/lauren" style="text-decoration:none">Lauren →</a><a class="chip" href="#kast/beslissen" style="text-decoration:none">Beslissen${teBeslissen(app).length ? ` (${teBeslissen(app).length})` : ''} →</a></div>
     ${teCheck ? `<div class="balk"><span><b>${teCheck}</b> stuks met labels die ik heb afgeleid. Kijk je ze na?</span><button class="knop" id="check" type="button">Nakijken</button></div>` : ''}
     <div class="zoek">
       <input class="veld" id="zoekveld" type="search" placeholder="Zoek op naam, merk of kleur" value="${esc(filter.zoek)}">
@@ -130,6 +132,10 @@ export function detail(app, id, klaar) {
       <dt>In outfits</dt><dd>${inOutfits.length}</dd>
       ${maatje ? `<dt>Set</dt><dd>met ${esc(maatje.naam)}</dd>` : ''}
     </dl>
+    <div class="rij" style="margin-top:12px">
+      <button class="knop licht" data-a="vinted" type="button">Naar Vinted</button>
+      <button class="knop licht" data-a="weg" type="button">Weg</button>
+    </div>
     ${rapportZegt.length ? `<h3>Je rapport zegt</h3><ul class="tips">${rapportZegt.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
     ${bsBijHtml(i, app.kast())}
     <div class="rij" style="margin-top:16px">
@@ -138,17 +144,12 @@ export function detail(app, id, klaar) {
     </div>
     <div class="rij" style="margin-top:8px">
       <button class="knop licht" data-a="labels" type="button">Labels aanpassen</button>
-      <button class="knop licht" data-a="weg" type="button">Verwijderen</button>
     </div>
     ${['boven', 'onder', 'laag'].includes(i.rol) ? `<div class="rij" style="margin-top:8px">${maatje
       ? '<button class="knop licht" data-a="set-los" type="button">Set losmaken</button>'
       : '<button class="knop licht" data-a="set" type="button">Maak een set met…</button>'}</div>` : ''}`, { opSluiten: klaar });
 
-  fotoVak($('#foto-vak', b), {
-    id, map: 'griette-item-extra', groot: $('.groot-foto', b),
-    stuk: () => app.item(id),
-    wijzig: fn => app.bij(s => { (s.items[id] ||= {}).fotos = fn(extraFotos({ ...s.nieuw.find(x => x.id === id), ...s.items[id] })); }),
-  });
+  kastFotoVak(app, id, b);
 
   b.addEventListener('click', e => {
     const a = e.target.closest('[data-a]'); if (!a) return;
@@ -178,9 +179,11 @@ export function detail(app, id, klaar) {
       app.bij(s => { for (const x of [id, maatje.id]) s.items[x] = { ...(s.items[x] || {}), set: null }; });
       b.sluit(); melding('Set losgemaakt');
     }
-    if (a.dataset.a === 'weg' && confirm(`${i.naam} uit je kast halen?`)) {
-      app.bij(s => { s.weg.push(id); });
-      b.sluit(); melding('Verwijderd');
+    if (a.dataset.a === 'weg' || a.dataset.a === 'vinted') {
+      const n = inOutfits.length;
+      if (!confirm(`${i.naam} ${a.dataset.a === 'weg' ? 'uit je kast halen' : 'naar Vinted'}?${n ? ` Het zit in ${n} outfit${n === 1 ? '' : 's'}.` : ''} Terugzetten kan altijd bij Beslissen.`)) return;
+      verplaats(app, id, a.dataset.a);
+      b.sluit(); melding(a.dataset.a === 'weg' ? 'Staat bij Weg' : 'Staat bij Vinted');
     }
   });
 }

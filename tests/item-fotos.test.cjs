@@ -103,10 +103,17 @@ const JPG = Buffer.from('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP/////////////////////
   await p.click('.extra-fotos figure:nth-child(3) [data-fkijk]');
   ok(/extra_3/.test(await p.$eval('.blad .groot-foto', x => x.src)), 'een tik laat de foto groot zien', await p.$eval('.blad .groot-foto', x => x.src));
 
+  // Ook als het stuk al bij Vinted staat: juist dan heb je eigen foto's nodig.
+  await p.click('.blad [data-a="vinted"]'); await p.waitForTimeout(500);
+  await p.goto('http://127.0.0.1:8775/#kast/beslissen');
+  await p.click('[data-chips="b-lijst"] [data-w="vinted"]'); await p.click(`.raster [data-item="${id}"]`);
+  await p.setInputFiles('.blad [data-fsoort="eigen"]', bestand); await p.waitForTimeout(800);
+  ok((await eigen()).length === 13, 'bij Vinted kun je er nog een eigen foto bij zetten', String((await eigen()).length));
+
   // 9. Mislukt uploaden: dat staat er, en er komt niets bij.
   await p.route(/api\.cloudinary\.com/, r => r.fulfill({ status: 400, contentType: 'application/json', body: '{"error":{"message":"te groot"}}' }));
   await p.setInputFiles('[data-fsoort="eigen"]', bestand); await p.waitForTimeout(800);
-  ok(/niet toegevoegd: te groot/.test(await p.$eval('[data-fst]', x => x.textContent)) && (await eigen()).length === 12, 'een mislukte foto wordt gemeld');
+  ok(/niet toegevoegd: te groot/.test(await p.$eval('[data-fst]', x => x.textContent)) && (await eigen()).length === 13, 'een mislukte foto wordt gemeld');
   await p.unroute(/api\.cloudinary\.com/);
 
   // 10. Bij Lauren werkt het hetzelfde, ook bij een stuk zonder hoofdfoto.
