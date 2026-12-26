@@ -9,6 +9,7 @@ Taal in code, commentaar en UI: Nederlands, informeel (je/jij).
   - `app/vorm.js` — silhouet, stofcontrast en kleurverhouding van een hele look. Rekent de verhouding uit rolvlakken, zodat een inspiratiebeeld en een outfit uit de kast door dezelfde regels gaan.
   - `app/broek-schoen.js` — welke schoen onder welke broek (stylingtheorie, met bronnen). Blokkeert nooit een outfit.
   - `app/engine.js` — de stylist die rekent: rapportregels, sferen, wensen, weer, voorstellen, de look van de dag (`dagLook`), wisselen en de tas. Geen AI. `laagVan()` zegt of een stuk basis, midden of buiten is (blazer en bodywarmer = buiten); nooit twee keer buiten. Voorstellen komen uit `app.draagbaar()`: je kast zonder wat "(onderweg)" in de naam heeft.
+  - `app/leren.js` — de stylist die leert: redenen waarom een look net niet klopt (rekenen, geen AI), en inzichten per gelegenheid (`staat.inzichten`, alleen `status: 'ja'` telt mee in de score, nooit als verbod). `app/tabs/reageer.js` is het gesprek na "Net niet" en de bladzijde Zo snap ik jou. Wat Jet vertelde hoort in de staat, nooit in de code.
   - `app/ai.js` — de enige AI-aanroepen (labels uit een foto, "waarom", spiegelcheck) via de Supabase-functie `claude`.
   - `app/opslag.js` — jouw staat in localStorage, en online bewaren. Ingelogd: rechtstreeks naar `public.stijlstudio_data` met je eigen token (row level security). Anders de oude weg via de functie `griette-prive` met wachtwoord.
   - `app/inloggen.js` — inloggen met een mailtje (magic link), met de hand geschreven: link aanvragen, de sessie uit de adresbalk oppakken, token verversen, uitloggen.
@@ -56,6 +57,7 @@ Taal in code, commentaar en UI: Nederlands, informeel (je/jij).
 - `node tests/straal.test.cjs` — "Hier straal ik": foto's van jezelf als inspiratie, per gelegenheid, nooit in je kast.
 - `node tests/influencers.test.cjs` — Mijn influencers: toevoegen, screenshots erbij, notitie naar de stylist.
 - `node tests/verkleed.test.cjs` — de verkleedkast: niet in je kast of voorstellen, wel in je feestlook, toevoegen en terugzetten.
+- `node tests/leren.test.mjs` en `node tests/leren.test.cjs` — net niet, nee, en Zo snap ik jou.
 - `node tests/kleur-proberen.test.cjs` — Stijl › Kleur: "Probeer" en een rijtje kleuren aantikken zoeken door je hele kast, met waarom het klopt.
 - `node tests/fotos-functie.test.mjs` — de echte functie `fotos`: wie bij welke foto's mag. `tests/fotomap.cjs` bootst hem na voor de andere tests.
 - `node tools/check.mjs` — laadt elke module echt in. `node --check` leest een .js als script en mist daardoor een backtick in een prompttekst, die de string stilletjes afsluit.

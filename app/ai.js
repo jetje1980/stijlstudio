@@ -20,10 +20,14 @@ const klein = url => /res\.cloudinary\.com/.test(url) ? url.replace('/image/uplo
 let rapportKort = '';
 // Wat jij zelf schreef over wie je volgt. Gaat mee onder het rapport.
 let influencers = () => [];
+// Wat jij over jezelf bevestigde (Stijl › Zo snap ik jou).
+let inzichten = () => [];
+export const zetInzichten = lees => { inzichten = lees; };
 export const zetInfluencers = lees => { influencers = lees; };
 function systeem() {
   const met = influencers().filter(i => i.notitie);
-  return rapportKort + (met.length ? '\nWat haar aanspreekt bij wie ze volgt (inspiratie, na het rapport): ' + met.map(i => `@${i.id}: ${i.notitie}`).join('; ') : '');
+  const weet = inzichten().filter(x => x.status === 'ja');
+  return rapportKort + (weet.length ? '\nWat ze zelf bevestigde (gelegenheid: inzicht): ' + weet.map(x => `${x.gelegenheid}: ${x.tekst}`).join('; ') : '') + (met.length ? '\nWat haar aanspreekt bij wie ze volgt (inspiratie, na het rapport): ' + met.map(i => `@${i.id}: ${i.notitie}`).join('; ') : '');
 }
 export function zetRapport(r) {
   rapportKort = [

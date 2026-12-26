@@ -9,7 +9,7 @@ const typen = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 const server = http.createServer((q, r) => {
   const f = path.join(root, decodeURIComponent(q.url.split('?')[0]).replace(/\/$/, '/index.html'));
   fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end(); } else { r.writeHead(200, { 'content-type': typen[path.extname(f)] || 'application/octet-stream' }); r.end(d); } });
-}).listen(8779, '127.0.0.1');
+}).listen(8763, '127.0.0.1');
 const { chromium } = require('playwright');
 let fout = 0;
 const ok = (c, t, extra) => { console.log((c ? '✓ ' : '✗ ') + t + (!c && extra ? '  → ' + extra : '')); if (!c) fout++; };
@@ -58,7 +58,7 @@ async function nieuweApp(b, lokaal, vragen) {
   {
     const vragen = [];
     const { p, errs } = await nieuweApp(b, staatMetFotos(), vragen);
-    await p.goto('http://127.0.0.1:8779/#outfits/maak');
+    await p.goto('http://127.0.0.1:8763/#outfits/maak');
     await p.waitForSelector('#voorstellen .kaart', { timeout: 20000 });
     await p.click('#voorstellen .kaart:first-child [data-a="ai"]');
     await p.waitForTimeout(1200);
@@ -93,7 +93,7 @@ async function nieuweApp(b, lokaal, vragen) {
     const uit = JSON.parse(staatMetFotos());
     uit.instel.stylingfotos = false;
     const { p } = await nieuweApp(b, JSON.stringify(uit), vragen);
-    await p.goto('http://127.0.0.1:8779/#outfits/maak');
+    await p.goto('http://127.0.0.1:8763/#outfits/maak');
     await p.waitForSelector('#voorstellen .kaart', { timeout: 20000 });
     await p.click('#voorstellen .kaart:first-child [data-a="ai"]');
     await p.waitForTimeout(1200);
@@ -110,7 +110,7 @@ async function nieuweApp(b, lokaal, vragen) {
   {
     const vragen = [];
     const { p } = await nieuweApp(b, staatMetFotos(), vragen);
-    await p.goto('http://127.0.0.1:8779/#stijl/kennis');
+    await p.goto('http://127.0.0.1:8763/#stijl/kennis');
     await p.waitForSelector('#sf', { timeout: 15000 });
     const kaart = await p.evaluate(() => document.querySelector('.kaart:has(#sf)').textContent.replace(/\s+/g, ' '));
     ok(/Dat kost geld/.test(kaart), 'er staat dat het geld kost', kaart.slice(0, 80));
@@ -129,7 +129,7 @@ async function nieuweApp(b, lokaal, vragen) {
   {
     const vragen = [];
     const { p, errs } = await nieuweApp(b, null, vragen);
-    await p.goto('http://127.0.0.1:8779/#outfits/maak');
+    await p.goto('http://127.0.0.1:8763/#outfits/maak');
     await p.waitForSelector('#voorstellen .kaart', { timeout: 20000 });
     await p.click('#voorstellen .kaart:first-child [data-a="ai"]');
     await p.waitForTimeout(1200);

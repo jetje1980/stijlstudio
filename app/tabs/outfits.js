@@ -5,6 +5,8 @@ import { planKaart, koppelPlan, planBlad, komendePlannen, heeftPlan, overHoeveel
 import { stelVoor, dagLook, alternatieven, maakOutfit, slotVan, andereKleur, voegStukToe, beoordeel, SFEREN, WENSEN, weerKlasse, geschatteTemp, outfitPastBijWeer } from '../engine.js';
 import { METHODEN, info, lijktOp } from '../kleur.js';
 import { klopt } from '../vorm.js';
+import { redenenVoor, neeParen } from '../leren.js';
+import { netNiet, zegNee } from './reageer.js';
 import { esc, $, $$, collage, foto, blad, melding, chips, stip, tegel, verklein, extraFotos } from '../ui.js';
 import { tekenKaart, deelOfBewaar } from '../kaart.js';
 import { vertelOver, spiegelcheck, FOTO_CENT } from '../ai.js';
@@ -175,8 +177,11 @@ function netGedragen(app) {
   return new Set(ids.filter(id => perId[id] && ['boven', 'onder', 'heel', 'laag'].includes(perId[id].rol)));
 }
 
+// Wat de stylist over een gewone dag van je weet.
+const geleerd = app => ({ inzichten: redenenVoor(app.staat()), nee: [...neeParen(app.staat())] });
+
 function vandaagCtx(app) {
-  return { rapport: app.data.rapport, weer: weerInfo ? weerInfo.klasse : weerKlasse(null), geheugen: app.staat().geheugen, seed: vandaagSeed, smaak: huidigeSmaak(app), recent: netGedragen(app) };
+  return { ...geleerd(app), rapport: app.data.rapport, weer: weerInfo ? weerInfo.klasse : weerKlasse(null), geheugen: app.staat().geheugen, seed: vandaagSeed, smaak: huidigeSmaak(app), recent: netGedragen(app) };
 }
 
 function vandaag(el, app, opnieuw) {
@@ -201,8 +206,10 @@ function vandaag(el, app, opnieuw) {
     : (o.centraal && o.items.includes(o.centraal) ? `<p class="klein">Vandaag uit je kast gehaald: <b>${esc(o.centraal.naam)}</b></p>` : '') + outfitHtml(o) + `
     <div class="rij" style="margin-top:10px">
       <button class="knop" data-v="aan" type="button">Vandaag aan</button>
-      <button class="knop licht" data-v="andere" type="button">Andere</button>
-    </div>` + meer(`
+      <button class="knop licht" data-v="netniet" type="button">Net niet</button>
+      <button class="knop licht" data-v="nee" type="button">Nee</button>
+    </div>
+    <button class="kan-ook" data-v="andere" type="button">Laat nog iets zien →</button>` + meer(`
       <button class="knop licht" data-slot="jas" type="button">${o.slots.jas ? 'Andere jas, of zonder' : 'Jas erbij?'}</button>
       <button class="knop licht" data-v="erbij" type="button">＋ Stuk erbij</button>
       <button class="knop licht" data-v="kleur" type="button">Andere kleur</button>
@@ -219,6 +226,8 @@ function vandaag(el, app, opnieuw) {
     const a = e.target.closest('[data-v]'); if (!a) return;
     if (a.dataset.v === 'spiegel') return spiegel(app);
     if (a.dataset.v === 'aan') vandaagBijhouden(app, vandaagOutfit, dragenOpnieuw);
+    if (a.dataset.v === 'netniet') netNiet(app, vandaagOutfit, vandaagCtx(app), zet);
+    if (a.dataset.v === 'nee') zegNee(app, vandaagOutfit, () => { vandaagSeed++; vandaag(el, app, true); });
     if (a.dataset.v === 'andere') { vandaagSeed++; vandaag(el, app, true); }
     if (a.dataset.v === 'kleur') andereKleurBlad(app, vandaagOutfit, vandaagCtx(app), [], zet);
     if (a.dataset.v === 'erbij') stukErbij(app, vandaagOutfit, vandaagCtx(app), [], zet);
@@ -335,6 +344,7 @@ export function vanIds(app, ids, ctx) {
 
 function context(app) {
   return {
+    ...geleerd(app),
     rapport: app.data.rapport, weer: keuze.weer || (weerInfo ? weerInfo.klasse : weerKlasse(null)),
     sfeer: keuze.sfeer, sjiek: keuze.schuif ? keuze.sjiek : null, contrast: keuze.contrast, printMix: keuze.printMix, smaak: huidigeSmaak(app), methode: keuze.methode, kleur: keuze.kleur,
     wensen: keuze.wensen, anker: keuze.anker, geheugen: app.staat().geheugen, seed: keuze.seed,
@@ -705,6 +715,7 @@ function toonVoorstellen(el, app) {
       <button class="knop licht" data-a="kleur" type="button">Andere kleur</button>
       <button class="knop licht" data-a="erbij" type="button">＋ Stuk erbij</button>
       <button class="knop licht" data-a="oordeel" type="button">Wat vind je ervan?</button>
+      <button class="knop licht" data-a="netniet" type="button">Net niet</button>
     </div></div>`).join('')
     + `<p class="klein" style="text-align:center">${begin + 1}–${begin + lijst.length} van ${voorraad.lijst.length} looks</p>
       <button class="knop licht vol" id="meer" type="button">${begin + per >= voorraad.lijst.length ? 'Weer vooraan beginnen' : 'Andere voorstellen'}</button>`;
@@ -723,6 +734,7 @@ function toonVoorstellen(el, app) {
       const a = e.target.closest('[data-a]'); if (!a) return;
       if (a.dataset.a === 'kleur') return andereKleurBlad(app, o, { ...context(app), methode: null, kleur: null, anker: [] }, [], vervang);
       if (a.dataset.a === 'erbij') return stukErbij(app, o, { ...context(app), methode: null, kleur: null, anker: [] }, [], vervang);
+      if (a.dataset.a === 'netniet') return netNiet(app, o, context(app), vervang);
       if (a.dataset.a === 'oordeel') return oordeelBlad(app, o, { ...context(app), methode: null, kleur: null, anker: [] }, null, vervang);
       const naam = (ai && ai.naam) || standaardNaam(o);
       if (a.dataset.a === 'bewaar') {

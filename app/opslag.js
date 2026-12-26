@@ -103,6 +103,8 @@ export const leeg = () => ({
   tassen: [],
   kennis: [],         // jouw screenshots en notities
   inspo: [],          // inspiratiebeelden met bevestigde analyse
+  reacties: [],       // {id, datum, oordeel, items, paar, reden, woorden}: wat je van een look vond
+  inzichten: [],      // {id, reden, tekst, gelegenheid, van, status}: 'vermoeden', 'ja' of 'nee'; alleen 'ja' telt mee
   influencers: [],    // {id: Instagram-naam, notitie}: wie je volgt en wat jou aanspreekt
   gekocht: [],
   lauren: { stukken: [] }, // Laurens kleding (#kast/lauren), los van je eigen kast
@@ -145,7 +147,7 @@ function gelijkeAfkomst(hier, daar) {
   const ids = (lijst, veld) => new Set((lijst || []).map(x => (x && x[veld]) || x));
   const onbekend = (a, b) => [...a].some(x => !b.has(x));
   if (onbekend(new Set(Object.keys(daar.items || {})), new Set(Object.keys(hier.items || {})))) return false;
-  for (const veld of ['nieuw', 'tassen', 'inspo', 'kennis', 'gekocht', 'vinted', 'verkocht']) {
+  for (const veld of ['nieuw', 'tassen', 'inspo', 'kennis', 'gekocht', 'vinted', 'verkocht', 'inzichten']) {
     if (onbekend(ids(daar[veld], 'id'), ids(hier[veld], 'id'))) return false;
   }
   // Beslist op dit toestel? Dan staat het stuk nu in nieuw.

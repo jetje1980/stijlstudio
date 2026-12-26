@@ -6,7 +6,7 @@ const typen = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 const server = http.createServer((q, r) => {
   const f = path.join(root, decodeURIComponent(q.url.split('?')[0]).replace(/\/$/, '/index.html'));
   fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end(); } else { r.writeHead(200, { 'content-type': typen[path.extname(f)] || 'application/octet-stream' }); r.end(d); } });
-}).listen(8767, '127.0.0.1');
+}).listen(8762, '127.0.0.1');
 const { chromium } = require('playwright');
 let fout = 0;
 const ok = (c, t) => { console.log((c ? '✓ ' : '✗ ') + t); if (!c) fout++; };
@@ -17,7 +17,7 @@ const plus = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.t
   const p = await b.newPage();
   const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
-  const url = 'http://127.0.0.1:8767/#tas';
+  const url = 'http://127.0.0.1:8762/#tas';
   await p.goto(url); await p.waitForSelector('#pak');
 
   await p.fill('#best', 'Terschelling');

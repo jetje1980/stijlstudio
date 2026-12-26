@@ -285,3 +285,15 @@ label.lab { display: block; font-size: 12px; letter-spacing: .1em; text-transfor
 .md-tabel { overflow-x: auto; margin: 8px 0; }
 .md table { border-collapse: collapse; font-size: .85rem; min-width: 100%; }
 .md th, .md td { text-align: left; vertical-align: top; padding: 5px 6px; border-bottom: 1px solid var(--lijn); }
+
+/* Reageren op een look, en "Zo snap ik jou" */
+.kan-ook { display: block; border: 0; background: none; padding: 14px 0 4px; min-height: 44px; font: inherit; color: var(--zacht); cursor: pointer; }
+.praat { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.praat-look { width: 84px; flex: none; }
+.bel { background: var(--vlak); border-radius: 16px 16px 16px 4px; padding: 10px 14px; margin: 0 48px 10px 0; width: fit-content; }
+.bel.jij { background: var(--tekst); color: var(--bg); border-radius: 16px 16px 4px 16px; margin: 0 0 10px auto; max-width: 80%; }
+.inzicht p { margin: 4px 0 8px; font-size: 17px; }
+.inzicht-kop { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: #3d6b45; }
+.inzicht-kop.vermoeden { color: #9a5a1a; }
+#zelf .knop, #snap-zelf .knop { flex: none; }
+[data-anders-look] { max-width: 260px; }
