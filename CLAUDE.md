@@ -14,7 +14,7 @@ Taal in code, commentaar en UI: Nederlands, informeel (je/jij).
   - `app/inloggen.js` — inloggen met een mailtje (magic link), met de hand geschreven: link aanvragen, de sessie uit de adresbalk oppakken, token verversen, uitloggen.
   - `app/slot.js` — het slot op de voordeur. Jets wachtwoord opent alles, Laurens wachtwoord (`staat.lauren.wachtwoord`) alleen haar eigen pagina, via de functie `lauren`. Op 127.0.0.1 is er geen slot. `data/` blijft openbaar op te vragen.
   - `app/kaart.js` — outfitkaart rechtstreeks op canvas (geen html2canvas).
-  - `app/tabs/` — Vandaag en Outfits (allebei in `outfits.js`, eigen knop in de onderbalk; Outfits heeft zoeken op woord en gelegenheden), Kast, Tas, Stijl. `plan.js`: plannen (feest, etentje): een map met datum, link, notitie en afvinklijst; komt op Vandaag als het binnen twee weken is. `lauren.js`: Laurens kleding op `#kast/lauren`, in `staat.lauren.stukken`, los van `app.kast()` en dus nooit in outfits, tassen of tellingen. `inspo.js`: inspiratiebeelden, de check "klopt dit?", je smaak van nu en "maak na".
+  - `app/tabs/` — Vandaag en Outfits (allebei in `outfits.js`, eigen knop in de onderbalk; Outfits heeft zoeken op woord en gelegenheden), Kast, Tas, Stijl. `plan.js`: plannen (feest, etentje): een map met datum, link, notitie en afvinklijst; komt op Vandaag als het binnen twee weken is. `lauren.js`: Laurens kleding op `#kast/lauren`, in `staat.lauren.stukken`, los van `app.kast()` en dus nooit in outfits, tassen of tellingen. `beslissen.js`: blijft het, Vinted of weg, op `#kast/beslissen` (`staat.beslissen`, `staat.vinted`, `staat.weg`); `verplaats()` is de enige plek die een stuk eruit haalt of terugzet. `inspo.js`: inspiratiebeelden, de check "klopt dit?", je smaak van nu en "maak na".
 - `supabase/` — de edge functions, en in `migraties/` de SQL die met de hand in de SQL-editor gedraaid is (de MCP-weg vroeg om een goedkeuring die niet aankwam).
 - `data/` — kast, rapport, kennis en de startoutfits. `kast.json` is gemaakt door `tools/migreer.py` uit een backup van de oude app.
 - De oude app (`griette.html`, `outfitkaart.html`, …) is weg; terug te halen uit commit `8cc14e0`. `tools/dump-oud.js` heeft hem nodig.
@@ -44,4 +44,5 @@ Taal in code, commentaar en UI: Nederlands, informeel (je/jij).
 - `node tests/outfit-overzicht.test.cjs` — je ⭐-outfits, rondjes van 10 en het archief voor voorbije reizen.
 - `node tests/lauren.test.cjs` — Laurens pagina: toevoegen, maat, te klein, weghalen, en nooit in jouw kast.
 - `node tests/slot.test.cjs` — het slot: Lauren komt alleen op haar pagina, Jet overal, een fout wachtwoord nergens.
+- `node tests/beslissen.test.cjs` — kiezen tussen kast, Vinted en weg, ook vanuit de kast, en weer terug.
 - `node tools/check.mjs` — laadt elke module echt in. `node --check` leest een .js als script en mist daardoor een backtick in een prompttekst, die de string stilletjes afsluit.

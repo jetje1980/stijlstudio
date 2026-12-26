@@ -113,6 +113,13 @@ label.lab { display: block; font-size: 12px; letter-spacing: .1em; text-transfor
 .balk b { font-weight: 500; }
 .balk .knop { padding: 8px 12px; font-size: 13px; margin-left: auto; }
 
+/* ── Beslissen ────────────────────────────────────────────── */
+.beslis { display: grid; grid-template-columns: 2fr 3fr; gap: 14px; align-items: center; }
+.beslis > :only-child { grid-column: 1 / -1; }
+.beslis img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 10px; display: block; }
+.beslis .klein { margin: 0 0 10px; }
+.beslis .rij { margin-top: 8px; }
+
 /* ── Kaarten en outfits ───────────────────────────────────── */
 .kaart { background: var(--kaart); border: 1px solid var(--lijn); border-radius: var(--r); padding: 14px; margin-bottom: 12px; }
 .kaart h4 { font: 400 20px/1.2 var(--serif); margin: 0 0 2px; }

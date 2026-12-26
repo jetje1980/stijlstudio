@@ -10,12 +10,12 @@ const server = http.createServer((q, r) => {
   gevraagd.push(q.url);
   const f = path.join(root, decodeURIComponent(q.url.split('?')[0]).replace(/\/$/, '/index.html'));
   fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end(); } else { r.writeHead(200, { 'content-type': typen[path.extname(f)] || 'application/octet-stream' }); r.end(d); } });
-}).listen(8781, '127.0.0.1');
+}).listen(8787, '127.0.0.1');
 const { chromium } = require('playwright');
 let fout = 0;
 const ok = (c, t, extra) => { console.log((c ? '✓ ' : '✗ ') + t + (!c && extra ? '  → ' + extra : '')); if (!c) fout++; };
 // Een echte hostnaam, want op 127.0.0.1 staat het slot open.
-const SITE = 'http://stijl.test:8781/';
+const SITE = 'http://stijl.test:8787/';
 
 (async () => {
   const b = await chromium.launch({ args: ['--host-resolver-rules=MAP stijl.test 127.0.0.1'] });

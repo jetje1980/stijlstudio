@@ -69,6 +69,8 @@ export const leeg = () => ({
   items: {},          // id → aanpassingen op een stuk (labels, nagekeken, naam)
   nieuw: [],          // stukken die je in de nieuwe app toevoegde
   weg: [],            // verwijderde stukken
+  beslissen: [],      // stukken waarvan je nog kiest: kast, Vinted of weg
+  vinted: [],         // {id, sinds, album}: te verkopen; staan ook in weg
   outfits: null,      // null = nog niet overgenomen uit data/outfits.json
   mappen: null,
   gedragen: {},       // datum → [ids]
@@ -113,9 +115,11 @@ function gelijkeAfkomst(hier, daar) {
   const ids = (lijst, veld) => new Set((lijst || []).map(x => (x && x[veld]) || x));
   const onbekend = (a, b) => [...a].some(x => !b.has(x));
   if (onbekend(new Set(Object.keys(daar.items || {})), new Set(Object.keys(hier.items || {})))) return false;
-  for (const veld of ['nieuw', 'tassen', 'inspo', 'kennis', 'gekocht']) {
+  for (const veld of ['nieuw', 'tassen', 'inspo', 'kennis', 'gekocht', 'vinted']) {
     if (onbekend(ids(daar[veld], 'id'), ids(hier[veld], 'id'))) return false;
   }
+  // Beslist op dit toestel? Dan staat het stuk nu in nieuw.
+  if (onbekend(ids(daar.beslissen, 'id'), ids((hier.beslissen || []).concat(hier.nieuw || []), 'id'))) return false;
   if (onbekend(ids((daar.lauren || {}).stukken, 'id'), ids((hier.lauren || {}).stukken, 'id'))) return false;
   if (onbekend(new Set(Object.keys(daar.gedragen || {})), new Set(Object.keys(hier.gedragen || {})))) return false;
   return true;
