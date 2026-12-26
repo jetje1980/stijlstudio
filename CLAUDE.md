@@ -37,6 +37,7 @@ Taal in code, commentaar en UI: Nederlands, informeel (je/jij).
 - `node tests/tas-onthoud.test.cjs` — de tas blijft staan na opnieuw openen; datum schuift goed mee.
 - `node tests/tas-kies.test.cjs` — "Ik kies uit mijn stukken": opties per moment, compact kiezen, extra outfits, tas vastzetten en tijdens het weekend wisselen.
 - `node tests/ai.test.cjs` — de AI-functies met een nagebootste stylist (de echte is offline niet bereikbaar).
+- `node tests/terugknop.test.cjs` — de terugknop van de telefoon sluit het bovenste venster (`blad()` in ui.js), en twee knoppen op Vandaag.
 - `node tests/sync.test.cjs` — koppelen met een wachtwoord overschrijft de opslag niet zonder dat je kiest.
 - `node tests/item-fotos.test.cjs` — meer foto's bij een stuk (eigen, winkel, spiegelselfie, …), in jouw kast en bij Lauren.
 - `node tests/hele-kast.test.mjs` — de look van de dag laat je hele kast langskomen: elke dag een ander stuk centraal, niets wat onderweg is, sets samen.
