@@ -9,6 +9,7 @@
 import { BASIS } from './inloggen.js';
 import { ingelogd, wachtwoord, zetWachtwoord, bekijkOpslag } from './opslag.js';
 import laurenPagina from './tabs/lauren.js';
+import { alsLauren, laadLinks, vergeet } from './kluis.js';
 import { $, melding } from './ui.js';
 
 const WW = 'stijlstudio-lauren', KOPIE = 'stijlstudio-lauren-stukken';
@@ -95,6 +96,8 @@ export async function voordeur(el) {
     try { stukken = JSON.parse(lees(KOPIE) || 'null'); } catch (x) { /* kapotte kopie */ }
     if (!stukken) { el.innerHTML = '<p class="leeg-melding">Je kleding laden lukte niet. Kijk of je internet hebt en open de app opnieuw.</p>'; return; }
   }
+  alsLauren(w);
+  await laadLinks();
   const uit = () => { zet(WW, ''); zet(KOPIE, ''); vraag(el); };
   const toon = () => laurenPagina(el, app, { kijken: true, uit });
   const app = laurenApp(stukken, w, toon);
@@ -110,6 +113,7 @@ export async function voordeur(el) {
 }
 
 function vraag(el, melding = '') {
+  vergeet();   // op slot: ook de links naar de foto's weg
   el.innerHTML = `<form class="slot" id="slot">
     <h1>Stijl Studio</h1>
     <label class="lab" for="slot-ww">Wachtwoord</label>

@@ -22,14 +22,8 @@ const JPG = Buffer.from('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP/////////////////////
   const p = await b.newPage({ viewport: { width: 390, height: 844 } });
   const errs = []; p.on('pageerror', e => errs.push(e.message));
   p.on('dialog', d => d.accept());
-  const uploads = [];
   await p.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
-  await p.route(/api\.cloudinary\.com/, async r => {
-    const body = r.request().postData() || '';
-    uploads.push((body.match(/name="public_id"\r?\n\r?\n([^\r\n]+)/) || [])[1] || '?');
-    await r.fulfill({ status: 200, contentType: 'application/json',
-      body: JSON.stringify({ secure_url: 'https://res.cloudinary.com/dhggari0g/image/upload/v1/extra_' + uploads.length + '.jpg' }) });
-  });
+  const map = await require('./fotomap.cjs')(p), uploads = map.uploads;
   await p.route(/res\.cloudinary\.com/, r => r.fulfill({ status: 200, contentType: 'image/jpeg', body: JPG }));
 
   await p.goto('http://127.0.0.1:8775/#kast');
@@ -57,7 +51,7 @@ const JPG = Buffer.from('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP/////////////////////
   }, id);
   ok(na.length === 1, 'de foto staat bij het stuk', JSON.stringify(na));
   ok(na[0] && na[0].soort === 'gestyled', 'met het soort dat je koos', JSON.stringify(na[0]));
-  ok(na[0] && /res\.cloudinary\.com/.test(na[0].url), 'als link, niet als data-url van megabytes', String(na[0] && na[0].url));
+  ok(na[0] && /^kluis:griette-item-extra\//.test(na[0].url), 'als adres in de afgesloten map, niet als data-url van megabytes', String(na[0] && na[0].url));
   ok(uploads.length === 1 && uploads[0].includes('griette-item-extra'), 'in een eigen map geüpload', JSON.stringify(uploads));
   ok(uploads[0].includes(id), 'met het stuk in de naam, zodat het bij elkaar blijft', uploads[0]);
 
@@ -65,7 +59,7 @@ const JPG = Buffer.from('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP/////////////////////
   const zicht = await p.$$eval('.extra-fotos figure', xs => xs.map(x => ({ cap: x.querySelector('figcaption').textContent, src: x.querySelector('img').getAttribute('src') })));
   ok(zicht.length === 2 && zicht[0].cap === 'hoofdfoto', 'hij staat in beeld, naast de hoofdfoto', JSON.stringify(zicht));
   ok(/zo gestyled/.test(zicht[1].cap), 'met het soort eronder', zicht[1].cap);
-  ok(/c_limit,w_300/.test(zicht[1].src), 'klein ingeladen, niet op volle grootte', zicht[1].src);
+  ok(/\.k\.jpg$/.test(zicht[1].src), 'klein ingeladen, niet op volle grootte', zicht[1].src);
 
   // 4. Een tweede foto met een ander soort.
   await p.setInputFiles('[data-fsoort="detail"]', bestand);
@@ -101,7 +95,7 @@ const JPG = Buffer.from('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP/////////////////////
   ok(e12.length === 12 && new Set(e12.map(f => f.id)).size === 12, "twaalf eigen foto's in één keer, elk een eigen id", String(e12.length));
   ok(!/Vinted/.test(await p.$eval('[data-fst]', x => x.textContent)), 'dan is de Vinted-melding weg');
   await p.click('.extra-fotos figure:nth-child(3) [data-fkijk]');
-  ok(/extra_3/.test(await p.$eval('.blad .groot-foto', x => x.src)), 'een tik laat de foto groot zien', await p.$eval('.blad .groot-foto', x => x.src));
+  ok(/fotomap\.test\/griette-item-extra\/[^.]+\.jpg$/.test(await p.$eval('.blad .groot-foto', x => x.src)), 'een tik laat de foto groot zien', await p.$eval('.blad .groot-foto', x => x.src));
 
   // Ook als het stuk al bij Vinted staat: juist dan heb je eigen foto's nodig.
   await p.click('.blad [data-a="vinted"]'); await p.waitForTimeout(500);
@@ -110,15 +104,25 @@ const JPG = Buffer.from('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP/////////////////////
   await p.setInputFiles('.blad [data-fsoort="eigen"]', bestand); await p.waitForTimeout(800);
   ok((await eigen()).length === 13, 'bij Vinted kun je er nog een eigen foto bij zetten', String((await eigen()).length));
 
+  // 8b. Een foto van een ander toestel: eerst een leeg vakje, dan de links.
+  const kf = await p.evaluate(async () => {
+    const { foto } = await import('./app/ui.js');
+    const k = await import('./app/kluis.js');
+    const url = 'kluis:griette-lauren/griette_elders';
+    const voor = foto(url, 300);
+    window.__klaar = () => foto(url, 300);
+    return { voor, oud: foto('https://res.cloudinary.com/dhggari0g/image/upload/v1/griette-wardrobe/griette_onbekend.jpg', 300), pad: k.kluisPad('https://res.cloudinary.com/dhggari0g/image/upload/v12/griette-lauren/griette_a.jpg') };
+  });
+  ok(kf.voor.startsWith('data:image/svg'), 'een foto zonder link geeft een leeg vakje, geen fout', kf.voor);
+  ok(/c_limit,w_300.*griette_onbekend/.test(kf.oud) && kf.pad === 'griette-lauren/griette_a', 'een oude foto die nog niet verhuisd is, blijft te zien', JSON.stringify(kf));
+
   // 9. Mislukt uploaden: dat staat er, en er komt niets bij.
-  await p.route(/api\.cloudinary\.com/, r => r.fulfill({ status: 400, contentType: 'application/json', body: '{"error":{"message":"te groot"}}' }));
+  map.fout = 'te groot';
   await p.setInputFiles('[data-fsoort="eigen"]', bestand); await p.waitForTimeout(800);
   ok(/niet toegevoegd: te groot/.test(await p.$eval('[data-fst]', x => x.textContent)) && (await eigen()).length === 13, 'een mislukte foto wordt gemeld');
-  await p.unroute(/api\.cloudinary\.com/);
+  map.fout = '';
 
   // 10. Bij Lauren werkt het hetzelfde, ook bij een stuk zonder hoofdfoto.
-  await p.route(/api\.cloudinary\.com/, r => { uploads.push(r.request().postData().match(/name="public_id"\r?\n\r?\n([^\r\n]+)/)[1]);
-    return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ secure_url: 'https://res.cloudinary.com/dhggari0g/image/upload/v1/lauren_x.jpg' }) }); });
   await p.click('.blad-dicht'); await p.waitForTimeout(400);
   await p.goto('http://127.0.0.1:8775/#kast/lauren'); await p.click('#l-nieuw');
   await p.fill('#l-naam', 'Trui'); await p.click('#l-ok'); await p.waitForSelector('.blad [data-fsoort]'); await p.waitForTimeout(400);

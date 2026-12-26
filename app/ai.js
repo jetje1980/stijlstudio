@@ -3,6 +3,8 @@
 // systeemtekst, zodat je dat niet bij elke vraag opnieuw betaalt.
 
 import { opdracht as broekSchoenOpdracht } from './broek-schoen.js';
+import { kluisLink } from './kluis.js';
+import { verklein } from './ui.js';
 
 const EIND = 'https://osuqtfsxmquwqsbgzlqn.supabase.co/functions/v1/claude';
 // Wat de proxy toestaat (supabase/functions/claude/index.ts). Kijken (labels,
@@ -42,12 +44,25 @@ export function jsonUit(t) {
   return JSON.parse(m[0]);
 }
 
+// Een foto uit de afgesloten map gaat als beeld mee, niet als link: zo komt de
+// link nergens anders terecht.
+async function beeldblok(b) {
+  const link = kluisLink(b, 1200);
+  if (link) {
+    const r = await fetch(link).catch(() => null);
+    if (!r || !r.ok) throw new Error('De foto ophalen lukte niet. Open de app opnieuw en probeer het nog eens.');
+    b = await verklein(await r.blob(), 1200);
+  }
+  if (/^kluis:/.test(b)) throw new Error('Deze foto is nog niet geladen. Probeer het zo nog eens.');
+  return b.startsWith('http')
+    ? { type: 'image', source: { type: 'url', url: klein(b) } }
+    : { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: b.replace(/^data:[^,]+,/, '') } };
+}
+
 export async function vraag({ taak = 'oordeel', vraag, beelden = [], max = 3000 }) {
   const model = taak === 'licht' ? LICHT : OORDEEL;
   const content = [
-    ...beelden.map(b => b.startsWith('http')
-      ? { type: 'image', source: { type: 'url', url: klein(b) } }
-      : { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: b.replace(/^data:[^,]+,/, '') } }),
+    ...(await Promise.all(beelden.map(beeldblok))),
     { type: 'text', text: vraag },
   ];
   const body = {

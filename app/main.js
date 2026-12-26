@@ -4,6 +4,7 @@ import { zetRapport } from './ai.js';
 import * as opslag from './opslag.js';
 import { $, $$, melding } from './ui.js';
 import { magErin, voordeur } from './slot.js';
+import { laadLinks, naLinks, zetToegang } from './kluis.js';
 import kastTab from './tabs/kast.js';
 import outfitsTab, { vandaagTab } from './tabs/outfits.js';
 import tasTab from './tabs/tas.js';
@@ -83,6 +84,8 @@ async function start() {
   zetHex(kennis.kleuren);
   zetRapport(rapport);
   await geladen;
+  zetToegang(opslag.wachtwoord);
+  await laadLinks();
   // Eerste keer: je bestaande outfits en draaglog overnemen.
   if (!opslag.lees().outfits) {
     opslag.bij(s => {
@@ -120,6 +123,8 @@ async function start() {
   // Kwam er bij het opslaan iets van elders bij (je laptop, je stylist)? Dan
   // het scherm opnieuw, behalve als je net iets open hebt staan.
   opslag.naSamenvoegen(() => { if (!document.querySelector('.blad-achter')) toon(); });
+  // Foto's van een ander toestel: zodra de links er zijn, laten zien.
+  naLinks(() => { if (!document.querySelector('.blad-achter') && document.querySelector('img[src^="data:image/svg"]')) toon(); });
   window.addEventListener('hashchange', toon);
   toon();
 }

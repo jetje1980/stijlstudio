@@ -15,7 +15,7 @@
   "formeel": 1,
   "comfort": 5,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_wit-oversized",
+  "foto": "kluis:griette-wardrobe/griette_wit-oversized",
   "beschrijving": "zuiver wit, recht oversized, zacht jersey, ronde hals, korte mouwen",
   "nagekeken": false
  },
@@ -35,7 +35,7 @@
   "formeel": 1,
   "comfort": 5,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_wit-basic",
+  "foto": "kluis:griette-wardrobe/griette_wit-basic",
   "beschrijving": "zuiver wit, recht basic, zacht jersey, ronde hals, korte mouwen",
   "nagekeken": false
  },
@@ -55,7 +55,7 @@
   "formeel": 1,
   "comfort": 5,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_geel-shirt",
+  "foto": "kluis:griette-wardrobe/griette_geel-shirt",
   "hals": "ronde hals",
   "beschrijving": "bleekgeel, recht basic, zacht jersey, borstafdruck, ronde hals",
   "nagekeken": false
@@ -77,7 +77,7 @@
   "formeel": 1,
   "comfort": 5,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_oranje-shirt",
+  "foto": "kluis:griette-wardrobe/griette_oranje-shirt",
   "hals": "ronde hals",
   "beschrijving": "zalmoranje, recht basic, zacht jersey, borstafdruck, ronde hals",
   "nagekeken": false
@@ -98,7 +98,7 @@
   "formeel": 4,
   "comfort": 3,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_blauwe-blouse",
+  "foto": "kluis:griette-wardrobe/griette_blauwe-blouse",
   "beschrijving": "lichtblauw, recht en oversized, glad katoen, klassieke kraag, knopen",
   "nagekeken": false
  },
@@ -118,7 +118,7 @@
   "formeel": 4,
   "comfort": 3,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_kanten-top",
+  "foto": "kluis:griette-wardrobe/griette_kanten-top",
   "hals": "V-hals",
   "beschrijving": "crème wit, A-lijn, wijdlopend, delicate kant, bloemmotief kant, korte mouwen",
   "nagekeken": false
@@ -139,7 +139,7 @@
   "formeel": 3,
   "comfort": 4,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_zwart-peplum",
+  "foto": "kluis:griette-wardrobe/griette_zwart-peplum",
   "beschrijving": "zwart, getailleerd met peplum, glad tricot, peplum taille, vierkante halslijn",
   "nagekeken": false
  },
@@ -159,9 +159,9 @@
   "formeel": 4,
   "comfort": 3,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_blauw-spaghet",
+  "foto": "kluis:griette-wardrobe/griette_blauw-spaghet",
   "gedragenFotos": [
-   "https://res.cloudinary.com/dhggari0g/image/upload/v1790432444/griette-wardrobe/griette_blauw-spaghet-extra-1790432525920-0.jpg"
+   "kluis:griette-wardrobe/griette_blauw-spaghet-extra-1790432525920-0"
   ],
   "beschrijving": "donker marineblauw, getailleerd topje met V-hals, wijd uitlopend naar zoom, glad satijn, dunne bandjes, V-hals",
   "nagekeken": false
@@ -182,7 +182,7 @@
   "formeel": 4,
   "comfort": 3,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_bruin-spaghet",
+  "foto": "kluis:griette-wardrobe/griette_bruin-spaghet",
   "beschrijving": "donkerbruin, los vallend, glad satijn, V-hals, brede spaghettibandjes",
   "nagekeken": false
  },
@@ -202,7 +202,7 @@
   "formeel": 2,
   "comfort": 5,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_bruin-longsleeve",
+  "foto": "kluis:griette-wardrobe/griette_bruin-longsleeve",
   "beschrijving": "diep chocoladebruin, recht en licht oversized, zacht gebreid, mock neck, lange mouwen",
   "nagekeken": false
  },
@@ -223,9 +223,9 @@
   "formeel": 2,
   "comfort": 5,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_bershka-raglan",
+  "foto": "kluis:griette-wardrobe/griette_bershka-raglan",
   "gedragenFotos": [
-   "https://res.cloudinary.com/dhggari0g/image/upload/v1790430645/griette-wardrobe/griette_bershka-raglan-extra-1790430726727-0.jpg"
+   "kluis:griette-wardrobe/griette_bershka-raglan-extra-1790430726727-0"
   ],
   "beschrijving": "donkerbruin torso met zacht roze mouwen, recht, kort model met raglanmouwen, gladde katoen tricot, raglanmouw, ronde hals",
   "nagekeken": false
@@ -246,7 +246,7 @@
   "formeel": 2,
   "comfort": 5,
   "seizoen": "winter",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_second-female-grijs",
+  "foto": "kluis:griette-wardrobe/griette_second-female-grijs",
   "beschrijving": "licht grijs, crop, wijd, ruw gebreid katoen, golfrand onderkant",
   "nagekeken": false
  },
@@ -266,7 +266,7 @@
   "formeel": 1,
   "comfort": 5,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_adidas-blauw-crop",
+  "foto": "kluis:griette-wardrobe/griette_adidas-blauw-crop",
   "beschrijving": "marineblauw, oversized, recht, glad jersey katoen, contrasterende manchetten",
   "nagekeken": false
  },
@@ -286,7 +286,7 @@
   "formeel": 1,
   "comfort": 5,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_only-sons-blauw",
+  "foto": "kluis:griette-wardrobe/griette_only-sons-blauw",
   "beschrijving": "koningsblauw, recht, basic, glad katoen jersey, ronde hals, eenvoudig",
   "nagekeken": false
  },
@@ -307,7 +307,7 @@
   "formeel": 3,
   "comfort": 3,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_mbym-leopard-top",
+  "foto": "kluis:griette-wardrobe/griette_mbym-leopard-top",
   "beschrijving": "beige met zwart luipaardpatroon, losfit, rechte lijn, glad katoen jersey, mouwloos, ronde hals",
   "nagekeken": false
  },
@@ -327,7 +327,7 @@
   "formeel": 2,
   "comfort": 5,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_av-crop-longsleeve",
+  "foto": "kluis:griette-wardrobe/griette_av-crop-longsleeve",
   "beschrijving": "helder blauw, crop, recht, fijn geribde katoen, lange mouwen, small logo",
   "nagekeken": false
  },
@@ -347,7 +347,7 @@
   "formeel": 1,
   "comfort": 5,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_av-remytown-turquoise",
+  "foto": "kluis:griette-wardrobe/griette_av-remytown-turquoise",
   "beschrijving": "lichtturquoise, recht en licht oversized, zacht jersey, ronde hals, korte mouwen",
   "nagekeken": false
  },
@@ -367,7 +367,7 @@
   "formeel": 3,
   "comfort": 3,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775069248643",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775069248643",
   "hals": "open",
   "beschrijving": "donkerblauw, oversized, recht met ingenoarde zijkanten, licht gekreukt linnen, drawstring-veters op zijkanten",
   "nagekeken": false
@@ -389,7 +389,7 @@
   "formeel": 3,
   "comfort": 4,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775072581233",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775072581233",
   "beschrijving": "diep kersenrood, getailleerd, recht silhouet, glad gebreid, zijkanten knoopsluiting",
   "nagekeken": false
  },
@@ -409,7 +409,7 @@
   "formeel": 3,
   "comfort": 3,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775072754509",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775072754509",
   "beschrijving": "gebroken wit, recht, nauwsluitend, glad jersey, vierkante hals",
   "nagekeken": false
  },
@@ -429,7 +429,7 @@
   "formeel": 3,
   "comfort": 3,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775072766330",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775072766330",
   "beschrijving": "donkerbruin, recht, nauwsluitend, glad jersey, brede vierkante hals",
   "nagekeken": false
  },
@@ -449,7 +449,7 @@
   "formeel": 3,
   "comfort": 3,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775213378322",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775213378322",
   "hals": "V-hals",
   "beschrijving": "bleekgeel, wijd, recht, glad katoen, dunne verstelbare bandjes",
   "nagekeken": false
@@ -470,7 +470,7 @@
   "formeel": 3,
   "comfort": 4,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775418562190",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775418562190",
   "beschrijving": "donkerbruin, getailleerd, drapering voorzijde, zacht gebreid, diagonale plooien",
   "nagekeken": false
  },
@@ -490,7 +490,7 @@
   "formeel": 3,
   "comfort": 4,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775418646741",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775418646741",
   "beschrijving": "zwart, cropped, asymmetrisch drapering, zacht gebreid, gedrapeerde voorkant",
   "nagekeken": false
  },
@@ -510,7 +510,7 @@
   "formeel": 5,
   "comfort": 3,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775418986374",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775418986374",
   "beschrijving": "crème-wit, recht met volume in mouwen, fijn katoen met cutwork, cutwork embroidery, V-hals",
   "nagekeken": false
  },
@@ -531,7 +531,7 @@
   "formeel": 3,
   "comfort": 4,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775424911796",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775424911796",
   "beschrijving": "zwart, recht en getailleerd, fijn gebreid katoen, gouden knopen vooraan",
   "nagekeken": false
  },
@@ -551,7 +551,7 @@
   "formeel": 2,
   "comfort": 5,
   "seizoen": "winter",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775584606181",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775584606181",
   "hals": "ronde hals",
   "beschrijving": "zwart, recht oversized, grof geribbed gebreid, knopen op mouw",
   "nagekeken": false
@@ -573,7 +573,7 @@
   "formeel": 1,
   "comfort": 5,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775584623244",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775584623244",
   "hals": "ronde hals",
   "beschrijving": "helder rood, recht en crop, glad katoenen jersey, ronde hals, korte mouw",
   "nagekeken": false
@@ -595,7 +595,7 @@
   "formeel": 4,
   "comfort": 3,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775667011608",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775667011608",
   "beschrijving": "natuurlijk linnen-wit, recht oversized, ruwe linnen, borstzak, kraag",
   "nagekeken": false
  },
@@ -615,7 +615,7 @@
   "formeel": 2,
   "comfort": 5,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775670456999",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775670456999",
   "hals": "ronde hals",
   "beschrijving": "olijfgroen, recht met raglanmouw, zacht gebreid katoen, borststuk illustratie",
   "nagekeken": false
@@ -636,7 +636,7 @@
   "formeel": 4,
   "comfort": 3,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775672036462",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775672036462",
   "beschrijving": "crème met zwart luipaardpatroon, recht en licht oversized, glad katoen met kreukels, pofmouwen, V-hals, ritssluiting",
   "nagekeken": false
  },
@@ -657,7 +657,7 @@
   "formeel": 1,
   "comfort": 5,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775672624997",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775672624997",
   "beschrijving": "wit met donkergroen, recht oversized, gestructureerd mesh, nummer 70, sterren, V-hals",
   "nagekeken": false
  },
@@ -677,7 +677,7 @@
   "formeel": 3,
   "comfort": 3,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775673469857",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775673469857",
   "beschrijving": "zwart, wijd ballonsilhouet, glad katoenen jersey, dunne schouderbandjes, geplooide zoom",
   "nagekeken": false
  },
@@ -698,7 +698,7 @@
   "formeel": 2,
   "comfort": 5,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775856345390",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775856345390",
   "beschrijving": "bruin en wit gestreept met groen, recht oversized, glad katoenen jersey, lange mouwen, groene halsband, tekst",
   "nagekeken": false
  },
@@ -718,7 +718,7 @@
   "formeel": 1,
   "comfort": 5,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775926658120",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775926658120",
   "hals": "ronde hals",
   "beschrijving": "zwart, recht oversized, zacht katoen, korte mouwen, ronde hals, effen",
   "nagekeken": false
@@ -739,7 +739,7 @@
   "formeel": 2,
   "comfort": 5,
   "seizoen": "winter",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775928379936",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775928379936",
   "beschrijving": "helder rood-oranje, getailleerd, grof gebreid, lange mouwen, ronde hals, ribgebreide manchetten",
   "nagekeken": false
  },
@@ -759,7 +759,7 @@
   "formeel": 2,
   "comfort": 5,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775928527437",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775928527437",
   "beschrijving": "helder oranje, recht en licht oversized, grof gebreid mohair, ronde hals, volle mouwen",
   "nagekeken": false
  },
@@ -780,7 +780,7 @@
   "formeel": 4,
   "comfort": 3,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1776003067341",
+  "foto": "kluis:griette-wardrobe/griette_custom-1776003067341",
   "beschrijving": "donkerrood en wit, getailleerd met volumineuze mouwen, glad katoenen popeline, ruches op schouders, strik",
   "nagekeken": false
  },
@@ -800,7 +800,7 @@
   "formeel": 3,
   "comfort": 3,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1784383900373",
+  "foto": "kluis:griette-wardrobe/griette_custom-1784383900373",
   "hals": "ronde hals",
   "beschrijving": "lichtgroen en wit, recht met volumineuze pofmouwen, glad katoenen popeline, ronde hals, pofmouwen",
   "nagekeken": false
@@ -821,7 +821,7 @@
   "formeel": 1,
   "comfort": 5,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/v1788604778/griette-wardrobe/griette-wardrobe/griette_custom-1788604776745.jpg",
+  "foto": "kluis:griette-wardrobe/griette-wardrobe/griette_custom-1788604776745",
   "hals": "ronde hals",
   "beschrijving": "verwassen donkergrijs, recht en oversized, ruw gewassen katoen, korte mouwen, vintage effect",
   "nagekeken": false
@@ -842,7 +842,7 @@
   "formeel": 2,
   "comfort": 5,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/v1788604929/griette-wardrobe/griette-wardrobe/griette_custom-1788604927874.jpg",
+  "foto": "kluis:griette-wardrobe/griette-wardrobe/griette_custom-1788604927874",
   "hals": "ronde hals",
   "beschrijving": "helder blauw en wit, recht en licht oversized, zacht katoen, raglanmouwen, colorblocking",
   "nagekeken": false
@@ -863,7 +863,7 @@
   "formeel": 3,
   "comfort": 3,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/v1788633413/griette-wardrobe/griette-wardrobe/griette_custom-1788633410888.jpg",
+  "foto": "kluis:griette-wardrobe/griette-wardrobe/griette_custom-1788633410888",
   "hals": "ronde hals",
   "beschrijving": "donkerblauw, wijdvallend recht, glad katoen, ronde hals, oversized",
   "nagekeken": false
@@ -884,7 +884,7 @@
   "formeel": 2,
   "comfort": 5,
   "seizoen": "winter",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/v1788704452/griette-wardrobe/griette-wardrobe/griette_custom-1788704450036.jpg",
+  "foto": "kluis:griette-wardrobe/griette-wardrobe/griette_custom-1788704450036",
   "beschrijving": "warm roze, getailleerd oversized, grof gebreid, ronde hals, lange mouwen",
   "nagekeken": false
  },
@@ -904,7 +904,7 @@
   "formeel": 3,
   "comfort": 4,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/v1788704669/griette-wardrobe/griette-wardrobe/griette_custom-1788704667557.jpg",
+  "foto": "kluis:griette-wardrobe/griette-wardrobe/griette_custom-1788704667557",
   "beschrijving": "beige, getailleerd, fijne gebreide textuur, dottenmotief, spaghettibandjes",
   "nagekeken": false
  },
@@ -925,7 +925,7 @@
   "formeel": 3,
   "comfort": 3,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/v1788704708/griette-wardrobe/griette-wardrobe/griette_custom-1788704706336.jpg",
+  "foto": "kluis:griette-wardrobe/griette-wardrobe/griette_custom-1788704706336",
   "beschrijving": "lichtblauw met witte strepen, recht en oversized, glad katoen, gestreept patroon, rode afwerking",
   "nagekeken": false
  },
@@ -946,7 +946,7 @@
   "formeel": 4,
   "comfort": 3,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/v1788704747/griette-wardrobe/griette-wardrobe/griette_custom-1788704745502.jpg",
+  "foto": "kluis:griette-wardrobe/griette-wardrobe/griette_custom-1788704745502",
   "beschrijving": "geel en wit gestreept, recht oversized, glad katoen, verticale strepen, mouwloos",
   "nagekeken": false
  },
@@ -967,7 +967,7 @@
   "formeel": 1,
   "comfort": 5,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1788707054123",
+  "foto": "kluis:griette-wardrobe/griette_custom-1788707054123",
   "beschrijving": "marineblauw, oversized met vleermuis mouw, zacht katoen jersey, V-hals, asymmetrische zoom",
   "nagekeken": false
  },
@@ -987,7 +987,7 @@
   "formeel": 1,
   "comfort": 5,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/v1789293755/griette-wardrobe/griette-wardrobe/griette_custom-1789293751806.jpg",
+  "foto": "kluis:griette-wardrobe/griette-wardrobe/griette_custom-1789293751806",
   "beschrijving": "kobaltblauw, getailleerd, racerback, glad stretch sportmateriaal, geïntegreerde bh",
   "nagekeken": false
  },
@@ -1008,7 +1008,7 @@
   "formeel": 4,
   "comfort": 3,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/v1790427720/griette-wardrobe/griette_custom-1790427740859.jpg",
+  "foto": "kluis:griette-wardrobe/griette_custom-1790427740859",
   "beschrijving": "donker aubergine-bruin, getailleerd met uitlopende peplum, glanzend leereffect, gouden gespen, peplumzoom",
   "nagekeken": false
  },
@@ -1028,7 +1028,7 @@
   "formeel": 3,
   "comfort": 3,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_roze-maxi",
+  "foto": "kluis:griette-wardrobe/griette_roze-maxi",
   "snit": "recht",
   "lengte": "maxi",
   "beschrijving": "felblauwroze, recht, licht fluiterend, glad woven katoen, onversierde zoom",
@@ -1050,7 +1050,7 @@
   "formeel": 4,
   "comfort": 3,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_bruin-maxi",
+  "foto": "kluis:griette-wardrobe/griette_bruin-maxi",
   "snit": "A-lijn",
   "lengte": "maxi",
   "beschrijving": "diepbruin, wijd uitlopend vanaf taille, glad satijn, zacht glanzend",
@@ -1072,7 +1072,7 @@
   "formeel": 3,
   "comfort": 4,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_rood-rok",
+  "foto": "kluis:griette-wardrobe/griette_rood-rok",
   "snit": "recht",
   "lengte": "mini",
   "beschrijving": "diepwijnrood, recht, korte snit, grof gebreid, goudkleurige gesp",
@@ -1094,7 +1094,7 @@
   "formeel": 1,
   "comfort": 4,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_witte-shorts",
+  "foto": "kluis:griette-wardrobe/griette_witte-shorts",
   "beschrijving": "zuiver wit, recht, korte snit, ruwe denim, klassieke vijf zakken",
   "nagekeken": false
  },
@@ -1114,7 +1114,7 @@
   "formeel": 1,
   "comfort": 4,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_lichtblauwe-shorts",
+  "foto": "kluis:griette-wardrobe/griette_lichtblauwe-shorts",
   "beschrijving": "middelblauw, recht, korte snit, verwassen denim, tipgestikt randje",
   "nagekeken": false
  },
@@ -1134,7 +1134,7 @@
   "formeel": 2,
   "comfort": 4,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_adidas-broek",
+  "foto": "kluis:griette-wardrobe/griette_adidas-broek",
   "snit": "wide leg",
   "beschrijving": "marineblauw, wijd uitlopend vanaf heup, glad jersey, elastische taille, zijstreep",
   "nagekeken": false,
@@ -1156,7 +1156,7 @@
   "formeel": 1,
   "comfort": 4,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_bruin-shorts",
+  "foto": "kluis:griette-wardrobe/griette_bruin-shorts",
   "beschrijving": "donkerbruin, recht en ruim, zacht katoen, elastische taille, trekkoord",
   "nagekeken": false
  },
@@ -1177,7 +1177,7 @@
   "formeel": 2,
   "comfort": 4,
   "seizoen": "winter",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_khaki-bloemenprint",
+  "foto": "kluis:griette-wardrobe/griette_khaki-bloemenprint",
   "snit": "wide leg",
   "beschrijving": "olijfgroen khaki, wijd uitlopend vanaf heup, ruwe katoen, bloemenprint zwart, rechte pijpen",
   "nagekeken": false
@@ -1198,7 +1198,7 @@
   "formeel": 2,
   "comfort": 4,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_bordeaux-stripe-broek",
+  "foto": "kluis:griette-wardrobe/griette_bordeaux-stripe-broek",
   "snit": "wide leg",
   "beschrijving": "diep bordeauxrood, wijd recht silhouet, zacht katoen, witte zijstreep, elastische taille",
   "nagekeken": false
@@ -1219,7 +1219,7 @@
   "formeel": 2,
   "comfort": 4,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_pullbear-balloon-jeans",
+  "foto": "kluis:griette-wardrobe/griette_pullbear-balloon-jeans",
   "snit": "ballon",
   "taille": "hoog",
   "beschrijving": "medium blauw, ballonmouw onderaan, ruwe denim, gescheurd knie, hoge taille",
@@ -1242,7 +1242,7 @@
   "formeel": 2,
   "comfort": 4,
   "seizoen": "winter",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_zara-cargo-khaki",
+  "foto": "kluis:griette-wardrobe/griette_zara-cargo-khaki",
   "snit": "cargo",
   "beschrijving": "olijfgroen khaki, wijd recht cargo-fit, ruwe katoen ribstof, grote zakken zijkant, knopen",
   "nagekeken": false
@@ -1263,7 +1263,7 @@
   "formeel": 2,
   "comfort": 4,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775069275202",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775069275202",
   "snit": "ballon",
   "taille": "hoog",
   "beschrijving": "donkerblauw, wijde ballonbroek, linnen met natuurlijke nubs, hoge taille, rechte pijpen",
@@ -1285,7 +1285,7 @@
   "formeel": 2,
   "comfort": 4,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775072420968",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775072420968",
   "snit": "ballon",
   "beschrijving": "donkerbruin met zwart geruite print, wijde ballonbroek, wol blend met textuur, knopen, uitlopende pijpen",
   "nagekeken": false
@@ -1306,7 +1306,7 @@
   "formeel": 2,
   "comfort": 4,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775072446265",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775072446265",
   "snit": "barrel",
   "lengte": "cropped",
   "taille": "laag",
@@ -1329,7 +1329,7 @@
   "formeel": 2,
   "comfort": 4,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775418539393",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775418539393",
   "snit": "recht",
   "lengte": "cropped",
   "taille": "midden",
@@ -1352,7 +1352,7 @@
   "formeel": 2,
   "comfort": 4,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775418612723",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775418612723",
   "snit": "wide leg",
   "taille": "laag",
   "beschrijving": "zeer licht blauw verwassen, laag uitgesneden wijd, denim, ruw, lage taille, wijde pijpen",
@@ -1374,7 +1374,7 @@
   "formeel": 4,
   "comfort": 4,
   "seizoen": "winter",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775418688519",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775418688519",
   "snit": "wide leg",
   "beschrijving": "donkergrijs, wijd en recht, oversized silhouet, grof gebreid wollen, wrap-over design, knoop",
   "nagekeken": false
@@ -1395,7 +1395,7 @@
   "formeel": 1,
   "comfort": 4,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775418908279",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775418908279",
   "beschrijving": "donkerblauw, getailleerd, wijd uitlopend vanaf taille, zacht katoen of linnen blend, riemlussen, camel riem met cirkelgesp",
   "nagekeken": false
  },
@@ -1415,7 +1415,7 @@
   "formeel": 1,
   "comfort": 4,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775419518761",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775419518761",
   "taille": "midden",
   "beschrijving": "lichtblauw verwassen, recht, mid-rise, ruwe denim, meerdere scheurmotieven voorkant en achterkant",
   "nagekeken": false
@@ -1436,7 +1436,7 @@
   "formeel": 2,
   "comfort": 4,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775419568589",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775419568589",
   "snit": "wide leg",
   "beschrijving": "oud roze, wijd recht, elastische taille, fijn geribde katoenen stof, trekkoord in taille, volle lengte",
   "nagekeken": false
@@ -1457,7 +1457,7 @@
   "formeel": 2,
   "comfort": 4,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775419601514",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775419601514",
   "snit": "wide leg",
   "beschrijving": "zwart, wijd recht, volle lengte, fijn geribde katoenen stof, trekkoord in taille, elastische tailleband",
   "nagekeken": false
@@ -1478,7 +1478,7 @@
   "formeel": 3,
   "comfort": 4,
   "seizoen": "winter",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775584579591",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775584579591",
   "snit": "A-lijn",
   "lengte": "midi",
   "beschrijving": "zwart, getailleerde A-lijn, kniehoogte, fijn geribde tricot, elastische tailleband, strak zittend",
@@ -1500,7 +1500,7 @@
   "formeel": 2,
   "comfort": 4,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775632125331",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775632125331",
   "snit": "flared",
   "taille": "hoog",
   "beschrijving": "lichtblauw, recht, wijd silhouet, ruwe denim, hoge taille, uitgeflaarde pijpen",
@@ -1523,7 +1523,7 @@
   "formeel": 2,
   "comfort": 5,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775672554323",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775672554323",
   "snit": "wide leg",
   "beschrijving": "zwart met wit, wijd uitlopend, grof gebreid, chevron-zigzagpatroon",
   "nagekeken": false
@@ -1545,7 +1545,7 @@
   "formeel": 1,
   "comfort": 4,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775673326077",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775673326077",
   "beschrijving": "crème, recht, A-lijn, zacht gewatteerd katoen, elastische taille, shorts",
   "nagekeken": false
  },
@@ -1566,7 +1566,7 @@
   "formeel": 2,
   "comfort": 4,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775675622894",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775675622894",
   "snit": "recht",
   "beschrijving": "donkerblauw met wit, recht met gebogen zoom, glad geweefde stof, drie witte strepen, logo",
   "nagekeken": false
@@ -1587,7 +1587,7 @@
   "formeel": 2,
   "comfort": 4,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775848780392",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775848780392",
   "snit": "wide leg",
   "taille": "hoog",
   "beschrijving": "zeer lichtblauw, recht, wijde pasvorm, ruwe denim, hoge taille, klassiek snit",
@@ -1610,7 +1610,7 @@
   "formeel": 3,
   "comfort": 4,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775927420799",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775927420799",
   "snit": "A-lijn",
   "beschrijving": "crème met oranje, getailleerd, A-lijn, grof gebreid, bloemen gehaakt patroon, scalloped zoom",
   "nagekeken": false
@@ -1631,7 +1631,7 @@
   "formeel": 2,
   "comfort": 4,
   "seizoen": "winter",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775927974841",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775927974841",
   "snit": "ballon",
   "taille": "midden",
   "beschrijving": "Zwart met vervaagde tint, Wijd uitlopend ballon, mid-rise, Ruwe denim, Gouden knopen, rafelige zoom",
@@ -1654,7 +1654,7 @@
   "formeel": 4,
   "comfort": 3,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775928073461",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775928073461",
   "snit": "wide leg",
   "beschrijving": "Donkergrijs, Wijd uitlopend, getailleerd, Glad wollen mélange, Plooien bij taille",
   "nagekeken": false
@@ -1675,7 +1675,7 @@
   "formeel": 3,
   "comfort": 4,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775928354764",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775928354764",
   "snit": "A-lijn",
   "lengte": "mini",
   "beschrijving": "Helder oranje, Recht A-lijn mini, Zacht gebreid, Elastische rand bovenaan",
@@ -1697,7 +1697,7 @@
   "formeel": 2,
   "comfort": 4,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775928664096",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775928664096",
   "snit": "wide leg",
   "taille": "hoog",
   "beschrijving": "Bleekgeel, Wijd uitlopend, hoge taille, Glad denim, Donkere zoom",
@@ -1719,7 +1719,7 @@
   "formeel": 1,
   "comfort": 5,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1776676963025",
+  "foto": "kluis:griette-wardrobe/griette_custom-1776676963025",
   "snit": "legging",
   "taille": "hoog",
   "beschrijving": "Zwart, Slim aansluitend, hoge taille, Glad nylon/elastaan, Nike logo",
@@ -1742,7 +1742,7 @@
   "formeel": 2,
   "comfort": 4,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1779007034987",
+  "foto": "kluis:griette-wardrobe/griette_custom-1779007034987",
   "snit": "wide leg",
   "taille": "hoog",
   "beschrijving": "off-white, recht, wijde pijpen met plooien, glad geweven katoen, frontplooien, hoge taille",
@@ -1764,7 +1764,7 @@
   "formeel": 2,
   "comfort": 4,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1787739922392",
+  "foto": "kluis:griette-wardrobe/griette_custom-1787739922392",
   "snit": "cargo",
   "beschrijving": "khaki groen, wijd uitlopend vanaf heup, ruwe katoenen twill, grote zakken, werkbroekstijl",
   "nagekeken": false
@@ -1785,10 +1785,10 @@
   "formeel": 2,
   "comfort": 4,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1787740048657",
+  "foto": "kluis:griette-wardrobe/griette_custom-1787740048657",
   "gedragenFotos": [
-   "https://res.cloudinary.com/dhggari0g/image/upload/v1790432592/griette-wardrobe/griette_custom-1787740048657-extra-1790432675044-0.jpg",
-   "https://res.cloudinary.com/dhggari0g/image/upload/v1790432594/griette-wardrobe/griette_custom-1787740048657-extra-1790432677000-1.jpg"
+   "kluis:griette-wardrobe/griette_custom-1787740048657-extra-1790432675044-0",
+   "kluis:griette-wardrobe/griette_custom-1787740048657-extra-1790432677000-1"
   ],
   "beschrijving": "zacht beige/champagne, kort, wijd model met elastische taille, glad satijn met kanten rand, kant afwerking, koordje taille",
   "nagekeken": false
@@ -1810,7 +1810,7 @@
   "formeel": 4,
   "comfort": 3,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/v1788635243/griette-wardrobe/griette-wardrobe/griette_custom-1788635241932.jpg",
+  "foto": "kluis:griette-wardrobe/griette-wardrobe/griette_custom-1788635241932",
   "snit": "recht",
   "beschrijving": "donkerblauw navy, recht, volle lengte, fijne wollen stof, gespleten zoom, plooien",
   "nagekeken": false
@@ -1831,7 +1831,7 @@
   "formeel": 4,
   "comfort": 3,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1788707011154",
+  "foto": "kluis:griette-wardrobe/griette_custom-1788707011154",
   "snit": "wide leg",
   "beschrijving": "taupe beige, wijd uitlopend met plooien, zacht geweven linnen, frontplooien, volumineus",
   "nagekeken": false
@@ -1852,7 +1852,7 @@
   "formeel": 2,
   "comfort": 4,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1788707134909",
+  "foto": "kluis:griette-wardrobe/griette_custom-1788707134909",
   "snit": "flared",
   "lengte": "cropped",
   "taille": "hoog",
@@ -1875,7 +1875,7 @@
   "formeel": 2,
   "comfort": 4,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1788707185856",
+  "foto": "kluis:griette-wardrobe/griette_custom-1788707185856",
   "snit": "recht",
   "lengte": "cropped",
   "taille": "midden",
@@ -1898,7 +1898,7 @@
   "formeel": 2,
   "comfort": 4,
   "seizoen": "winter",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/v1788822048/griette-wardrobe/griette-wardrobe/griette_custom-1788822045084.jpg",
+  "foto": "kluis:griette-wardrobe/griette-wardrobe/griette_custom-1788822045084",
   "snit": "barrel",
   "taille": "hoog",
   "beschrijving": "donker indigoblauw, wijd uitlopend, barrel-fit, stevige ruwe denim, contraststiksel, hoge taille",
@@ -1921,7 +1921,7 @@
   "formeel": 4,
   "comfort": 3,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/v1789207309/griette-wardrobe/griette-wardrobe/griette_custom-1789207304905.jpg",
+  "foto": "kluis:griette-wardrobe/griette-wardrobe/griette_custom-1789207304905",
   "snit": "wide leg",
   "beschrijving": "beige met dunne donkere streepjes, wijd uitlopend, rechte pijp, geribbelde stof, plooien, riemlussen",
   "nagekeken": false
@@ -1942,7 +1942,7 @@
   "formeel": 1,
   "comfort": 5,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/v1789293725/griette-wardrobe/griette-wardrobe/griette_custom-1789293721872.jpg",
+  "foto": "kluis:griette-wardrobe/griette-wardrobe/griette_custom-1789293721872",
   "snit": "legging",
   "taille": "hoog",
   "beschrijving": "kobaltblauw, getailleerd, hoge taille, glad stretch sportmateriaal, hoge taille",
@@ -1964,7 +1964,7 @@
   "formeel": 3,
   "comfort": 3,
   "seizoen": "winter",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_cargo-jasje",
+  "foto": "kluis:griette-wardrobe/griette_cargo-jasje",
   "beschrijving": "donkerbruin, recht, korte snit, ruw denim, cargo zakken, knopen",
   "nagekeken": false
  },
@@ -1985,7 +1985,7 @@
   "formeel": 2,
   "comfort": 5,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_witte-cardigan",
+  "foto": "kluis:griette-wardrobe/griette_witte-cardigan",
   "beschrijving": "gebroken wit, recht en licht oversized, grof gebreid, knoopsluiting, getailleerd",
   "nagekeken": false
  },
@@ -2006,7 +2006,7 @@
   "formeel": 2,
   "comfort": 5,
   "seizoen": "winter",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_second-female-cardigan",
+  "foto": "kluis:griette-wardrobe/griette_second-female-cardigan",
   "beschrijving": "beige, getailleerd, korte snit, grof gebreid, gouden knopen",
   "nagekeken": false
  },
@@ -2026,7 +2026,7 @@
   "formeel": 3,
   "comfort": 3,
   "seizoen": "winter",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_hm-beige-jas",
+  "foto": "kluis:griette-wardrobe/griette_hm-beige-jas",
   "beschrijving": "lichtbeige, recht en oversized, glad linnen/katoen, hoge hals, knopen",
   "nagekeken": false
  },
@@ -2046,7 +2046,7 @@
   "formeel": 4,
   "comfort": 3,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775069170005",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775069170005",
   "beschrijving": "donkerblauw, wijd, getrokken taille met stropdassen, zacht linnen, zijdelingse stropdassen, korte mouw",
   "nagekeken": false
  },
@@ -2066,7 +2066,7 @@
   "formeel": 3,
   "comfort": 3,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775069339465",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775069339465",
   "beschrijving": "donkerbruin, recht oversized, taille met riem, glad leer, tailleriempje, opstaande kraag",
   "nagekeken": false
  },
@@ -2086,7 +2086,7 @@
   "formeel": 2,
   "comfort": 5,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775072496955",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775072496955",
   "beschrijving": "marineblauw, getailleerd, V-hals, cropped, fijn gebreid, lange mouw, ribgebreide rand",
   "nagekeken": false
  },
@@ -2106,7 +2106,7 @@
   "formeel": 3,
   "comfort": 5,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775072515985",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775072515985",
   "beschrijving": "diep paars, recht, mouwloos, ronde hals, zacht mohair/fluffy, parelmoeren knopen, groene patch",
   "nagekeken": false
  },
@@ -2126,7 +2126,7 @@
   "formeel": 2,
   "comfort": 5,
   "seizoen": "winter",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775072894005",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775072894005",
   "beschrijving": "zandbeige, oversized, afgeronde zoom, lange mouw, zacht mohair, opgerolde manchetten, ronde hals",
   "nagekeken": false
  },
@@ -2146,7 +2146,7 @@
   "formeel": 2,
   "comfort": 5,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775079411498",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775079411498",
   "beschrijving": "taupe bruin, recht, kort tot heup, zachte wol, fijn gebreid, knoopsluiting, raglanmouwen",
   "nagekeken": false
  },
@@ -2166,7 +2166,7 @@
   "formeel": 3,
   "comfort": 4,
   "seizoen": "winter",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775418791681",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775418791681",
   "beschrijving": "donkerbruin, kort, getailleerd silhouet, kunstbont, pluizig, kraag met revers, korte mouwen",
   "nagekeken": false
  },
@@ -2186,7 +2186,7 @@
   "formeel": 4,
   "comfort": 3,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775418873394",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775418873394",
   "beschrijving": "donkerblauw, wijd, korte mouwen, oversized, glad linnen of katoen, kraag, parelmoer knoppen",
   "nagekeken": false
  },
@@ -2206,7 +2206,7 @@
   "formeel": 5,
   "comfort": 2,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775419537039",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775419537039",
   "beschrijving": "zwart, oversized, recht silhouet, gladde wol, structured, knoopsluiting, zakken",
   "nagekeken": false
  },
@@ -2226,7 +2226,7 @@
   "formeel": 5,
   "comfort": 2,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775419585107",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775419585107",
   "beschrijving": "zwart, oversized blazer, lange mouw, gekreukte stof, textuur, dubbele rij knoppen, kraag",
   "nagekeken": false
  },
@@ -2246,7 +2246,7 @@
   "formeel": 2,
   "comfort": 5,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775584550083",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775584550083",
   "hals": "V-hals",
   "beschrijving": "warm donkerbruin, recht en licht oversized, grof gebreid, halve rits, ribbelwerk",
   "nagekeken": false
@@ -2267,7 +2267,7 @@
   "formeel": 3,
   "comfort": 3,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775631826255",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775631826255",
   "beschrijving": "warm grijs-bruin, recht en oversized, glad wollen, knopen, hoge kraag",
   "nagekeken": false
  },
@@ -2287,7 +2287,7 @@
   "formeel": 4,
   "comfort": 3,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775673355346",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775673355346",
   "beschrijving": "beige met zwart luipaardpatroon, wijd en volumineus, glad katoenen, korte mouwen, luipaardprint",
   "nagekeken": false
  },
@@ -2308,7 +2308,7 @@
   "formeel": 2,
   "comfort": 5,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775673436765",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775673436765",
   "beschrijving": "botergeel, wijd en cropped, grof gebreid, knopen, korte mouwen",
   "nagekeken": false
  },
@@ -2329,7 +2329,7 @@
   "formeel": 1,
   "comfort": 5,
   "seizoen": "winter",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775926950310",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775926950310",
   "beschrijving": "crème met zwart patroon, recht met halve rits, zacht fleece, halve rits, etnisch patroon",
   "nagekeken": false
  },
@@ -2350,7 +2350,7 @@
   "formeel": 4,
   "comfort": 3,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775927309446",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775927309446",
   "beschrijving": "crème met bruine stippen, oversized en recht, glad katoenen, polkadot, boord aan kraag",
   "nagekeken": false
  },
@@ -2371,7 +2371,7 @@
   "formeel": 3,
   "comfort": 4,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1776003744942",
+  "foto": "kluis:griette-wardrobe/griette_custom-1776003744942",
   "beschrijving": "zand beige, recht en oversized met getrokken tailleband, glad technisch materiaal, ritssluiting, cargo zakken, taillekoord",
   "nagekeken": false
  },
@@ -2392,7 +2392,7 @@
   "formeel": 2,
   "comfort": 5,
   "seizoen": "winter",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1776676550548",
+  "foto": "kluis:griette-wardrobe/griette_custom-1776676550548",
   "beschrijving": "marineblauw, getailleerd kort, grof gebreid katoen, gouden knopen, afneembaar kraagje lichtblauw",
   "nagekeken": false
  },
@@ -2412,7 +2412,7 @@
   "formeel": 2,
   "comfort": 5,
   "seizoen": "winter",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/v1788605865/griette-wardrobe/griette-wardrobe/griette_custom-1788605863383.jpg",
+  "foto": "kluis:griette-wardrobe/griette-wardrobe/griette_custom-1788605863383",
   "beschrijving": "zwart met beige ruit, getailleerd bomberjack, grof gebreid wol, brede kraag, ritssluiting, gebreide boorden",
   "nagekeken": false
  },
@@ -2432,7 +2432,7 @@
   "formeel": 5,
   "comfort": 2,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/v1788635181/griette-wardrobe/griette-wardrobe/griette_custom-1788635178776.jpg",
+  "foto": "kluis:griette-wardrobe/griette-wardrobe/griette_custom-1788635178776",
   "beschrijving": "donkerblauw, oversized dubbelborstig blazer, glad wollen voile, dubbele rij knopen, notch lapels",
   "nagekeken": false
  },
@@ -2453,7 +2453,7 @@
   "formeel": 2,
   "comfort": 5,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/v1788888979/griette-wardrobe/griette-wardrobe/griette_custom-1788888975901.jpg",
+  "foto": "kluis:griette-wardrobe/griette-wardrobe/griette_custom-1788888975901",
   "beschrijving": "kobaltblauw met donkerder patroon, oversized, recht, grof gebreid, harig, knopen, boothals",
   "nagekeken": false
  },
@@ -2473,7 +2473,7 @@
   "formeel": 3,
   "comfort": 3,
   "seizoen": "winter",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/v1789293802/griette-wardrobe/griette-wardrobe/griette_custom-1789293798551.jpg",
+  "foto": "kluis:griette-wardrobe/griette-wardrobe/griette_custom-1789293798551",
   "beschrijving": "donker kakibruin, recht, licht oversized, ruwe denim, knopen, borstzakken",
   "nagekeken": false
  },
@@ -2494,7 +2494,7 @@
   "formeel": 4,
   "comfort": 3,
   "seizoen": "winter",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/v1790428081/griette-wardrobe/griette_custom-1790428032830.jpg",
+  "foto": "kluis:griette-wardrobe/griette_custom-1790428032830",
   "beschrijving": "bruin-zwart geruit, getailleerd met ceintuur, stevig katoenachtig weefsel, ceintuur, brede revers",
   "nagekeken": false
  },
@@ -2514,7 +2514,7 @@
   "formeel": 3,
   "comfort": 3,
   "seizoen": "winter",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/v1790428073/griette-wardrobe/griette_custom-1790428122184.jpg",
+  "foto": "kluis:griette-wardrobe/griette_custom-1790428122184",
   "beschrijving": "kobaltblauw, oversized met getailleerde zoom, gladde scuba-achtige stof, hoge kraag, getrokken zoom",
   "nagekeken": false
  },
@@ -2534,7 +2534,7 @@
   "formeel": 2,
   "comfort": 5,
   "seizoen": "winter",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/v1790450911/griette-wardrobe/griette-wardrobe/griette_custom-1790450993292.jpg",
+  "foto": "kluis:griette-wardrobe/griette-wardrobe/griette_custom-1790450993292",
   "nagekeken": false
  },
  {
@@ -2553,9 +2553,9 @@
   "formeel": 2,
   "comfort": 4,
   "seizoen": "winter",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/v1792535809/griette-wardrobe/griette-wardrobe/griette_custom-1792535891892.jpg",
+  "foto": "kluis:griette-wardrobe/griette-wardrobe/griette_custom-1792535891892",
   "gedragenFotos": [
-   "https://res.cloudinary.com/dhggari0g/image/upload/v1792535810/griette-wardrobe/griette_custom-1792535891892-extra-0.jpg"
+   "kluis:griette-wardrobe/griette_custom-1792535891892-extra-0"
   ],
   "nagekeken": false,
   "beschrijving": "oversized bomber in camouflage, olijf/khaki met bruin, roze Honda-logo en patches, warm gevoerd"
@@ -2576,7 +2576,7 @@
   "formeel": 2,
   "comfort": 5,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_bruin-jurk",
+  "foto": "kluis:griette-wardrobe/griette_bruin-jurk",
   "beschrijving": "donkerbruin, wijd uitlopend van buste, glad kreukelig linnen, dunne schouderbandjes, V-hals",
   "nagekeken": false
  },
@@ -2596,7 +2596,7 @@
   "formeel": 4,
   "comfort": 3,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775821736079",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775821736079",
   "beschrijving": "bruin camel, rechte overhemdjurk, grof ribfluweel, knoopsluiting, borststukken",
   "nagekeken": false
  },
@@ -2617,7 +2617,7 @@
   "formeel": 4,
   "comfort": 4,
   "seizoen": "winter",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775821801093",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775821801093",
   "beschrijving": "gebroken wit crème, recht kortemouwen, fijne gehaakt broderie, doorschijnend haakwerk, ronde hals",
   "nagekeken": false
  },
@@ -2637,7 +2637,7 @@
   "formeel": 3,
   "comfort": 4,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775927081377",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775927081377",
   "beschrijving": "gebroken wit, recht en oversized, getailleerd op heup, ruwe denim, metalen knopen, zakken, rafelranden",
   "nagekeken": false
  },
@@ -2657,7 +2657,7 @@
   "formeel": 4,
   "comfort": 4,
   "seizoen": "winter",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_blauwe-tas",
+  "foto": "kluis:griette-wardrobe/griette_blauwe-tas",
   "beschrijving": "marineblauw, gestoffeerd rechthoekig, ruwe tweed, chain schouderbanden, geplooide voorkant",
   "nagekeken": false
  },
@@ -2677,7 +2677,7 @@
   "formeel": 3,
   "comfort": 3,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_leonie-bag",
+  "foto": "kluis:griette-wardrobe/griette_leonie-bag",
   "beschrijving": "diep zwart, ruim rechthoekig, slouchy, zacht suède, gouden hardware, riem",
   "nagekeken": false
  },
@@ -2697,7 +2697,7 @@
   "formeel": 3,
   "comfort": 3,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_gele-bag",
+  "foto": "kluis:griette-wardrobe/griette_gele-bag",
   "beschrijving": "bleekgeel, breed uitlopend, bucket, glad geweven stof, donkerbruine stippen",
   "nagekeken": false
  },
@@ -2717,7 +2717,7 @@
   "formeel": 3,
   "comfort": 3,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775072172172",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775072172172",
   "beschrijving": "fris groen met gekleurde prints, rechthoekig, ruim, geweven stof, lange hengsels, prints",
   "nagekeken": false
  },
@@ -2737,7 +2737,7 @@
   "formeel": 3,
   "comfort": 3,
   "seizoen": "winter",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775632541956",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775632541956",
   "beschrijving": "diep zwart, rechthoekig, ruim, glad leer, lange hengsels, ritsen",
   "nagekeken": false
  },
@@ -2757,7 +2757,7 @@
   "formeel": 3,
   "comfort": 3,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/v1789293601/griette-wardrobe/griette-wardrobe/griette_custom-1789293595433.jpg",
+  "foto": "kluis:griette-wardrobe/griette-wardrobe/griette_custom-1789293595433",
   "beschrijving": "bordeauxrood, rechthoekige shopper, glanzend glad leer(look), lange hengsels, rits",
   "nagekeken": false
  },
@@ -2778,7 +2778,7 @@
   "formeel": 3,
   "comfort": 3,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/v1790427774/griette-wardrobe/griette_custom-1790427597721.jpg",
+  "foto": "kluis:griette-wardrobe/griette_custom-1790427597721",
   "beschrijving": "donkerbruin, groot en open shopper-silhouet, zacht suède, lange hengsels, stiknaad midden",
   "nagekeken": false
  },
@@ -2798,7 +2798,7 @@
   "formeel": 2,
   "comfort": 4,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_zwarte-sandaal",
+  "foto": "kluis:griette-wardrobe/griette_zwarte-sandaal",
   "open": true,
   "beschrijving": "diep zwart, plat en recht, glad leer, gouden gesp, minimaal",
   "nagekeken": false
@@ -2819,7 +2819,7 @@
   "formeel": 2,
   "comfort": 4,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_bruine-sandaal",
+  "foto": "kluis:griette-wardrobe/griette_bruine-sandaal",
   "open": true,
   "beschrijving": "cognacbruin, plat met twee riemen, glad leer, gouden gesp, gestrikte riem",
   "nagekeken": false
@@ -2840,7 +2840,7 @@
   "formeel": 2,
   "comfort": 4,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_bruine-suede",
+  "foto": "kluis:griette-wardrobe/griette_bruine-suede",
   "open": true,
   "beschrijving": "zandbruin, plat met twee riemen, ruw suède, witte studs, patroon",
   "nagekeken": false
@@ -2861,7 +2861,7 @@
   "formeel": 5,
   "comfort": 1,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_zwarte-kitten",
+  "foto": "kluis:griette-wardrobe/griette_zwarte-kitten",
   "open": true,
   "beschrijving": "diep zwart, kitten heel, dunne riem, glad leer, gekruiste bandjes, laag hakje",
   "nagekeken": false
@@ -2882,7 +2882,7 @@
   "formeel": 5,
   "comfort": 1,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_bruine-kitten",
+  "foto": "kluis:griette-wardrobe/griette_bruine-kitten",
   "open": true,
   "beschrijving": "diep chocoladebruin, thong sandaal met kitten heel, glad leer, dunne bandjes, gekurkte hak",
   "nagekeken": false
@@ -2904,7 +2904,7 @@
   "formeel": 1,
   "comfort": 5,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_new-balance",
+  "foto": "kluis:griette-wardrobe/griette_new-balance",
   "beschrijving": "grijsbeige met grijze accenten, chunky sneaker, fors voetbed, textiel en suède mix, dikke zool, contrast panelen",
   "nagekeken": false
  },
@@ -2924,7 +2924,7 @@
   "formeel": 3,
   "comfort": 3,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775069306604",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775069306604",
   "beschrijving": "diep zwart, puntige neus, slanke hak, schubbenpatroon, glad leer, dun hakje, naad voor",
   "nagekeken": false
  },
@@ -2945,7 +2945,7 @@
   "formeel": 2,
   "comfort": 4,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775419075492",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775419075492",
   "open": true,
   "beschrijving": "zand beige, plat, teenslipper, rubberen noppen, tekstiel riem, gevormd",
   "nagekeken": false
@@ -2967,7 +2967,7 @@
   "formeel": 1,
   "comfort": 5,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775424020218",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775424020218",
   "beschrijving": "roze, groen, beige en wit, laag, breed platform, suède en mesh, dikke zool, gekleurde strepen",
   "nagekeken": false
  },
@@ -2988,7 +2988,7 @@
   "formeel": 1,
   "comfort": 5,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775424360960",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775424360960",
   "beschrijving": "Wit met felrood, Laag en compact, Glad leer met suède accenten, Drie rode strepen, gumzool",
   "nagekeken": false
  },
@@ -3008,7 +3008,7 @@
   "formeel": 3,
   "comfort": 3,
   "seizoen": "winter",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775632364742",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775632364742",
   "beschrijving": "Zwart, Hoge schacht, recht, Glanzend leer, Riem met gesp, brede hak",
   "nagekeken": false
  },
@@ -3048,7 +3048,7 @@
   "formeel": 1,
   "comfort": 5,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775632494104",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775632494104",
   "beschrijving": "Wit met zwart, Laag en wijd platform, Glad leer met suède toppen, Drie zwarte strepen, dik platform",
   "nagekeken": false
  },
@@ -3069,7 +3069,7 @@
   "formeel": 5,
   "comfort": 1,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775928203194",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775928203194",
   "beschrijving": "Olijfbruin, Getailleerd, puntig, Glad satijn, Hoge hak, enkelbandje",
   "nagekeken": false
  },
@@ -3089,7 +3089,7 @@
   "formeel": 3,
   "comfort": 3,
   "seizoen": "winter",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1776003691206",
+  "foto": "kluis:griette-wardrobe/griette_custom-1776003691206",
   "beschrijving": "Chocoladebruin, Hoge schacht, geribbeld, Ruw suède, Gerimpeld bovenstuk, dunne hak",
   "nagekeken": false
  },
@@ -3109,7 +3109,7 @@
   "formeel": 4,
   "comfort": 3,
   "seizoen": "winter",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1779014779052",
+  "foto": "kluis:griette-wardrobe/griette_custom-1779014779052",
   "beschrijving": "Zwart, Lage schacht, breed silhouet, Glanzend leer, Gouden gesp, dik platform",
   "nagekeken": false
  },
@@ -3130,7 +3130,7 @@
   "formeel": 5,
   "comfort": 1,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/v1788604811/griette-wardrobe/griette-wardrobe/griette_custom-1788604809605.jpg",
+  "foto": "kluis:griette-wardrobe/griette-wardrobe/griette_custom-1788604809605",
   "beschrijving": "Koraalrood, Spitse neus, hoge hak, getailleerd, Glad satijn-achtig, Enkel bandje, stilettohak",
   "nagekeken": false
  },
@@ -3150,7 +3150,7 @@
   "formeel": 4,
   "comfort": 3,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/v1790427789/griette-wardrobe/griette_custom-1790427621964.jpg",
+  "foto": "kluis:griette-wardrobe/griette_custom-1790427621964",
   "beschrijving": "donkerbruin, klassieke loafer met ronde neus, glad leer, penny-bandje, gestikte neus",
   "nagekeken": false
  },
@@ -3171,7 +3171,7 @@
   "formeel": 1,
   "comfort": 5,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/v1790445723/griette-wardrobe/griette-wardrobe/griette_custom-1790445805745.jpg",
+  "foto": "kluis:griette-wardrobe/griette-wardrobe/griette_custom-1790445805745",
   "nagekeken": false
  },
  {
@@ -3190,7 +3190,7 @@
   "formeel": 3,
   "comfort": 3,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_riem-bruin",
+  "foto": "kluis:griette-wardrobe/griette_riem-bruin",
   "beschrijving": "cognacbruin, recht, klassisch, leer met metallische studs, zilverkleurige studs en gesp",
   "nagekeken": false
  },
@@ -3210,7 +3210,7 @@
   "formeel": 3,
   "comfort": 3,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_riem-zwart",
+  "foto": "kluis:griette-wardrobe/griette_riem-zwart",
   "beschrijving": "zwart, recht, minimalistisch, glad leer, ovale zilverkleurige gesp",
   "nagekeken": false
  },
@@ -3248,7 +3248,7 @@
   "formeel": 1,
   "comfort": 5,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_petje",
+  "foto": "kluis:griette-wardrobe/griette_petje",
   "beschrijving": "beige met zwart luipaardpatroon, klassieke baseballcap, ruw twill weefsel, dierpatroon, gekartelde voorkant",
   "nagekeken": false
  },
@@ -3268,7 +3268,7 @@
   "formeel": 4,
   "comfort": 4,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_ketting-goud",
+  "foto": "kluis:griette-wardrobe/griette_ketting-goud",
   "beschrijving": "goudkleurig, lange hangerketting, glad metaal, gegraveerde ronde hanger",
   "nagekeken": false
  },
@@ -3308,7 +3308,7 @@
   "formeel": 4,
   "comfort": 4,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_armband",
+  "foto": "kluis:griette-wardrobe/griette_armband",
   "beschrijving": "goudkleurig en zilverkleurig, starre ringen, glad metaal met graveerpatronen, gegraveerde bladmotieven",
   "nagekeken": false
  },
@@ -3329,7 +3329,7 @@
   "formeel": 1,
   "comfort": 4,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_bikini-1",
+  "foto": "kluis:griette-wardrobe/griette_bikini-1",
   "beschrijving": "kobaltblauw, getailleerd, strak bovenlijf, glad, fijngeribd zwemstof, beugel met gesp",
   "nagekeken": false
  },
@@ -3349,7 +3349,7 @@
   "formeel": 1,
   "comfort": 4,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_badpak-1",
+  "foto": "kluis:griette-wardrobe/griette_badpak-1",
   "beschrijving": "zwart, recht en rechthoekig, glad zwemstof, contrasterende geïllustreerde armsgaten",
   "nagekeken": false
  },
@@ -3369,7 +3369,7 @@
   "formeel": 3,
   "comfort": 3,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_strandtas",
+  "foto": "kluis:griette-wardrobe/griette_strandtas",
   "beschrijving": "natuurlijk strohoogglans met terracottabruin, brede, afgeknotte vorm, gevlochten pof met leren hengsels, leren hengsels met steken",
   "nagekeken": false
  },
@@ -3389,7 +3389,7 @@
   "formeel": 2,
   "comfort": 4,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_flipflops",
+  "foto": "kluis:griette-wardrobe/griette_flipflops",
   "open": true,
   "beschrijving": "beige, plat, minimalistisch, glad geribd rubber, geweven bandjes",
   "nagekeken": false
@@ -3410,7 +3410,7 @@
   "formeel": 1,
   "comfort": 5,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775926733081",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775926733081",
   "beschrijving": "Hemelsblauw, Klassieke muts, recht silhouet, Grof gebreid, Gevoerde manchet",
   "nagekeken": false
  },
@@ -3430,7 +3430,7 @@
   "formeel": 1,
   "comfort": 5,
   "seizoen": "winter",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1775926752318",
+  "foto": "kluis:griette-wardrobe/griette_custom-1775926752318",
   "beschrijving": "Citroenengeel, Klassieke muts, recht silhouet, Grof gebreid, Gevoerde manchet",
   "nagekeken": false
  },
@@ -3450,7 +3450,7 @@
   "formeel": 3,
   "comfort": 4,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1779008721864",
+  "foto": "kluis:griette-wardrobe/griette_custom-1779008721864",
   "beschrijving": "Zwart, Oversized top, wijd fluïde broek, Zacht jersey, Loshangende silhouet",
   "nagekeken": false
  },
@@ -3471,7 +3471,7 @@
   "formeel": 1,
   "comfort": 5,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/v1788604689/griette-wardrobe/griette-wardrobe/griette_custom-1788604686975.jpg",
+  "foto": "kluis:griette-wardrobe/griette-wardrobe/griette_custom-1788604686975",
   "beschrijving": "Verbleekt bordeauxrood, Klassieke baseball cap, Ruw twill katoen, Gebogen vizier",
   "nagekeken": false
  },
@@ -3492,7 +3492,7 @@
   "formeel": 4,
   "comfort": 4,
   "seizoen": "winter",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/griette-wardrobe/griette_custom-1788707266384",
+  "foto": "kluis:griette-wardrobe/griette_custom-1788707266384",
   "beschrijving": "goudtoon en zilvertoon gemengd, starre buisvormen, gestapeld, glad metaal met gegraveerde bladmotieven, gegraveerde bladpatronen, gemengde metaaltonen",
   "nagekeken": false
  },
@@ -3512,7 +3512,7 @@
   "formeel": 3,
   "comfort": 3,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/v1788827820/griette-wardrobe/griette-wardrobe/griette_custom-1788827817917.jpg",
+  "foto": "kluis:griette-wardrobe/griette-wardrobe/griette_custom-1788827817917",
   "beschrijving": "rood, halvemaanvormig, crossbody, glad nylon, trekkoordjes, lange band",
   "nagekeken": false
  },
@@ -3533,7 +3533,7 @@
   "formeel": 4,
   "comfort": 4,
   "seizoen": "winter",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/v1788827853/griette-wardrobe/griette-wardrobe/griette_custom-1788827850827.jpg",
+  "foto": "kluis:griette-wardrobe/griette-wardrobe/griette_custom-1788827850827",
   "beschrijving": "kobaltblauw en turkoois, chunky, rond, glanzend hars, gestapeld, gladde afwerking",
   "nagekeken": false
  },
@@ -3553,7 +3553,7 @@
   "formeel": 3,
   "comfort": 5,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/v1789063232/griette-wardrobe/griette-wardrobe/griette_custom-1789063228201.jpg",
+  "foto": "kluis:griette-wardrobe/griette-wardrobe/griette_custom-1789063228201",
   "beschrijving": "kaki groen, oversized top, wijde bermuda, gebreide katoen, schoudervulling, hoge taille",
   "nagekeken": false
  },
@@ -3573,7 +3573,7 @@
   "formeel": 3,
   "comfort": 3,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/v1789067066/griette-wardrobe/griette-wardrobe/griette_custom-1789067063941.jpg",
+  "foto": "kluis:griette-wardrobe/griette-wardrobe/griette_custom-1789067063941",
   "beschrijving": "rood, smal en recht, glad leer, metalen gesp",
   "nagekeken": false
  },
@@ -3594,7 +3594,7 @@
   "formeel": 3,
   "comfort": 4,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/v1789118355/griette-wardrobe/griette-wardrobe/griette_custom-1789118351799.jpg",
+  "foto": "kluis:griette-wardrobe/griette-wardrobe/griette_custom-1789118351799",
   "beschrijving": "ivoorwit met zwarte stippen, driehoekig, glad satijn, polkadotprint",
   "nagekeken": false
  },
@@ -3615,7 +3615,7 @@
   "formeel": 3,
   "comfort": 4,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/v1789118558/griette-wardrobe/griette-wardrobe/griette_custom-1789118555537.jpg",
+  "foto": "kluis:griette-wardrobe/griette-wardrobe/griette_custom-1789118555537",
   "beschrijving": "bordeauxrood met wit, driehoekig, glad satijn, polkadot, boordrand",
   "nagekeken": false
  },
@@ -3636,7 +3636,7 @@
   "formeel": 3,
   "comfort": 4,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/v1789118603/griette-wardrobe/griette-wardrobe/griette_custom-1789118600355.jpg",
+  "foto": "kluis:griette-wardrobe/griette-wardrobe/griette_custom-1789118600355",
   "beschrijving": "bruin met wit, driehoekig, glad satijn, polkadot, gestippelde rand",
   "nagekeken": false
  },
@@ -3657,7 +3657,7 @@
   "formeel": 3,
   "comfort": 4,
   "seizoen": "zomer",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/v1789118675/griette-wardrobe/griette-wardrobe/griette_custom-1789118671410.jpg",
+  "foto": "kluis:griette-wardrobe/griette-wardrobe/griette_custom-1789118671410",
   "beschrijving": "felroze met wit en oranje, vierkant, glad satijn, tassenprint, geborduurde rand",
   "nagekeken": false
  },
@@ -3678,7 +3678,7 @@
   "formeel": 3,
   "comfort": 5,
   "seizoen": "winter",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/v1789293852/griette-wardrobe/griette_custom-1789293833474.jpg",
+  "foto": "kluis:griette-wardrobe/griette_custom-1789293833474",
   "beschrijving": "donkerbruin met wit, driehoekig, gebreid jacquard, paisleyprint, stippen",
   "nagekeken": false
  },
@@ -3698,7 +3698,7 @@
   "formeel": 1,
   "comfort": 5,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/v1790427828/griette-wardrobe/griette_custom-1790427903157.jpg",
+  "foto": "kluis:griette-wardrobe/griette_custom-1790427903157",
   "beschrijving": "lichtblauw, klassieke baseballcap, grof geweven twill, geborduurde tekst slogan",
   "nagekeken": false
  },
@@ -3718,7 +3718,7 @@
   "formeel": 3,
   "comfort": 4,
   "seizoen": "altijd",
-  "foto": "https://res.cloudinary.com/dhggari0g/image/upload/v1789065270/griette-wardrobe/griette-wardrobe/griette_custom-1789065266950.jpg",
+  "foto": "kluis:griette-wardrobe/griette-wardrobe/griette_custom-1789065266950",
   "beschrijving": "olijfgroen/khaki, oversized top met wijde bermuda, zware katoenen sweatstof, schoudervulling, plooien voor",
   "nagekeken": false
  },

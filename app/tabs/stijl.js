@@ -323,7 +323,7 @@ function smaak(el, app) {
   const plaat = app.data.kennis.inspiratieplaat || [];
   el.innerHTML = `
     <p class="sub">Wat steeds terugkomt in de looks die jij mooi vindt. Waar het botst met je rapport, staat dat erbij.</p>
-    ${plaat.length ? `<div class="inspo">${plaat.map(p => `<img src="${esc(/^http/.test(p.bestand) ? foto(p.bestand, 400) : p.bestand)}" alt="" loading="lazy">`).join('')}</div>` : ''}
+    ${plaat.length ? `<div class="inspo">${plaat.map(p => `<img src="${esc(/^(http|kluis:)/.test(p.bestand) ? foto(p.bestand, 400) : p.bestand)}" alt="" loading="lazy">`).join('')}</div>` : ''}
     ${s.kern ? `<div class="kaart" style="margin-top:12px"><span class="bron">jouw smaak</span><p class="waarom">${esc(s.kern)}</p></div>` : ''}
     ${['silhouet', 'kleuren', 'texturen', 'accessoires'].filter(k => s[k]).map(k => `<h3>${k}</h3><p>${esc(s[k])}</p>`).join('')}
     ${(s.terugkerend || []).length ? `<h3>Komt steeds terug</h3><ul class="tips">${s.terugkerend.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
