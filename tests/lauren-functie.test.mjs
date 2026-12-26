@@ -50,5 +50,14 @@ for (const [t, stuk] of slecht) ok((await vraag({ actie: 'stuk', stuk })).s === 
 r = await vraag({ actie: 'fotos', id: 'lauren-nieuw1', fotos: [{ id: 'f1', url: F, soort: 'eigen' }] });
 ok(r.s === 200 && nu().lauren.stukken[1].fotos.length === 1, "foto's bij dat stuk", r);
 ok((await vraag({ actie: 'fotos', id: 'lauren-weg', fotos: [] })).s === 404, 'stuk dat weg is: dat zegt hij');
+const een = () => nu().lauren.stukken[0];
+r = await vraag({ actie: 'keuze', id: 'lauren-een', teKlein: true, waar: 'vinted', naam: 'Gekaapt', prijs: 0 });
+ok(r.s === 200 && een().waar === 'vinted' && een().teKlein && een().gekozen.door === 'Lauren', 'keuze: naar Vinted, met wie het koos', een());
+ok(een().naam === 'Trui' && een().prijs === 12, 'de rest van het stuk blijft zoals het was', een());
+ok((await vraag({})).d.stukken[0].waar === 'vinted', 'en Lauren krijgt haar keuze terug te zien');
+await vraag({ actie: 'keuze', id: 'lauren-een', teKlein: false, waar: '' });
+ok(!('waar' in een()) && !('teKlein' in een()) && !('gekozen' in een()), 'terugzetten maakt het weer een gewoon stuk', een());
+ok((await vraag({ actie: 'keuze', id: 'lauren-een', teKlein: false, waar: 'wissen' })).s === 400, 'iets anders kiezen kan niet');
+ok((await vraag({ actie: 'keuze', id: 'lauren-weg', teKlein: false, waar: 'weg' })).s === 404, 'een stuk dat er niet is ook niet');
 console.log(fout ? `\n${fout} fout` : '\nalles goed');
 process.exit(fout ? 1 : 0);
