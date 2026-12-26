@@ -34,6 +34,24 @@ function base64(b: Uint8Array) {
   return btoa(s);
 }
 
+// De sleutel van Google. Met de hand ingevuld op een telefoon gaat er snel iets
+// mis: een kleine letter, een spatie erachter, aanhalingstekens eromheen.
+const schoon = (n: string) => n.trim().toUpperCase().replace(/[^A-Z]+/g, "_");
+function googleSleutel() {
+  const alle = Deno.env.toObject();
+  const naam = Object.keys(alle).find((n) => n === "GEMINI_API_KEY" && alle[n].trim())
+    || Object.keys(alle).find((n) => ["GEMINI_API_KEY", "GOOGLE_API_KEY", "GEMINI_KEY"].includes(schoon(n)) && alle[n].trim());
+  return naam ? alle[naam].trim().replace(/^["']|["']$/g, "") : "";
+}
+// Bij het opstarten in de logs: staat hij erin? Nooit de sleutel zelf, en ook
+// geen onbekende namen, want misschien is de sleutel als naam ingevuld.
+{
+  const namen = Object.keys(Deno.env.toObject());
+  console.log("sleutel gevonden:", !!googleSleutel(),
+    "| lijkt erop:", namen.filter((n) => /^[A-Za-z_ ]{1,30}$/.test(n) && /gemini|google/i.test(n)).join(", ") || "niets",
+    "| sleutel als naam ingevuld:", namen.some((n) => /^(AIza|AQ[._])/.test(n)));
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return antwoord({ fout: "alleen POST" }, 405);
@@ -63,7 +81,7 @@ Deno.serve(async (req: Request) => {
       await new Promise((ok) => setTimeout(ok, 500));
       return antwoord({ fout: "Geen toegang." }, 401);
     }
-    const sleutel = Deno.env.get("GEMINI_API_KEY");
+    const sleutel = googleSleutel();
     if (!sleutel) return antwoord({ fout: "De sleutel van Google staat er nog niet in." }, 503);
 
     let v: Record<string, unknown>;

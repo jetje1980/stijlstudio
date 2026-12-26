@@ -24,7 +24,7 @@ globalThis.fetch = async (url, o = {}) => {
 };
 let doe;
 const env = { SUPABASE_URL: 'http://x', SUPABASE_SERVICE_ROLE_KEY: 's', GRIETTE_PRIVE_WACHTWOORD: 'geheim', GEMINI_API_KEY: 'sleutel' };
-globalThis.Deno = { env: { get: k => env[k] }, serve: f => { doe = f; } };
+globalThis.Deno = { env: { get: k => env[k], toObject: () => ({ ...env }) }, serve: f => { doe = f; } };
 console.error = () => {};
 await import(pathToFileURL(bestand));
 const vraag = async (b, headers = { authorization: 'Bearer jet' }) => { const r = await doe(new Request('http://x', { method: 'POST', headers, body: JSON.stringify(b) })); return { s: r.status, d: await r.json() }; };
@@ -52,6 +52,8 @@ for (const [s, m, re] of [[400, 'API key not valid', /sleutel/], [429, 'credits 
   ok(r.s === 502 && re.test(r.d.fout), `Google zegt "${m}": ${r.d.fout}`, r);
 }
 geeft = () => json({ steps: [] }); ok(/geen beeld/.test((await vraag(look)).d.fout), 'geen beeld terug: dat zegt hij');
-delete env.GEMINI_API_KEY; r = await vraag(look); ok(r.s === 503 && /sleutel/.test(r.d.fout), 'zonder sleutel: duidelijke melding');
+delete env.GEMINI_API_KEY; geeft = () => json(goed);
+env['gemini_api_key '] = ' "sleutel" '; google = []; ok((await vraag(look)).s === 200 && google[0].kop['x-goog-api-key'] === 'sleutel', 'een slordig ingevulde naam of sleutel werkt ook');
+delete env['gemini_api_key ']; r = await vraag(look); ok(r.s === 503 && /sleutel/.test(r.d.fout), 'zonder sleutel: duidelijke melding');
 console.log(fout ? `\n${fout} fout` : '\nalles goed');
 process.exit(fout ? 1 : 0);
