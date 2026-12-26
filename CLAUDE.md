@@ -8,7 +8,7 @@ Taal in code, commentaar en UI: Nederlands, informeel (je/jij).
   - `app/kleur.js` — kleurfamilies en het herkennen van de kleurmanier (mono, ton-sur-ton, accent, analoog, split, colorblock).
   - `app/vorm.js` — silhouet, stofcontrast en kleurverhouding van een hele look. Rekent de verhouding uit rolvlakken, zodat een inspiratiebeeld en een outfit uit de kast door dezelfde regels gaan.
   - `app/broek-schoen.js` — welke schoen onder welke broek (stylingtheorie, met bronnen). Blokkeert nooit een outfit.
-  - `app/engine.js` — de stylist die rekent: rapportregels, sferen, wensen, weer, voorstellen, de look van de dag (`dagLook`), wisselen en de tas. Geen AI. Voorstellen komen uit `app.draagbaar()`: je kast zonder wat "(onderweg)" in de naam heeft.
+  - `app/engine.js` — de stylist die rekent: rapportregels, sferen, wensen, weer, voorstellen, de look van de dag (`dagLook`), wisselen en de tas. Geen AI. `laagVan()` zegt of een stuk basis, midden of buiten is (blazer en bodywarmer = buiten); nooit twee keer buiten. Voorstellen komen uit `app.draagbaar()`: je kast zonder wat "(onderweg)" in de naam heeft.
   - `app/ai.js` — de enige AI-aanroepen (labels uit een foto, "waarom", spiegelcheck) via de Supabase-functie `claude`.
   - `app/opslag.js` — jouw staat in localStorage, en online bewaren. Ingelogd: rechtstreeks naar `public.stijlstudio_data` met je eigen token (row level security). Anders de oude weg via de functie `griette-prive` met wachtwoord.
   - `app/inloggen.js` — inloggen met een mailtje (magic link), met de hand geschreven: link aanvragen, de sessie uit de adresbalk oppakken, token verversen, uitloggen.
