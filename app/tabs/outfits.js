@@ -10,6 +10,7 @@ import { vertelOver, spiegelcheck, FOTO_CENT } from '../ai.js';
 import { huidigeSmaak } from './inspo.js';
 import { detail as itemDetail } from './kast.js';
 import { soortLabel } from './fotos.js';
+import { dag, draag, dragenHtml, koppelDragen, onthoudLook } from './dragen.js';
 
 const MANIEREN = ['tonsurton', 'mono', 'accent', 'analoog', 'split', 'colorblock', 'neutraal'];
 const KLEURKEUZE = ['donkerblauw', 'lichtblauw', 'bruin', 'camel', 'zwart', 'ecru', 'groen', 'olijf/khaki', 'rood', 'roze', 'paars', 'geel', 'oranje', 'turquoise'];
@@ -69,7 +70,7 @@ export function zoekOutfits(outfits, woorden, perId, mappen) {
 export const inArchief = (o, mappen) => !!o.archief || mappen.some(m => m.archief && m.id === o.map);
 let meerOpen = false;
 let vandaagSeed = 0, vandaagOutfit = null, vandaagGehad = [], vandaagSleutel = '';
-const vandaagDatum = () => new Date().toISOString().slice(0, 10);
+const vandaagDatum = () => dag();
 
 function lijst(el, app) {
   const outfits = app.outfits(), alleMappen = app.mappen();
@@ -92,12 +93,12 @@ function lijst(el, app) {
   const teGaan = actief.filter(o => !o.ster).length;
   // Reismappen die je zelf maakte (board-…) en nog niet in het archief staan.
   const reizen = alleMappen.filter(m => !m.archief && /^board-/.test(m.id) && actief.some(o => o.map === m.id));
-  const gedragen = (app.staat().gedragen[vandaagDatum()] || []).map(id => perId[id]).filter(Boolean);
   const leeg = zoek.trim() ? `Niets gevonden voor "${esc(zoek.trim())}".` : w === 'ster' && !mapFilter ? 'Nog geen ⭐-outfits. Tik op "Kies in rondjes van 10".'
     : planMapLeeg(mapFilter, alleMappen) ? 'Nog geen looks voor dit plan.' : w === 'archief' ? 'Je archief is leeg.' : w === 'weer' && !mapFilter ? 'Geen bewaarde outfit past bij dit weer.' : 'Nog geen outfits in deze map.';
   el.innerHTML = deel === 'vandaag' ? `
     <div class="tab-kop"><div><h1>Vandaag</h1><p class="sub" id="vandaag-weer">${weerInfo ? esc(weerTekst(weerInfo)) : 'Weer ophalen…'}</p></div></div>
-    <div class="kaart" id="vandaag">${gedragen.length ? `<p class="klein">Vandaag bijgehouden: ${esc(gedragen.map(i => i.naam).join(', '))}</p>` : ''}<p class="klein">Ik zoek iets voor vandaag…</p></div>
+    <div id="dragen">${dragenHtml(app)}</div>
+    <div class="kaart" id="vandaag"><p class="klein">Ik zoek iets voor vandaag…</p></div>
     ${komendePlannen(app).map(m => `<a class="kaart plan-kaart" href="#outfits/plan/${encodeURIComponent(m.id)}" style="display:block;text-decoration:none;color:inherit;margin-top:12px">
       <b>${esc(`${m.emoji || ''} ${m.naam}`)}</b> <span class="klein">· ${esc(overHoeveel(m.plan.datum))}</span>
       <span class="klein" style="display:block">${nogTeDoen(m) ? `Nog ${nogTeDoen(m)} ${nogTeDoen(m) === 1 ? 'ding' : 'dingen'} te regelen · ` : ''}je looks en het plan →</span></a>`).join('')}` : `
@@ -163,7 +164,7 @@ const planMapLeeg = (id, mappen) => !!id && mappen.some(m => m.id === id && heef
 // Wat je de afgelopen twee weken aanhad (vandaag niet meegeteld). Alleen
 // kleding: schoenen, een jas en een tas draag je gerust vaker.
 function netGedragen(app) {
-  const nu = vandaagDatum(), sinds = new Date(Date.now() - 14 * 864e5).toISOString().slice(0, 10);
+  const nu = vandaagDatum(), sinds = dag(-14);
   const ids = Object.entries(app.staat().gedragen).filter(([d]) => d >= sinds && d < nu).flatMap(([, l]) => l);
   const perId = Object.fromEntries(app.kast().map(i => [i.id, i]));
   return new Set(ids.filter(id => perId[id] && ['boven', 'onder', 'heel', 'laag'].includes(perId[id].rol)));
@@ -186,12 +187,12 @@ function vandaag(el, app, opnieuw) {
     vandaagSleutel = sleutel;
   }
   const o = vandaagOutfit;
-  const bijgehouden = plek.querySelector('p.klein') && /bijgehouden/.test(plek.querySelector('p.klein').textContent) ? plek.querySelector('p.klein').outerHTML : '';
+  if (o) onthoudLook(o.items.map(i => i.id));   // voor "Had je dit gisteren aan?"
   // Twee knoppen in beeld; de rest staat onder Meer, zodat je niet hoeft te
   // kiezen uit tien knoppen voor je je aankleedt.
   const meer = knoppen => `<details class="meer"${meerOpen ? ' open' : ''}><summary>Meer</summary>
       <div class="rij">${knoppen}<button class="knop licht" id="spiegel" data-v="spiegel" type="button">Spiegelcheck</button></div></details>`;
-  plek.innerHTML = bijgehouden + (!o ? '<p class="klein">Ik vind nu niets passends. Kijk of je kast labels heeft.</p>' + meer('')
+  plek.innerHTML = (!o ? '<p class="klein">Ik vind nu niets passends. Kijk of je kast labels heeft.</p>' + meer('')
     : (o.centraal && o.items.includes(o.centraal) ? `<p class="klein">Vandaag uit je kast gehaald: <b>${esc(o.centraal.naam)}</b></p>` : '') + outfitHtml(o) + `
     <div class="rij" style="margin-top:10px">
       <button class="knop" data-v="aan" type="button">Vandaag aan</button>
@@ -204,13 +205,15 @@ function vandaag(el, app, opnieuw) {
       <button class="knop licht" data-v="kaart" type="button">Kaart</button>
       <a class="knop licht" href="#outfits/maak">Bijsturen</a>`));
   $('.meer', plek).addEventListener('toggle', e => { meerOpen = e.target.open; });
+  const dragenOpnieuw = () => { const p = $('#dragen', el); if (p) p.innerHTML = dragenHtml(app); };
+  koppelDragen($('#dragen', el), app, dragenOpnieuw);
   plek.onclick = e => {
     const zet = nieuw => { vandaagOutfit = nieuw; vandaag(el, app); };
     const st = e.target.closest('[data-slot]');
     if (st) return wissel(app, vandaagOutfit, st.dataset.slot, zet, vandaagCtx(app));
     const a = e.target.closest('[data-v]'); if (!a) return;
     if (a.dataset.v === 'spiegel') return spiegel(app);
-    if (a.dataset.v === 'aan') { vandaagBijhouden(app, vandaagOutfit); lijst(el, app); }
+    if (a.dataset.v === 'aan') vandaagBijhouden(app, vandaagOutfit, dragenOpnieuw);
     if (a.dataset.v === 'andere') { vandaagSeed++; vandaag(el, app, true); }
     if (a.dataset.v === 'kleur') andereKleurBlad(app, vandaagOutfit, vandaagCtx(app), [], zet);
     if (a.dataset.v === 'erbij') stukErbij(app, vandaagOutfit, vandaagCtx(app), [], zet);
@@ -542,12 +545,7 @@ export async function bewaarKaart(naam, o, notitie) {
   } catch (e) { melding('Kaart lukte niet: ' + e.message, 4000); }
 }
 
-function vandaagBijhouden(app, o) {
-  const d = new Date().toISOString().slice(0, 10);
-  app.bij(s => { s.gedragen[d] = [...new Set((s.gedragen[d] || []).concat(o.items.map(i => i.id)))]; });
-  o.items.forEach(i => app.onthoud(i.id, 'gekozen'));
-  melding('Bijgehouden: vandaag gedragen');
-}
+const vandaagBijhouden = (app, o, klaar) => draag(app, o.items.map(i => i.id), { gekozen: true, klaar });
 
 // ── De maker ────────────────────────────────────────────────────────────────
 // Geen locatie of geen verbinding? Dan de gewone temperatuur van deze maand,

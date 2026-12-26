@@ -96,10 +96,18 @@ export function blad(html, { opSluiten } = {}) {
 }
 
 let toastTimer;
-export function melding(tekst, ms = 2600) {
+// `actie`: { knop, doe } zet er een knop bij, bijvoorbeeld "Ongedaan maken".
+export function melding(tekst, ms = 2600, actie) {
   let t = $('#melding');
   if (!t) { t = document.createElement('div'); t.id = 'melding'; document.body.appendChild(t); }
   t.textContent = tekst;
+  t.classList.toggle('met-knop', !!actie);
+  if (actie) {
+    const k = document.createElement('button');
+    k.type = 'button'; k.textContent = actie.knop;
+    k.addEventListener('click', () => { t.classList.remove('zicht'); actie.doe(); });
+    t.appendChild(k);
+  }
   t.classList.add('zicht');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => t.classList.remove('zicht'), ms);
