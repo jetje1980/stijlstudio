@@ -13,11 +13,12 @@ Taal in code, commentaar en UI: Nederlands, informeel (je/jij).
   - `app/opslag.js` — jouw staat in localStorage, en online bewaren. Ingelogd: rechtstreeks naar `public.stijlstudio_data` met je eigen token (row level security). Anders de oude weg via de functie `griette-prive` met wachtwoord.
   - `app/inloggen.js` — inloggen met een mailtje (magic link), met de hand geschreven: link aanvragen, de sessie uit de adresbalk oppakken, token verversen, uitloggen.
   - `app/kluis.js` — de afgesloten fotomap. In de gegevens staat `kluis:map/naam`; de functie `fotos` geeft er tijdelijke links bij (3 dagen), alleen aan wie binnen is. `foto()` in ui.js vertaalt, ook oude Cloudinary-adressen. Nieuwe foto's altijd via `upload()`, nooit meer naar Cloudinary.
-  - `app/slot.js` — het slot op de voordeur. Jets wachtwoord opent alles, Laurens wachtwoord (`staat.lauren.wachtwoord`) alleen haar eigen pagina, via de functie `lauren` (foto's en nieuwe stukken toevoegen, en kiezen: te klein, Vinted, verkocht of weg). Op 127.0.0.1 is er geen slot. `data/` blijft openbaar op te vragen.
+  - `app/slot.js` — het slot op de voordeur. Jets wachtwoord opent alles, Laurens wachtwoord (`staat.lauren.wachtwoord`) alleen haar eigen pagina, via de functie `lauren` (foto's en nieuwe stukken toevoegen, en kiezen: te klein, Vinted, verkocht of weg). Op 127.0.0.1 is er geen slot. Bij de site zelf staat alleen code, niets van Jet.
   - `app/kaart.js` — outfitkaart rechtstreeks op canvas (geen html2canvas).
   - `app/tabs/` — Vandaag en Outfits (allebei in `outfits.js`, eigen knop in de onderbalk; Outfits heeft zoeken op woord en gelegenheden), Kast, Tas, Stijl. `plan.js`: plannen (feest, etentje): een map met datum, link, notitie en afvinklijst; komt op Vandaag als het binnen twee weken is. `lauren.js`: Laurens kleding op `#kast/lauren`, in `staat.lauren.stukken`, los van `app.kast()` en dus nooit in outfits, tassen of tellingen; per stuk `waar` (`vinted`, `verkocht`, `weg` of leeg), `teKlein` en `gekozen` (wie en wanneer), echt wissen kan niet. `beslissen.js`: blijft het, verkleedkast, Vinted, verkocht of weg, op `#kast/beslissen` (`staat.beslissen`, `staat.vinted`, `staat.verkocht`, `staat.weg`); `verplaats()` is de enige plek die een stuk eruit haalt of terugzet. `fotos.js`: extra foto's per stuk (eigen, winkel, spiegelselfie, …) als `{id, url, soort}`, in `staat.items[id].fotos` en bij Lauren op het stuk zelf; geen maximum, `eigen` is wat Vinted nodig heeft. `verkleed.js`: de verkleedkast op `#kast/verkleed`: stukken met `verkleed: true`, die `app.kast()` weglaat (dus nooit in voorstellen, tassen of tellingen) en `app.metVerkleed()` wel geeft, voor bewaarde feestlooks. `inspo.js`: inspiratiebeelden, de check "klopt dit?", je smaak van nu en "maak na".
 - `supabase/` — de edge functions, en in `migraties/` de SQL die met de hand in de SQL-editor gedraaid is (de MCP-weg vroeg om een goedkeuring die niet aankwam).
-- `data/` — kast, rapport, kennis en de startoutfits. `kast.json` is gemaakt door `tools/migreer.py` uit een backup van de oude app.
+- De basisgegevens (kast, rapport, kennis, startoutfits) staan niet in de repo maar achter het slot: Supabase `stijlstudio_data`, rij `stijlstudio-basis` (`haalBasis()` in opslag.js). Aanpassen doe je daar; telefoons halen het binnen twaalf uur op. De foto's uit het rapport staan in de fotomap onder `griette-kennis/`. **Zet nooit iets van Jet terug in de repo.**
+- `data/` en `rapport/` staan in `.gitignore`. Voor de tests zet `tools/testdata.sh` een kopie klaar uit de geschiedenis.
 - De oude app (`griette.html`, `outfitkaart.html`, …) is weg; terug te halen uit commit `8cc14e0`. `tools/dump-oud.js` heeft hem nodig.
 
 ## Regels
@@ -29,6 +30,7 @@ Taal in code, commentaar en UI: Nederlands, informeel (je/jij).
 - `python3 tools/versie.py` — nieuw versienummer en importmap in index.html, anders blijven telefoons oude code draaien.
 
 ## Testen
+- Eerst één keer `tools/testdata.sh`, anders missen de tests `data/`.
 - `node tests/engine.test.mjs` — de motor op de echte kast.
 - `node tests/app.test.cjs` — de hele app in Chromium (Playwright), offline.
 - `node tests/tas-onthoud.test.cjs` — de tas blijft staan na opnieuw openen; datum schuift goed mee.

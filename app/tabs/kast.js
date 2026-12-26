@@ -1,7 +1,7 @@
 // Kast: alles wat je hebt, snel gefilterd. Per stuk: labels, hoe vaak je het
 // droeg, en meteen een outfit eromheen.
 import { info } from '../kleur.js';
-import { esc, $, $$, tegel, stip, foto, blad, melding, datum, chips, verklein, upload, extraFotos } from '../ui.js';
+import { esc, $, $$, tegel, stip, foto, rapportFoto, blad, melding, datum, chips, verklein, upload, extraFotos } from '../ui.js';
 import { formulier, koppel, leesFormulier } from '../labels.js';
 import { labelsVoorFoto } from '../ai.js';
 import { syncStatus } from '../opslag.js';
@@ -303,7 +303,7 @@ function shop(el, app) {
     <div class="balk"><span>${nooit} kledingstukken heb je in deze app nog nooit als gedragen bijgehouden.</span><a class="knop licht" href="#kast">Bekijk</a></div>
     ${basisMist(app).length ? `<h3>Robins basisgarderobe, nog niet in je kast</h3>
       ${basisMist(app).map(b => `<div class="kaart rij" style="flex-wrap:nowrap;align-items:flex-start">
-        <img src="rapport/${esc(b.foto)}.jpg" alt="" style="width:64px;height:80px;object-fit:cover;border-radius:8px;flex:none">
+        <img src="${esc(rapportFoto(b))}" alt="" style="width:64px;height:80px;object-fit:cover;border-radius:8px;flex:none">
         <div><b>${esc(b.naam)}</b>${b.merk ? ` <span class="klein">${esc(b.merk)}</span>` : ''}<div class="chips" style="margin-top:6px">${winkelLinks(b.naam)}</div></div></div>`).join('')}` : ''}
     <h3>Uit je rapport, nog niet in je kast</h3>
     ${lijst.map(m => `<div class="kaart"><b>${esc(m.naam)}</b><p class="klein">Komt terug in: ${esc(m.outfits.slice(0, 3).join(', '))}${m.outfits.length > 3 ? ' +' + (m.outfits.length - 3) : ''}</p>
