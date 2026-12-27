@@ -7,7 +7,7 @@ import { foto } from './ui.js';
 const B = 1080, H = 1350;
 const KLEUR = { bg: '#f7f1e8', kaart: '#fffdf9', tekst: '#2e1a0e', zacht: '#8a7563', lijn: '#e6d9c6' };
 
-function laadBeeld(url) {
+export function laadBeeld(url) {
   return new Promise(res => {
     if (!url) return res(null);
     const im = new Image();
@@ -50,7 +50,7 @@ function vul(ctx, im, x, y, w, h, item, helemaal = HEEL.includes(item.rol)) {
   ctx.restore();
 }
 
-function regels(ctx, tekst, maxB) {
+export function regels(ctx, tekst, maxB) {
   const woorden = String(tekst).split(/\s+/), uit = [];
   let r = '';
   for (const w of woorden) {
