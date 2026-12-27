@@ -21,6 +21,7 @@ const VOLGORDE = ['heel', 'boven', 'onder', 'laag', 'jas', 'schoen', 'tas', 'acc
 const bezig = new Set();
 const looks = new Map();   // sleutel → stukken, van wat er nu in beeld staat
 const inStijl = new Map(); // sleutel → de stijl waarin die look gemaakt is
+const alsFoto = new Map(); // sleutel → hoe het op de nagemaakte foto gedragen wordt
 
 const sleutel = items => items.map(i => i.id).sort().join('|');
 const urlVan = id => (lees().beelden || []).find(b => b.id === id)?.url || '';
@@ -50,10 +51,10 @@ function blok(id) {
     <button class="chip" data-mij="chatgpt" type="button">Maak in ChatGPT <span class="klein">gratis</span></button></div>`;
 }
 // Om de stukken van een outfit heen: links de stukken, rechts jij.
-export function metMij(items, stukken, stijl) {
+export function metMij(items, stukken, stijl, zo) {
   if (!kan(items)) return stukken;
   const id = sleutel(items);
-  looks.set(id, items); inStijl.set(id, stijl || '');
+  looks.set(id, items); inStijl.set(id, stijl || ''); alsFoto.set(id, zo || null);
   return `<div class="look-rij${beeldVan(items) ? ' met' : ''}" data-look="${esc(id)}">${stukken}${blok(id)}</div>`;
 }
 function ververs(id) {
@@ -71,7 +72,7 @@ function inChatgpt(id) {
   if (!mij.gezicht || !mij.lijf) return fotosKiezen(() => inChatgpt(id), 'Zet het klaar voor ChatGPT');
   const stijl = inStijl.get(id) || outfitVan(id)?.stijl, recept = stijlen(lees()).find(x => x.id === stijl)?.recept;
   const { slots } = vanIds(app, id.split('|'), { rapport: app.data.rapport });
-  chatgptBlad({ items: opVolgorde(id), mij, hoe: draagwijze(slots, recept), terug: async f => { await zetBeeld(id, f); ververs(id); } });
+  chatgptBlad({ items: opVolgorde(id), mij, hoe: draagwijze(slots, recept, alsFoto.get(id) || outfitVan(id)?.zo || {}), terug: async f => { await zetBeeld(id, f); ververs(id); } });
 }
 async function maak(id) {
   if (wacht(id)) return;

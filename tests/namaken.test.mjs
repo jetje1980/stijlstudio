@@ -11,7 +11,7 @@ import { zetHex } from '../app/kleur.js';
 import { verhouding, verhoudingUitDelen, verhoudingVanStukken, verhoudingLijkt, verhoudingZin,
          stukkenKleurZin, silhouetVan, silhouetLijkt, silhouetZin, stofVan, stofLijkt } from '../app/vorm.js';
 import { SOORT_ROL } from '../app/labels.js';
-import { naMaken, doelVan, hoeNa } from '../app/engine.js';
+import { naMaken, doelVan, plekken, lijktOp, gedragenZo } from '../app/namaak.js';
 
 const kast = JSON.parse(readFileSync(new URL('../data/kast.json', import.meta.url)));
 const rapport = JSON.parse(readFileSync(new URL('../data/rapport.json', import.meta.url)));
@@ -156,57 +156,90 @@ ok(doel.verhouding.accent.length === 1 && doel.verhouding.accent[0].kleur === 'm
 ok(doel.methode === 'accent', 'en de kleurmanier');
 ok(doel.families.includes('groen') && doel.families.includes('geel'), 'met de kleurfamilies als voorkeur', JSON.stringify(doel.families));
 
-const r = naMaken(kast, analyse, { rapport, weer: 'mild', geheugen: {} });
-ok(r.outfits.length > 0, 'er komen voorstellen uit haar eigen kast', String(r.outfits.length));
-ok(r.outfits.every(o => o.na), 'en bij elk staat hoe dicht het bij het beeld zit');
-const beste = r.outfits[0];
-ok(beste.na.silhouet >= 0.7, 'het beste voorstel heeft bijna hetzelfde silhouet',
+const r = naMaken(kast, analyse, { rapport });
+const beste = r.exact;
+ok(!!beste, 'er komt een look uit haar eigen kast');
+ok(beste.na.silhouet >= 0.7, 'met bijna hetzelfde silhouet',
   JSON.stringify({ wil: doel.silhouet, kreeg: beste.na.eigen.silhouet, score: beste.na.silhouet }));
 ok(beste.na.verhouding >= 0.5, 'en een verhouding die in de buurt komt',
   JSON.stringify({ wil: verhoudingZin(doel.verhouding), kreeg: verhoudingZin(beste.na.eigen.verhouding), score: beste.na.verhouding }));
-ok(beste.na.stof !== null, 'en er is iets over de stof te zeggen', JSON.stringify(beste.na.eigen.stof));
-ok(beste.check.ok, 'het voorstel breekt geen rapportregel',
-  JSON.stringify(beste.check.problemen.filter(p => !p.zacht).map(p => p.tekst)));
 
-// Haar kast heeft geen mosterd. Dus: andere kleuren, maar de vorm van de
-// kleurcombinatie moet kloppen.
-const heeftMosterd = kast.some(i => (i.kleur || []).includes('mosterd'));
-ok(!heeftMosterd, 'haar kast heeft geen mosterd, dus dit is echt het geval "andere kleuren"');
-ok(beste.na.zelfdeManier || beste.na.verhouding >= 0.6,
-  'dan klopt óf de kleurmanier óf de verhouding — niet alleen "het is ook een outfit"',
-  JSON.stringify({ manier: beste.kleur.methode, wil: doel.methode, verhouding: beste.na.verhouding }));
+// Niets erbij verzinnen: elk stuk in de look hoort bij een stuk op de foto, of is
+// iets wat je aan moet hebben en staat apart bij `erbij`.
+const klopt = l => l.items.every(i => l.rijen.some(x => x.item === i) || l.erbij.some(e => e.item === i));
+ok(klopt(beste), 'er zit niets in dat niet op de foto staat', beste.items.map(i => i.naam).join(' + '));
+ok(beste.slots.onder && ['broek', 'pantalon', 'jeans'].includes(beste.slots.onder.soort), 'een broek blijft een broek', beste.slots.onder && beste.slots.onder.naam);
 
-// Hetzelfde beeld maar met een silhouet dat zij juist niet moet namaken: de
-// scores horen dan anders uit te vallen.
-const andersom = { ...analyse, silhouet: { volume: 'geen', taille: false, lijn: 'recht', kort: false } };
-const r2 = naMaken(kast, andersom, { rapport, weer: 'mild', geheugen: {} });
-ok(r2.outfits.length > 0, 'ook daar komen voorstellen uit');
-const anderSil = r2.outfits[0].na.eigen.silhouet;
-ok(JSON.stringify(anderSil) !== JSON.stringify(beste.na.eigen.silhouet) || r2.outfits[0].na.silhouet !== beste.na.silhouet,
-  'een ander silhouet in het beeld geeft een ander voorstel of een andere score',
-  JSON.stringify({ a: beste.na.eigen.silhouet, b: anderSil }));
+// Haar kast heeft geen mosterd: dan zegt hij dat, in plaats van een sjaal te pakken
+// die er niets mee te maken heeft.
+ok(!kast.some(i => (i.kleur || []).includes('mosterd')), 'haar kast heeft geen mosterd');
+const sjaal = r.gevonden.find(g => g.stuk.soort === 'sjaal');
+ok(!sjaal.item || sjaal.graad !== 'zelfde', 'een mosterdgele sjaal heet niet "dit heb je"', sjaal.item && sjaal.item.naam);
 
-// Een oude analyse zonder de nieuwe velden mag niets kapotmaken en mag ook
-// niets beweren.
-const oud = { samenvatting: 'x', stukken: analyse.stukken, methode: 'accent', sferen: [], ideeen: [] };
-const rOud = naMaken(kast, oud, { rapport, weer: 'mild', geheugen: {} });
-ok(rOud.outfits.length > 0, 'een beeld van vóór deze verandering werkt nog');
-ok(rOud.doel.silhouet === null && rOud.doel.stof === null,
-  'silhouet en stof zijn dan niet bekend', JSON.stringify({ sil: rOud.doel.silhouet, stof: rOud.doel.stof }));
-ok(rOud.outfits[0].na.silhouet === null, 'dus wordt daar niets over beweerd');
-// Maar de verhouding wél: die komt uit de kleuren per stuk, en die stonden er
-// altijd al. Een ouder beeld krijgt dus gratis zijn verhouding terug.
-ok(rOud.doel.verhouding && rOud.doel.bron === 'stukken',
-  'de verhouding komt er wel uit, want de kleur per stuk stond er altijd al', JSON.stringify(rOud.doel.bron));
+// Een rok op de foto wordt nooit een short of broek, hoe goed de kleur ook klopt.
+const satijn = naMaken(kast, { ...analyse, methode: 'mono', stukken: [
+  { wat: 'grof gebreide coltrui', soort: 'trui', kleur: ['ecru'], textuur: 'grof gebreid', pasvorm: 'wijd' },
+  { wat: 'satijnen midirok', soort: 'rok', kleur: ['ecru'], textuur: 'glans', pasvorm: 'recht', lengte: 'midi' }] }, { rapport });
+ok(satijn.exact.slots.onder.soort === 'rok', 'een satijnen rok wordt een rok, geen spijkershort', satijn.exact.slots.onder.naam);
+ok(satijn.exact.erbij.length === 1 && satijn.exact.erbij[0].slot === 'schoen', 'schoenen die niet op de foto staan, staan apart', JSON.stringify(satijn.exact.erbij.map(e => e.slot)));
 
-// Stukken zonder kleur: dan valt er niets te rekenen, en dan zegt de app niets.
-const geenKleur = { samenvatting: 'x', methode: 'accent', sferen: [], ideeen: [],
-  stukken: [{ wat: 'top', soort: 'top', kleur: [], rol: 'boven' }, { wat: 'broek', soort: 'broek', kleur: [], rol: 'onder' }] };
-const rGeen = naMaken(kast, geenKleur, { rapport, weer: 'mild', geheugen: {} });
-ok(rGeen.doel.verhouding === null && rGeen.doel.families.length === 0,
-  'stukken zonder kleur geven geen verhouding en geen families', JSON.stringify(rGeen.doel));
-ok(rGeen.outfits.length > 0 && rGeen.outfits[0].na.verhouding === null,
-  'en dan wordt er niets over de verhouding beweerd');
+// Een jas op de foto komt mee, ook al is het niet koud.
+const metJas = naMaken(kast, { ...analyse, stukken: analyse.stukken.concat({ wat: 'zwarte jas', soort: 'jas', kleur: ['bruin'], textuur: 'glad', pasvorm: 'wijd' }) }, { rapport });
+ok(metJas.gevonden.at(-1).item && metJas.exact.items.includes(metJas.gevonden.at(-1).item), 'de jas van de foto zit in de look');
+
+// Een wit shirt onder een trui is een laag eronder, niet het bovenstuk.
+const lagen = plekken([{ wat: 'wit shirt, zoom komt onder de trui uit', soort: 't-shirt', kleur: ['wit'] }, { wat: 'blauwe trui', soort: 'trui', kleur: ['marine'] }]);
+ok(lagen[0].slot === 'extra' && lagen[0].eronder && lagen[1].slot === 'boven', 'het shirt zit eronder, de trui is je bovenstuk', JSON.stringify(lagen.map(l => l.slot)));
+
+// Lezingen schrijven een kleur soms net anders dan de kast.
+ok(lijktOp({ soort: 'top', kleur: ['gebroken wit'] }, { soort: 'top', kleur: ['gebroken-wit'], naam: '' }).d.kleur === 1, '"gebroken wit" is dezelfde kleur als "gebroken-wit"');
+const oor = { wat: 'gouden oorringen', soort: 'sieraad', kleur: ['goud'] };
+ok(!lijktOp(oor, { soort: 'sieraad', kleur: ['goud'], naam: 'Gouden ketting' }) && lijktOp(oor, { soort: 'sieraad', kleur: ['goud'], naam: 'Gouden oorbellen' }), 'oorringen worden geen ketting');
+
+// Botst de foto met het rapport, dan zie je hem toch, met de regel erbij, en
+// ernaast (als het kan) een versie die klopt.
+const wijd = naMaken(kast, { stukken: [
+  { wat: 'pluizige oversized trui', soort: 'trui', kleur: ['ecru'], textuur: 'pluizig', pasvorm: 'wijd' },
+  { wat: 'wijde jeans', soort: 'jeans', kleur: ['lichtblauw'], textuur: 'denim', pasvorm: 'wijd', snit: 'barrel' }], methode: 'neutraal' }, { rapport });
+ok(wijd.exact.slots.boven.pasvorm === 'wijd' && wijd.exact.slots.onder.pasvorm === 'wijd', 'wijd op wijd op de foto wordt wijd op wijd');
+ok(wijd.botst.some(t => /wijd op wijd/i.test(t)), 'met de rapportregel erbij', wijd.botst.join(' | '));
+ok(!wijd.rapport || wijd.rapport.check.ok, 'en de versie ernaast blijft binnen het rapport');
+
+// Zelf kiezen gaat voor, en weglaten kan ook.
+const ander = r.gevonden[1].opties[1];
+const zelf = naMaken(kast, analyse, { rapport }, { 1: ander.id, 3: null, 4: null });
+ok(zelf.exact.slots.onder.id === ander.id, 'wat je zelf kiest, blijft staan');
+ok(!zelf.exact.slots.tas && !zelf.exact.slots.sjaal, 'wat je weglaat, blijft weg');
+
+// Wat onderweg is kun je niet aan, maar je hoort het wel als dat beter was.
+const over = kast.map(i => i.id === r.gevonden[0].item.id ? { ...i, naam: i.naam + ' (onderweg)' } : i);
+ok(naMaken(over, analyse, { rapport }).exact.items.every(i => !/onderweg/.test(i.naam)), 'niets wat nog onderweg is');
+
+// Een oude lezing zonder silhouet, stof en kleur mag niets kapotmaken en niets beweren.
+const rOud = naMaken(kast, { samenvatting: 'x', stukken: analyse.stukken, methode: 'accent' }, { rapport });
+ok(rOud.exact && rOud.doel.silhouet === null && rOud.exact.na.silhouet === null, 'een oude lezing werkt nog, en over het silhouet wordt niets beweerd');
+const rGeen = naMaken(kast, { stukken: [{ wat: 'top', soort: 'top', kleur: [] }, { wat: 'broek', soort: 'broek', kleur: [] }] }, { rapport });
+ok(rGeen.exact && rGeen.doel.verhouding === null && rGeen.exact.na.verhouding === null, 'zonder kleuren geen verhouding');
+ok(naMaken(kast, { stukken: [] }, { rapport }).exact === null, 'zonder stukken geen look');
+
+// Op het oog, niet op papier: oudroze ligt dicht bij beige, maar is geen beige broek.
+{
+  const basis = { soort: 'broek', rol: 'onder', textuur: 'structuur', pasvorm: 'wijd', print: null };
+  const roze = { ...basis, id: 'x-roze', naam: 'wijde broek', kleur: ['oudroze'] }, kaki = { ...basis, id: 'x-kaki', naam: 'wijde broek', kleur: ['olijf/khaki'] };
+  const beige = { wat: 'wijde broek', soort: 'broek', kleur: ['beige'], textuur: 'structuur', pasvorm: 'wijd' };
+  ok(lijktOp(beige, kaki).punten > lijktOp(beige, roze).punten, 'voor een beige broek liever kaki dan oudroze');
+  const schoen = { rol: 'schoen', print: null, pasvorm: 'recht' };
+  const loafer = { ...schoen, id: 'x-l', soort: 'loafers', naam: 'loafers', textuur: 'leer', kleur: ['chocolade'] }, boot = { ...schoen, id: 'x-b', soort: 'laarzen', naam: 'boots', textuur: 'suède', kleur: ['cognac'] };
+  const cognac = { wat: 'loafers', soort: 'loafers', kleur: ['cognac'], textuur: 'suède' };
+  ok(lijktOp(cognac, loafer).punten > lijktOp(cognac, boot).punten, 'voor cognac loafers liever donkere loafers dan cognac boots');
+  const wit = naMaken([{ ...basis, id: 'x-w', rol: 'boven', soort: 'longsleeve', naam: 'longsleeve', textuur: 'glad', pasvorm: 'recht', kleur: ['wit'] }, kaki, loafer],
+    { stukken: [{ wat: 'longsleeve', soort: 'longsleeve', kleur: ['wit', 'kobaltblauw'], textuur: 'glad', pasvorm: 'recht' }] }, { rapport }).gevonden[0];
+  ok(wit.graad === 'lijkt' && wit.anders.includes('zonder kobaltblauw'), '"dit heb je" alleen als alle kleuren kloppen', wit.graad + ' ' + wit.anders);
+}
+
+// Hoe het op de foto gedragen wordt, gaat mee.
+const zo = gedragenZo(naMaken(kast, { ...analyse, stukken: analyse.stukken.map((s, n) => n ? s : { ...s, gedragen: 'voorkant half ingestopt' }) }, { rapport }).gevonden);
+ok(Object.values(zo)[0] === 'voorkant half ingestopt', 'hoe je het draagt staat bij jouw stuk');
 
 console.log(fout ? '\n' + fout + ' fout' : '\nalles goed');
 process.exit(fout ? 1 : 0);

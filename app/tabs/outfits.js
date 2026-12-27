@@ -456,14 +456,14 @@ export function toonBewaard(app, id, klaar) {
 }
 
 export const SLOT_NAAM = { boven: 'boven', onder: 'onder', heel: 'jurk/set', laag: 'laag', jas: 'jas', schoen: 'schoenen', tas: 'tas', riem: 'riem', sjaal: 'accessoire', muts: 'muts of pet', sieraad: 'sieraad' };
-export function outfitHtml(o, { notitie, waarom, tip, stijl } = {}) {
+export function outfitHtml(o, { notitie, waarom, tip, stijl, zo } = {}) {
   const volgorde = ['boven', 'onder', 'heel', 'laag', 'jas', 'schoen', 'tas', 'muts', 'riem', 'sjaal', 'sieraad'];
   const stukken = volgorde.filter(s => o.slots[s]).map(s => [s, o.slots[s]]).concat((o.slots.extra || []).map(i => ['extra', i]));
   const fam = o.kleur.familie || (o.kleur.accent && o.kleur.accent[0]) || (o.kleur.families || []).join(' + ');
   return `<span class="label-manier">${esc(o.kleur.naam)}${fam ? ' · ' + esc(fam) : ''}</span>
     ${metMij(o.items, `<div class="stukken">${stukken.map(([s, i]) => `<button class="stuk" type="button" ${s !== 'extra' ? `data-slot="${s}"` : ''}>
       ${i.foto ? `<img src="${esc(foto(i.foto, 300))}" alt="" loading="lazy">` : `<span class="leeg" style="display:grid;place-items:center">${stip(i.kleur[0], 30)}</span>`}
-      <span>${esc(i.naam)}</span>${s !== 'extra' ? '<i>↻</i>' : ''}</button>`).join('')}</div>`, stijl)}
+      <span>${esc(i.naam)}</span>${s !== 'extra' ? '<i>↻</i>' : ''}</button>`).join('')}</div>`, stijl, zo)}
     ${waarom ? `<p class="waarom">${esc(waarom)}</p>` : ''}
     ${(o.check.tips.length || tip || notitie) ? `<ul class="tips">${[tip, ...o.check.tips].filter(Boolean).map(t => `<li>${esc(t)}</li>`).join('')}${notitie && !waarom ? `<li>${esc(notitie.slice(0, 220))}</li>` : ''}</ul>` : ''}
     ${o.check.problemen.length ? `<ul class="tips">${o.check.problemen.map(p => `<li>⚠︎ ${esc(p.tekst)}</li>`).join('')}</ul>` : ''}`;
@@ -600,7 +600,7 @@ export async function bewaarKaart(naam, o, notitie) {
   } catch (e) { melding('Kaart lukte niet: ' + e.message, 4000); }
 }
 
-const vandaagBijhouden = (app, o, klaar) => draag(app, o.items.map(i => i.id), { gekozen: true, klaar });
+export const vandaagBijhouden = (app, o, klaar) => draag(app, o.items.map(i => i.id), { gekozen: true, klaar });
 
 // ── De maker ────────────────────────────────────────────────────────────────
 // Geen locatie of geen verbinding? Dan de gewone temperatuur van deze maand,

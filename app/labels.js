@@ -7,7 +7,7 @@ export const SOORT_ROL = {
   vest: 'laag', gilet: 'laag', blazer: 'laag', teddy: 'laag',
   jas: 'jas', trenchcoat: 'jas',
   jeans: 'onder', broek: 'onder', pantalon: 'onder', rok: 'onder', short: 'onder', legging: 'onder',
-  jurk: 'heel', 'co-ord': 'heel',
+  jurk: 'heel', 'co-ord': 'heel', jumpsuit: 'heel',
   sneakers: 'schoen', loafers: 'schoen', hakken: 'schoen', laarzen: 'schoen', sandalen: 'schoen',
   tas: 'tas', riem: 'accessoire', sjaal: 'accessoire', pet: 'accessoire', muts: 'accessoire', sieraad: 'accessoire', zonnebril: 'accessoire',
   zwemkleding: 'zwem',
