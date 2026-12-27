@@ -7,7 +7,7 @@ import { keur as keurBroekSchoen, isHogeLaars } from './broek-schoen.js';
 import { verhouding, verhoudingUitDelen, verhoudingVanStukken, verhoudingLijkt,
          silhouetVan, silhouetLijkt, stofVan, stofLijkt } from './vorm.js';
 import { SOORT_ROL } from './labels.js';
-import { stijlPunten, heeftKern, wilRiem } from './stijlen.js';
+import { stijlPunten, heeftKern, wilRiem, wilPet, nooitInStijl } from './stijlen.js';
 
 export const ROLLEN_KLEDING = ['boven', 'onder', 'heel', 'laag', 'jas'];
 
@@ -793,7 +793,7 @@ export function score(o, ctx) {
   if (ctx.smaak && !vrij) s += smaakPunten(o, ctx.smaak);
   // in de stijl van iemand die je volgt: per kenmerk dat erin zit
   if (vrij) {
-    s += stijlPunten(o, ctx.stijl);
+    s += stijlPunten(o, ctx.stijl, ctx.weer);
     const prints = o.items.filter(i => i.print).length;
     if (ctx.stijl.printMix && prints === 2) s += 2.5;
     if (prints > 3) s -= 5;   // vier prints is geen stijl meer maar ruis
@@ -888,6 +888,7 @@ function pools(kast, ctx) {
   const p = { boven: [], onder: [], heel: [], laag: [], jas: [], schoen: [], tas: [], riem: [], sjaal: [], muts: [], sieraad: [] };
   for (const i of kast) {
     if (!ok(i)) continue;
+    if (ctx.stijl && !anker.has(i.id) && nooitInStijl(i, slotVan(i), ctx.stijl, weer)) continue;
     // Sporten: alleen wat ervoor gemaakt is, sneakers eronder, geen tas.
     if (ctx.sport) {
       if (['sporttop', 't-shirt', 'longsleeve'].includes(i.soort) && i.rol === 'boven') p.boven.push(i);
@@ -939,7 +940,7 @@ function voldoet(o, ctx) {
   }
   for (const w of ctx.wensen || []) if (WENSEN[w] && !WENSEN[w].test(o)) return false;
   for (const a of ctx.anker || []) if (!o.items.some(i => i.id === a)) return false;
-  if (ctx.stijl && !heeftKern(o, ctx.stijl)) return false;
+  if (ctx.stijl && !heeftKern(o, ctx.stijl, ctx.weer)) return false;
   return true;
 }
 
@@ -1033,7 +1034,7 @@ function kleedAan(basis, p, ctx, gebruikt = new Map()) {
   if (!ctx.sport) probeer('tas', p.tas, true);
   // hoofd: bij kou een muts (verplicht); anders een muts of pet als hij iets toevoegt
   // (een pet hoort bij streetstyle of een sportieve dag, niet bij een blouse en pantalon)
-  const petOk = sfeerLijst(ctx.sfeer).includes('street') || ['wandelen', 'strand', 'chillen'].includes(ctx.activiteit);
+  const petOk = (ctx.stijl && wilPet(ctx.stijl)) || sfeerLijst(ctx.sfeer).includes('street') || ['wandelen', 'strand', 'chillen'].includes(ctx.activiteit);
   const hoofd = p.muts.filter(i => i.soort === 'muts' ? ctx.weer === 'koud' || ctx.weer === 'fris' : petOk && !ctx.avond);
   if (!ctx.sport) probeer('muts', ctx.weer === 'koud' && hoofd.some(i => i.soort === 'muts') ? hoofd.filter(i => i.soort === 'muts') : hoofd, ctx.weer === 'koud');
   // hoort een riem bij de stijl die je koos, dan ook zonder dat hij iets moet redden

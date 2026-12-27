@@ -37,4 +37,16 @@ const tee = { naam: 'Tee', soort: 't-shirt', rol: 'boven', kleur: ['wit'], pasvo
 ok(metDraag.draag.length === 2 && draagwijze({ boven: tee, onder: wijd }, metDraag).join() === 'Tee: links ingestopt,Jeans: laag op de heup', 'hoe je het draagt komt uit het recept');
 ok(/half ingestopt/.test(draagwijze({ boven: tee, onder: wijd })[0]), 'zonder stijl een gewone manier van dragen');
 ok(/over de schacht/.test(draagwijze({ boven: tee, onder: wijd, schoen: laars }, metDraag)[1]), 'bij hoge laarzen staat erbij dat je broek eroverheen valt');
+const rustig = schoonRecept({ naam: 'Rustig', kern: 'k', prompt: 'p', keur: 'Is het rustig?', nooit: [{ slot: ['schoen'], soort: ['hakken'] }, { print: ['luipaard'] }, { soort: ['short'], weer: ['koud'] }], kenmerken: [
+  { naam: 'Onder', moet: true, zoek: [{ slot: ['onder'], soort: ['jeans'] }, { slot: ['onder'], soort: ['short'], weer: ['warm'] }] },
+  { naam: 'Effen', moet: true, zoek: [{ slot: ['boven'], print: ['geen'] }] },
+  { naam: 'Pet', zoek: [{ soort: ['pet'] }] }] });
+const bij = (weer, meer = {}) => stelVoor(kast, { rapport, weer, geheugen: {}, stijl: rustig, ...meer }, 30);
+const koud = bij('koud'), warm = bij('warm');
+ok(koud.length > 5 && warm.length > 5 && [...koud, ...warm].every(o => o.items.every(i => i.soort !== 'hakken' && i.print !== 'luipaard')), 'wat een stijl nooit pakt, komt niet langs');
+ok([...koud, ...warm].every(o => !o.slots.boven.print), 'print "geen" is echt effen');
+ok(koud.every(o => o.slots.onder.soort === 'jeans') && warm.some(o => o.slots.onder.soort === 'short'), 'de stijl volgt het weer: korte broek alleen als het warm is');
+ok(warm.some(o => o.slots.muts?.soort === 'pet'), 'hoort een pet bij de stijl, dan mag hij mee');
+const hakken = kast.find(i => i.soort === 'hakken');
+ok(bij('warm', { anker: [hakken.id] }).some(o => o.items.includes(hakken)), 'je eigen vaste stuk mag altijd');
 process.exit(fout ? 1 : 0);

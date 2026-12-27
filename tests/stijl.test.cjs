@@ -11,7 +11,7 @@ const server = http.createServer((q, r) => {
 const { chromium } = require('playwright');
 let fout = 0;
 const ok = (c, t) => { console.log((c ? '✓ ' : '✗ ') + t); if (!c) fout++; };
-const RECEPT = { naam: 'Tessa', kern: 'Stoer shirt op ruime jeans.', prompt: 'PROMPT-VAN-JET', printMix: true, tips: ['Gouden oorringen.'], draag: [{ zoek: [{ slot: ['onder'] }], hoe: 'PLOOIT-OP-DE-SCHOEN' }], kenmerken: [
+const RECEPT = { naam: 'Tessa', kern: 'Stoer shirt op ruime jeans.', prompt: 'PROMPT-VAN-JET', keur: 'KEUR-VAN-TESSA', printMix: true, tips: ['Gouden oorringen.'], draag: [{ zoek: [{ slot: ['onder'] }], hoe: 'PLOOIT-OP-DE-SCHOEN' }], kenmerken: [
   { naam: 'Ruime jeans', moet: true, zoek: [{ soort: ['jeans'], pasvorm: ['wijd'] }] },
   { naam: 'Shirt', moet: true, zoek: [{ slot: ['boven'], soort: ['t-shirt', 'longsleeve'] }], tip: 'Half instoppen.' },
   { naam: 'Riem', weeg: 0.8, zoek: [{ soort: ['riem'] }], anders: 'Doe er een riem bij.' },
@@ -47,6 +47,7 @@ const RECEPT = { naam: 'Tessa', kern: 'Stoer shirt op ruime jeans.', prompt: 'PR
   await p.click('#stijl-kies'); await p.waitForSelector('[data-waarom] .bron');
   ok(/Stoer met hak/.test(await p.textContent('[data-n="0"] [data-waarom]')), 'de keuze van de stylist komt bovenaan');
   ok(/PROMPT-VAN-JET/.test(laatste) && /gelden hier NIET/.test(laatste), 'de prompt gaat mee, en je eigen stijlregels zijn losgelaten');
+  ok(/KEUR-VAN-TESSA/.test(laatste), 'de stylist let op wat bij deze stijl hoort');
   await p.click('[data-n="0"] [data-a="bewaar"]');
   const bew = (await staat()).outfits.slice(-1)[0];
   if (process.env.LOG) console.log(bew);
