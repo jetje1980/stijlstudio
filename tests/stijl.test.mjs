@@ -1,0 +1,34 @@
+// De motor in de stijl van een influencer, op de echte kast.
+// node tests/stijl.test.mjs
+import fs from 'fs';
+import { stelVoor, maakOutfit } from '../app/engine.js';
+import { schoonRecept, kenmerkenIn, heeftKern, stijlen } from '../app/stijlen.js';
+import { isHogeLaars } from '../app/broek-schoen.js';
+const lees = n => JSON.parse(fs.readFileSync(new URL(`../data/${n}.json`, import.meta.url)));
+const kast = lees('kast'), rapport = lees('rapport');
+let fout = 0;
+const ok = (c, t) => { console.log((c ? '✓ ' : '✗ ') + t); if (!c) fout++; };
+
+const recept = schoonRecept({ naam: 'Test', kern: 'k', prompt: 'p', printMix: true, kenmerken: [
+  { naam: 'Jeans', moet: true, zoek: [{ slot: ['onder'], soort: ['jeans'] }] },
+  { naam: 'Shirt', moet: true, zoek: [{ slot: ['boven'], soort: ['t-shirt', 'longsleeve'] }] },
+  { naam: 'Riem', zoek: [{ soort: ['riem'] }] }] });
+const ctx = { rapport, weer: 'mild', geheugen: {}, stijl: recept, printMix: true, inzichten: ['volume', 'opvallers'] };
+const looks = stelVoor(kast, ctx, 30);
+ok(looks.length >= 10, `genoeg keus (${looks.length})`);
+ok(looks.every(o => heeftKern(o, recept)), 'elke look heeft wat altijd bij de stijl hoort');
+ok(looks.slice(0, 10).filter(o => o.slots.riem).length >= 8, 'de riem komt erbij, ook als hij niets hoeft te redden');
+
+const laars = kast.find(isHogeLaars), jeans = kast.find(i => i.soort === 'jeans'), shirt = kast.find(i => i.soort === 't-shirt');
+const look = { boven: shirt, onder: jeans, schoen: laars };
+ok(maakOutfit(look, ctx).check.ok, 'in de stijl van een ander mogen hoge laarzen bij je jeans');
+ok(!maakOutfit(look, { ...ctx, stijl: null }).check.ok, 'zonder stijl geldt je eigen regel gewoon');
+const jassen = kast.filter(i => i.rol === 'jas'), blazer = kast.find(i => i.soort === 'blazer');
+ok(!maakOutfit({ ...look, laag: blazer, jas: jassen[0] }, ctx).check.ok, 'twee jassen over elkaar blijft onzin');
+
+ok(!schoonRecept(null) && !schoonRecept({ kenmerken: 'x' }) && !schoonRecept({ kenmerken: [{ naam: 'a', zoek: [{}] }] }), 'een kapot recept telt niet');
+ok(schoonRecept({ kenmerken: [1, 2, 3].map(n => ({ naam: 'k' + n, moet: true, zoek: [{ soort: ['jeans'] }] })) }).kenmerken.filter(k => k.moet).length === 2, 'hoogstens twee harde eisen');
+const hak = schoonRecept({ kenmerken: [{ naam: 'a', zoek: [{ woord: ['hak'] }] }, { naam: 'b', zoek: [{ soort: ['x'] }] }] });
+ok(!kenmerkenIn({ slots: { onder: { naam: 'khaki broek', kleur: ['groen'] } } }, hak)[0].item, '"hak" zit niet in "khaki"');
+ok(stijlen({ influencers: [{ id: 'a' }, { id: 'b', recept }] }).length === 1 && !stijlen({}).length, 'alleen wie een recept heeft doet mee');
+process.exit(fout ? 1 : 0);

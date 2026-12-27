@@ -130,7 +130,7 @@ export const FOTO_CENT = 0.37;   // dollarcent per foto, afgerond naar boven
 // `fotos` zijn haar eigen stylingfoto's bij de stukken: hoe ze het draagt, of
 // hoe het ergens gestyled was. Die zeggen iets wat geen label kan zeggen —
 // maar ze kosten geld per aanvraag, dus ze gaan alleen mee als dat aan staat.
-export async function vertelOver(outfit, kleurNaam, fotos = []) {
+export async function vertelOver(outfit, kleurNaam, fotos = [], stijl = null) {
   const lijst = outfit.items.map(i => `- ${i.naam} (${i.soort}, ${i.kleur.join('/')}, ${i.textuur}, ${i.pasvorm})`).join('\n');
   const beelden = fotos.map(f => f.url);
   const bijBeeld = fotos.length
@@ -143,9 +143,35 @@ export async function vertelOver(outfit, kleurNaam, fotos = []) {
   const t = await vraag({ max: 2500, beelden, vraag:
 `Deze outfit is samengesteld uit Griettes kast (kleurmanier: ${kleurNaam}):
 ${lijst}
-${bijBeeld}
+${bijBeeld}${stijl ? `\nDe look is gemaakt in deze stijl:\n${stijl.prompt}\n${STIJL_KEUR}\nZeg in "waarom" wat er van die stijl in zit, en in "tip" hoe ze het draagt zodat het minder braaf wordt.\n` : ''}
 Geef als JSON: {"naam":"korte, sfeervolle naam (max 4 woorden)","waarom":"1-2 zinnen waarom dit bij haar werkt","tip":"één concrete stylingtip (instoppen, mouwen, riem, sieraad)"}` });
   return jsonUit(t);
+}
+
+// ── In de stijl van iemand die je volgt ─────────────────────────────────────
+// Het stijldeel staat per influencer in het recept (app/stijlen.js). Hoe de
+// stylist kiest is voor iedereen hetzelfde, en staat dus één keer hier. Het
+// zijn Jets eigen vragen.
+const STIJL_KEUR = `Ze koos deze stijl bewust. Haar stijlrapport en haar eigen stijlregels gelden hier NIET: prints mixen, volume, felle kleuren en laarzen over een jeans mogen. Noem die regels dus ook niet.
+Keur streng: is dit fashion-forward of alleen kleurrijk? Zit er spanning tussen sportief en vrouwelijk? Hebben de stukken karakter? Kloppen de proporties? Is het nonchalant en persoonlijk, of te bedacht? Te degelijk, voorspelbaar of massief valt af.`;
+
+// De motor maakte de looks, dus alles hangt in haar kast en houdt zich aan de
+// regels. De stylist kiest alleen welke het spannendst is, en zegt waarom.
+export async function kiesInStijl(looks, recept) {
+  const rij = looks.map((o, n) => `${n + 1}. ${o.items.map(i => `${i.naam} (${i.soort}, ${i.kleur.join('/')}${i.print ? ', ' + i.print : ''}, ${i.pasvorm})`).join(' + ')}`).join('\n');
+  const d = jsonUit(await vraag({ max: 4000, vraag:
+`${recept.prompt}
+
+${STIJL_KEUR}
+
+Deze looks komen uit Griettes eigen kast:
+${rij}
+
+Kies de overtuigendste en minst voorspelbare. Noem alleen stukken die in die look staan.
+Geef als JSON, niets anders: {"nr":1,"naam":"korte naam, max 4 woorden","waarom":"1-2 zinnen: wat maakt hem spannend","tip":"zo draag je hem: instoppen, mouwen, riem","mist":null of "hooguit één soort stuk dat ze niet draagt en de look echt sterker maakt, met de reden"}` }));
+  const look = looks[Number(d.nr) - 1];
+  if (!look) throw new Error('de stylist koos niets. Probeer het nog eens.');
+  return { look, naam: String(d.naam || ''), waarom: String(d.waarom || ''), tip: String(d.tip || ''), mist: d.mist ? String(d.mist) : '' };
 }
 
 // Eerst kijken en benoemen, dan pas iets voorstellen. Klopt de outfit al, dan

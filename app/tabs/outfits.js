@@ -9,7 +9,8 @@ import { redenenVoor, neeParen } from '../leren.js';
 import { netNiet, zegNee } from './reageer.js';
 import { esc, $, $$, collage, foto, blad, melding, chips, stip, tegel, verklein, extraFotos } from '../ui.js';
 import { tekenKaart, deelOfBewaar } from '../kaart.js';
-import { vertelOver, spiegelcheck, FOTO_CENT } from '../ai.js';
+import { stijlen, kenmerkenIn, opStijl } from '../stijlen.js';
+import { vertelOver, kiesInStijl, spiegelcheck, FOTO_CENT } from '../ai.js';
 import { huidigeSmaak } from './inspo.js';
 import { detail as itemDetail } from './kast.js';
 import { soortLabel } from './fotos.js';
@@ -19,12 +20,12 @@ import { dag, draag, dragenHtml, koppelDragen, onthoudLook } from './dragen.js';
 const MANIEREN = ['tonsurton', 'mono', 'accent', 'analoog', 'split', 'colorblock', 'neutraal'];
 const KLEURKEUZE = ['donkerblauw', 'lichtblauw', 'bruin', 'camel', 'zwart', 'ecru', 'groen', 'olijf/khaki', 'rood', 'roze', 'paars', 'geel', 'oranje', 'turquoise'];
 
-const keuze = { open: false, anker: [], sfeer: [], sjiek: 0.5, schuif: false, contrast: null, printMix: false, methode: null, palet: null, kleur: null, wensen: [], weer: null, seed: 0 };
+const keuze = { open: false, anker: [], sfeer: [], sjiek: 0.5, schuif: false, contrast: null, printMix: false, methode: null, palet: null, kleur: null, wensen: [], stijl: null, weer: null, seed: 0 };
 let weerInfo = null;
 
 // Alles wat je kunt bijsturen weer op niets. Ook wat Stijl meegeeft als je daar
 // een kleur probeert: een oude keuze (rood, sjiek) zou stilletjes looks wegstrepen.
-export const SCHOON = { sfeer: [], schuif: false, sjiek: 0.5, contrast: null, printMix: false, methode: null, palet: null, kleur: null, wensen: [], seed: 0 };
+export const SCHOON = { sfeer: [], schuif: false, sjiek: 0.5, contrast: null, printMix: false, methode: null, palet: null, kleur: null, wensen: [], stijl: null, seed: 0 };
 
 // Vanuit Stijl: "probeer deze kleurmanier met mijn kast".
 export function zetKeuze(k) { Object.assign(keuze, { anker: [], seed: 0 }, k); }
@@ -32,6 +33,12 @@ export function zetKeuze(k) { Object.assign(keuze, { anker: [], seed: 0 }, k); }
 export default function outfitsTab(el, app, [sub, arg]) {
   if (sub === 'maak') {
     if (arg && !keuze.anker.includes(arg)) { keuze.anker = [arg]; keuze.seed = 0; }
+    return maker(el, app);
+  }
+  // #outfits/stijl/<id>: een look in de stijl van iemand die je volgt
+  if (sub === 'stijl') {
+    const alle = stijlen(app.staat()), s = alle.find(x => x.id === arg) || alle[0];
+    if (s && keuze.stijl !== s.id) Object.assign(keuze, SCHOON, { anker: [], stijl: s.id });
     return maker(el, app);
   }
   if (sub === 'aanmij') return mijTab(el);
@@ -209,6 +216,12 @@ function vandaagCtx(app) {
   return { ...geleerd(app), rapport: app.data.rapport, weer: weerInfo ? weerInfo.klasse : weerKlasse(null), geheugen: app.staat().geheugen, seed: vandaagSeed, smaak: huidigeSmaak(app), recent: netGedragen(app) };
 }
 
+const stijlLink = app => {
+  const s = stijlen(app.staat());
+  return s.length ? `<a class="kan-ook" style="text-decoration:none" href="#outfits/stijl${s.length === 1 ? '/' + encodeURIComponent(s[0].id) : ''}">${s.length === 1 ? `Zin in een ${esc(s[0].naam)}-look?` : 'Zin in de stijl van iemand die je volgt?'} →</a>` : '';
+};
+const gekozenStijl = app => stijlen(app.staat()).find(x => x.id === keuze.stijl) || null;
+
 function vandaag(el, app, opnieuw) {
   const plek = $('#vandaag', el);
   if (!plek) return;
@@ -234,7 +247,7 @@ function vandaag(el, app, opnieuw) {
       <button class="knop licht" data-v="netniet" type="button">Net niet</button>
       <button class="knop licht" data-v="nee" type="button">Nee</button>
     </div>
-    <button class="kan-ook" data-v="andere" type="button">Laat nog iets zien →</button>` + meer(`
+    <button class="kan-ook" data-v="andere" type="button">Laat nog iets zien →</button>${stijlLink(app)}` + meer(`
       <button class="knop licht" data-slot="jas" type="button">${o.slots.jas ? 'Andere jas, of zonder' : 'Jas erbij?'}</button>
       <button class="knop licht" data-v="erbij" type="button">＋ Stuk erbij</button>
       <button class="knop licht" data-v="kleur" type="button">Andere kleur</button>
@@ -367,11 +380,13 @@ export function vanIds(app, ids, ctx) {
   return maakOutfit(slots, ctx);
 }
 
-function context(app) {
+// `stijl`: van een bewaarde look telt de stijl waarin die gemaakt is, niet wat er nu aan staat
+function context(app, stijl = keuze.stijl) {
+  const st = stijlen(app.staat()).find(x => x.id === stijl);
   return {
     ...geleerd(app),
     rapport: app.data.rapport, weer: keuze.weer || (weerInfo ? weerInfo.klasse : weerKlasse(null)),
-    sfeer: keuze.sfeer, sjiek: keuze.schuif ? keuze.sjiek : null, contrast: keuze.contrast, printMix: keuze.printMix, smaak: huidigeSmaak(app), methode: keuze.methode, kleur: keuze.kleur,
+    sfeer: keuze.sfeer, sjiek: keuze.schuif ? keuze.sjiek : null, contrast: keuze.contrast, stijl: st && st.recept, printMix: keuze.printMix || !!(st && st.recept.printMix), smaak: huidigeSmaak(app), methode: keuze.methode, kleur: keuze.kleur,
     wensen: keuze.wensen, anker: keuze.anker, geheugen: app.staat().geheugen, seed: keuze.seed,
   };
 }
@@ -379,7 +394,7 @@ function context(app) {
 export function toonBewaard(app, id, klaar) {
   const o = app.outfits().find(x => x.id === id);
   if (!o) return;
-  const uit = vanIds(app, o.items, context(app));
+  const uit = vanIds(app, o.items, context(app, o.stijl || ''));
   const b = blad('<div id="outfit-in"></div>', { opSluiten: klaar });
   const teken = () => {
     $('#outfit-in', b).innerHTML = `
@@ -427,7 +442,7 @@ export function toonBewaard(app, id, klaar) {
       melding(veld === 'ster' ? (aan ? '⭐ Bij je favorieten' : 'Geen favoriet meer') : (aan ? 'Naar je archief' : 'Terug in je overzicht'));
       teken();
     }
-    if (a.dataset.a === 'kleur') andereKleurBlad(app, uit, context(app), [], nieuw => {
+    if (a.dataset.a === 'kleur') andereKleurBlad(app, uit, context(app, o.stijl || ''), [], nieuw => {
       Object.assign(uit, nieuw);
       app.bij(s => { const x = s.outfits.find(y => y.id === id); x.items = nieuw.items.map(i => i.id); x.afbeelding = null; x.methode = nieuw.kleur.methode; });
       o.afbeelding = null; teken();
@@ -633,6 +648,10 @@ function maker(el, app) {
     <h1>Wat trek ik aan?</h1>
     <p class="sub">Kies niets, of stuur bij. Alles is optioneel.</p>
 
+    ${stijlen(app.staat()).length ? `<label class="lab">In de stijl van</label>
+    ${chips('stijl', [['', 'Mezelf']].concat(stijlen(app.staat()).map(x => [x.id, x.naam])), keuze.stijl || '')}
+    ${gekozenStijl(app) ? `<p class="klein">${esc(gekozenStijl(app).recept.kern)}</p>` : ''}` : ''}
+
     <label class="lab">Dit wil ik aan</label>
     <div class="rij">${anker.map(i => `<button class="chip aan" data-anker-weg="${esc(i.id)}" type="button">${esc(i.naam)} ×</button>`).join('')}
       <button class="chip" id="kies-anker" type="button">＋ stuk kiezen</button></div>
@@ -669,6 +688,7 @@ function maker(el, app) {
   if (!weerInfo && !keuze.weer) haalWeer().then(() => maker(el, app)).catch(() => {});
 
   const kies = (naam, fn) => $$(`[data-chips="${naam}"] .chip`, el).forEach(b => b.addEventListener('click', () => { fn(b.dataset.w); keuze.seed = 0; maker(el, app); }));
+  kies('stijl', w => { keuze.stijl = w || null; });
   kies('weer', w => { keuze.weer = w; });
   kies('sfeer', w => { keuze.sfeer = keuze.sfeer.includes(w) ? keuze.sfeer.filter(x => x !== w) : keuze.sfeer.concat(w); });
   kies('methode', w => { keuze.methode = w || null; keuze.palet = null; });
@@ -711,8 +731,19 @@ function zoekOpKleur(app, ctx) {
     uitleg: `${precies.length ? `Precies deze kleuren: ${precies.length} ${precies.length === 1 ? 'look' : 'looks'}.` : 'Precies deze kleuren lukt nu niet.'} ${waarom}${extra.length ? ` ${precies.length ? 'Daarna zie' : 'Hieronder zie'} je dezelfde manier (${naam}) met andere kleuren.` : ''}` };
 }
 
+// Wat maakt deze look van die stijl, en wat zou er nog bij kunnen?
+function stijlHtml(o, st) {
+  const alle = kenmerkenIn(o, st.recept), wel = alle.filter(x => x.item), niet = alle.find(x => !x.item && x.kenmerk.anders);
+  const tips = wel.map(x => x.kenmerk.tip).concat(st.recept.tips).filter(Boolean).slice(0, 4);
+  return `<div class="na-rij" data-stijl-uitleg><p class="klein" style="margin:2px 0"><b>Dit is ${esc(st.naam)} eraan:</b></p>
+    ${wel.map(({ kenmerk: k, item }) => `<p class="klein" style="margin:2px 0"><span class="na-teken">✓</span> <b>${esc(k.naam)}</b>: ${esc(item.naam)}</p>`).join('')}
+    ${niet ? `<p class="klein" style="margin:2px 0"><span class="na-teken">~</span> ${esc(niet.kenmerk.anders)}</p>` : ''}
+    ${tips.length ? `<p class="klein" style="margin:6px 0 2px"><b>Zo draag je het:</b> ${tips.map(esc).join(' ')}</p>` : ''}</div>`;
+}
+
 // Eén keer ruim zoeken, daarna bladeren: met een vast stuk zes per keer,
 // zonder drie. "Andere voorstellen" laat de volgende zien, niet bijna dezelfde.
+const keusHtml = k => `<span class="bron">keuze van de stylist</span> <b>${esc(k.naam)}</b>: ${esc(k.waarom)}${k.tip ? `<br><span class="klein">${esc(k.tip)}</span>` : ''}${k.mist ? `<br><span class="klein">Zou hem sterker maken: ${esc(k.mist)}</span>` : ''}`;
 let voorraad = { sleutel: null, lijst: [], pagina: 0 };
 function toonVoorstellen(el, app) {
   // `dag` en `recent`: morgen andere looks bovenaan, en niet wat je net droeg
@@ -721,17 +752,21 @@ function toonVoorstellen(el, app) {
   const per = keuze.anker.length || opKleur ? 6 : 3;
   const sl = JSON.stringify({ ...ctx, palet: keuze.palet, geheugen: null, seed: null, smaak: null, perId: null });
   if (voorraad.sleutel !== sl) voorraad = { sleutel: sl, pagina: 0, ...(opKleur ? zoekOpKleur(app, ctx) : { lijst: stelVoor(app.draagbaar(keuze.anker), ctx, 30) }) };
+  const stijl = gekozenStijl(app);
+  if (stijl && !voorraad.opStijl) { voorraad.lijst = opStijl(voorraad.lijst, stijl.recept); voorraad.opStijl = true; }
   const paginas = Math.max(1, Math.ceil(voorraad.lijst.length / per));
   const begin = (voorraad.pagina % paginas) * per;
   const lijst = voorraad.lijst.slice(begin, begin + per);
   const plek = $('#voorstellen');
   if (!plek) return;
   if (!lijst.length) {
-    plek.innerHTML = `<div class="kaart"><b>Dit lukt niet met je kast.</b><p class="klein">Met deze combinatie van keuzes vind ik geen outfit die aan je rapport voldoet. Laat een keuze los, bijvoorbeeld de kleur of een wens.</p></div>`;
+    plek.innerHTML = `<div class="kaart"><b>Dit lukt niet met je kast.</b><p class="klein">Met deze combinatie van keuzes vind ik geen outfit die aan je rapport voldoet. Laat een keuze los, bijvoorbeeld ${stijl ? 'je vaste stuk, de kleur of een wens' : 'de kleur of een wens'}.</p></div>`;
     return;
   }
-  plek.innerHTML = (voorraad.uitleg ? `<p class="klein" data-uitleg>${esc(voorraad.uitleg)}</p>` : '') + lijst.map((o, n) => `<div class="kaart" data-n="${n}">${voorraad.extra?.has(o) ? '<span class="bron">zelfde manier, andere kleuren</span> ' : ''}${outfitHtml(o)}${opKleur ? kloptHtml(o) : ''}
-    <p class="waarom" data-waarom></p>
+  const uitleg = o => (stijl ? stijlHtml(o, stijl) : '') + (opKleur ? kloptHtml(o) : '');
+  const kies = stijl && voorraad.lijst.length > 1 ? `<button class="knop licht vol" id="stijl-kies" type="button" style="margin-bottom:12px">Laat de stylist de spannendste kiezen</button><p class="klein" id="stijl-st" role="status"></p>` : '';
+  plek.innerHTML = kies + (voorraad.uitleg ? `<p class="klein" data-uitleg>${esc(voorraad.uitleg)}</p>` : '') + lijst.map((o, n) => `<div class="kaart" data-n="${n}">${voorraad.extra?.has(o) ? '<span class="bron">zelfde manier, andere kleuren</span> ' : ''}${outfitHtml(o)}${uitleg(o)}
+    <p class="waarom" data-waarom>${voorraad.keus && voorraad.keus.look === o ? keusHtml(voorraad.keus) : ''}</p>
     <div class="rij" style="margin-top:10px">
       <button class="knop" data-a="bewaar" type="button">Bewaren</button>
       <button class="knop licht" data-a="kaart" type="button">Kaart</button>
@@ -744,15 +779,26 @@ function toonVoorstellen(el, app) {
     </div></div>`).join('')
     + `<p class="klein" style="text-align:center">${begin + 1}–${begin + lijst.length} van ${voorraad.lijst.length} looks</p>
       <button class="knop licht vol" id="meer" type="button">${begin + per >= voorraad.lijst.length ? 'Weer vooraan beginnen' : 'Andere voorstellen'}</button>`;
+  if (kies) $('#stijl-kies').addEventListener('click', async e => {
+    const v = voorraad, zeg = t => { const p = $('#stijl-st'); if (p) p.textContent = t; };
+    e.target.disabled = true; zeg('De stylist vergelijkt je looks…');
+    try {
+      const keus = await kiesInStijl(v.lijst.slice(0, 12), stijl.recept);
+      if (voorraad !== v) return;   // je koos intussen iets anders
+      v.keus = keus; v.pagina = 0;
+      v.lijst = [keus.look, ...v.lijst.filter(o => o !== keus.look)];
+      toonVoorstellen(el, app);
+    } catch (err) { zeg('Dat lukte niet: ' + err.message); e.target.disabled = false; }
+  });
   $('#meer').addEventListener('click', () => { voorraad.pagina++; toonVoorstellen(el, app); plek.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
   plek.querySelectorAll('[data-n]').forEach(kaart => {
     let o = lijst[+kaart.dataset.n];
-    let ai = null;
+    let ai = voorraad.keus && voorraad.keus.look === o ? voorraad.keus : null;
     kaart.addEventListener('click', async e => {
       const vervang = nieuw => {
         o = nieuw; lijst[+kaart.dataset.n] = nieuw; ai = null;
         const knoppen = kaart.querySelector('.rij').outerHTML;
-        kaart.innerHTML = outfitHtml(o) + (opKleur ? kloptHtml(o) : '') + '<p class="waarom" data-waarom></p>' + knoppen;
+        kaart.innerHTML = outfitHtml(o) + uitleg(o) + '<p class="waarom" data-waarom></p>' + knoppen;
       };
       const st = e.target.closest('[data-slot]');
       if (st) return wissel(app, o, st.dataset.slot, vervang);
@@ -761,12 +807,12 @@ function toonVoorstellen(el, app) {
       if (a.dataset.a === 'erbij') return stukErbij(app, o, { ...context(app), methode: null, kleur: null, anker: [] }, [], vervang);
       if (a.dataset.a === 'netniet') return netNiet(app, o, context(app), vervang);
       if (a.dataset.a === 'oordeel') return oordeelBlad(app, o, { ...context(app), methode: null, kleur: null, anker: [] }, null, vervang);
-      const naam = (ai && ai.naam) || standaardNaam(o);
+      const naam = (stijl ? stijl.naam + ': ' : '') + ((ai && ai.naam) || standaardNaam(o));
       if (a.dataset.a === 'bewaar') {
         const id = 'o-' + Date.now().toString(36);
         app.bij(s => {
           if (!s.mappen.some(m => m.id === 'nieuw')) s.mappen.unshift({ id: 'nieuw', naam: 'Nieuw', emoji: '✨' });
-          s.outfits.push({ id, naam, items: o.items.map(i => i.id), map: 'nieuw', methode: o.kleur.methode, ster: true,
+          s.outfits.push({ id, naam, items: o.items.map(i => i.id), ...(stijl ? { stijl: stijl.id } : {}), map: 'nieuw', methode: o.kleur.methode, ster: true,
             datum: new Date().toISOString().slice(0, 10), waarom: ai && ai.waarom, notitie: ai && ai.tip });
         });
         o.items.forEach(i => app.onthoud(i.id, 'gekozen'));
@@ -783,7 +829,7 @@ function toonVoorstellen(el, app) {
           ? `De stylist kijkt, met ${fotos.length} van je foto's mee (${kostenZin(fotos.length)})…`
           : 'De stylist kijkt…';
         try {
-          ai = await vertelOver(o, o.kleur.naam, fotos);
+          ai = await vertelOver(o, o.kleur.naam, fotos, stijl && stijl.recept);
           p.innerHTML = `<b>${esc(ai.naam)}</b> — ${esc(ai.waarom)}${ai.tip ? `<br><span class="klein">${esc(ai.tip)}</span>` : ''}`
             + (fotos.length ? `<br><span class="klein">Hij zag je foto's van ${esc(fotos.map(f => f.naam).join(', '))}. Dat kostte ${esc(kostenZin(fotos.length))}.</span>` : '');
         }

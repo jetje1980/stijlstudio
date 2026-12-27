@@ -7,6 +7,7 @@ import { keur as keurBroekSchoen, isHogeLaars } from './broek-schoen.js';
 import { verhouding, verhoudingUitDelen, verhoudingVanStukken, verhoudingLijkt,
          silhouetVan, silhouetLijkt, stofVan, stofLijkt } from './vorm.js';
 import { SOORT_ROL } from './labels.js';
+import { stijlPunten, heeftKern, wilRiem } from './stijlen.js';
 
 export const ROLLEN_KLEDING = ['boven', 'onder', 'heel', 'laag', 'jas'];
 
@@ -222,6 +223,16 @@ const STOPBAAR = new Set(['blouse', 't-shirt', 'top', 'topje', 'longsleeve']);
 // pluizig breisel niet, dat bolt op.
 const instopbaar = b => STOPBAAR.has(b.soort) || (b.soort === 'trui' && !/grof|pluizig/.test(b.textuur || ''));
 
+// Kies je de stijl van iemand die je volgt, dan laat je je eigen stijlregels
+// los (Jets keuze, 27 dec 2026): prints mixen, wijd op wijd, hoge laarzen over
+// je jeans, alles mag. Wat blijft is wat niet over smaak gaat: past het over
+// elkaar, en is het warm genoeg.
+const BLIJFT = new Set(['laagjes', 'armen', 'weer']);
+function losgelaten(problemen, tips, ctx) {
+  const over = problemen.filter(p => BLIJFT.has(p.regel) || (p.regel === 'bloot' && !p.zacht && ctx.weer === 'koud'));
+  return { ok: !over.some(p => !p.zacht), problemen: over, tips: tips.filter(t => /instop|half in|French tuck|maillot/i.test(t)) };
+}
+
 export function controleer(o, rapport, ctx = {}) {
   const problemen = [], tips = [];
   const { boven, onder, heel, laag } = o.slots;
@@ -329,6 +340,7 @@ export function controleer(o, rapport, ctx = {}) {
   if (gezicht && gezicht.hals && /col|hoog|gesloten/i.test(gezicht.hals)) tips.push('Een hoge hals is massief voor jou; open hem met een ketting of sjaal.');
   if (boven && boven.pasvorm === 'wijd' && onder && onder.pasvorm !== 'wijd' && STOPBAAR.has(boven.soort)) tips.push('Oversized bewust stylen: half instoppen of mouwen oprollen.');
   if (o.kleur.methode === 'colorblock') tips.push('Colorblocking mag; je rapport zoekt nu vooral balans.');
+  if (ctx.stijl) return losgelaten(problemen, tips, ctx);
   return { ok: !problemen.some(p => !p.zacht), problemen, tips };
 }
 
@@ -678,7 +690,9 @@ const metSets = (kast, ctx) => {
 export function score(o, ctx) {
   let s = 10;
   const kleding = o.items.filter(i => ROLLEN_KLEDING.includes(i.rol));
-  s += METHODE_WAARDE[o.kleur.methode] || 0;
+  // in de stijl van een ander tellen je eigen kleurregels niet mee
+  const vrij = !!ctx.stijl;
+  if (!vrij) s += METHODE_WAARDE[o.kleur.methode] || 0;
   if (!o.check.ok) s -= 20;
   // Een zacht probleem mag zijn eigen gewicht meebrengen. Een regel waar de
   // stylisten het onderling niet over eens zijn hoort lichter te wegen dan een
@@ -728,17 +742,17 @@ export function score(o, ctx) {
 
   // kleurparen die Robin noemt: paars of felroze met donkerblauw of bruin,
   // groen met donkerblauw, bruin of gebroken wit; en haar steunkleuren
-  s += rapportParen(kleding, ctx.rapport);
+  if (!vrij) s += rapportParen(kleding, ctx.rapport);
 
   // kleuren bij je gezicht en uit je palet; grijs en champagne maken je fletser
   const gezicht = o.slots.boven || o.slots.heel;
-  if (gezicht && ctx.rapport.kleur.gezicht.includes(gezicht.kleur[0])) s += 0.8;
-  if (gezicht && /grijs|antraciet|champagne/.test(gezicht.kleur[0] || '') && !/gebreid|pluizig/.test(gezicht.textuur)) s -= 0.6;
+  if (!vrij && gezicht && ctx.rapport.kleur.gezicht.includes(gezicht.kleur[0])) s += 0.8;
+  if (!vrij && gezicht && /grijs|antraciet|champagne/.test(gezicht.kleur[0] || '') && !/gebreid|pluizig/.test(gezicht.textuur)) s -= 0.6;
   // loafers en subtiele enkellaarsjes, plat of met een kittenhak, geven net iets
   // meer verfijning (rapport p. 4 en 29). Sneakers zijn gewoon goed.
   if (o.slots.schoen && verfijnd(o.slots.schoen)) s += 0.5;
   // één kleur van top tot teen wordt levendig met een pop op schoen, tas of sjaal (rapport p. 39)
-  if (popOpRust(o)) s += 1;
+  if (!vrij && popOpRust(o)) s += 1;
   for (const i of kleding) if (ctx.rapport.kleur.accent.includes(i.kleur[0])) s += 0.3;
   // tas in een neutrale basis als er al kleur is; een statement-tas bij rust
   const tas = o.slots.tas;
@@ -771,13 +785,20 @@ export function score(o, ctx) {
   if (ctx.vormen && ctx.vormen.includes(o.slots.heel ? 'heel' : o.slots.onder && o.slots.onder.soort)) s += 4;
   // werkpaarden uit Robins basisgarderobe
   const basis = basisIds(ctx.rapport);
-  if (basis.size) {
+  if (!vrij && basis.size) {
     const w = o.items.filter(i => basis.has(i.id) && (ROLLEN_KLEDING.includes(i.rol) || i.rol === 'schoen')).length;
     s += Math.min(w, 3) * 0.5;
   }
   // jouw smaak van nu, uit je inspiratie (na rapport en theorie: een plusje)
-  if (ctx.smaak) s += smaakPunten(o, ctx.smaak);
-  if (ctx.printMix && o.printMix) s += 2.5;
+  if (ctx.smaak && !vrij) s += smaakPunten(o, ctx.smaak);
+  // in de stijl van iemand die je volgt: per kenmerk dat erin zit
+  if (vrij) {
+    s += stijlPunten(o, ctx.stijl);
+    const prints = o.items.filter(i => i.print).length;
+    if (ctx.stijl.printMix && prints === 2) s += 2.5;
+    if (prints > 3) s -= 5;   // vier prints is geen stijl meer maar ruis
+  }
+  else if (ctx.printMix && o.printMix) s += 2.5;
   // comfy ←→ sjiek
   if (ctx.sjiek != null) {
     // Te nette schoenen bij comfy (hakken op een strandwandeling) kosten
@@ -805,7 +826,7 @@ export function score(o, ctx) {
   if (o.slots.schoen && isSlipper(o.slots.schoen) && !ctx.activiteit && o.slots.onder && o.slots.onder.soort !== 'short') s -= 5;
   // Eén kleur in je accessoires is een accent; een gele tas mét een rode muts
   // bij een bruine look is rommelig, ook al klopt de kleding zelf.
-  if (!['split', 'analoog', 'colorblock', 'mix'].includes(o.kleur.methode)) {
+  if (!vrij && !['split', 'analoog', 'colorblock', 'mix'].includes(o.kleur.methode)) {
     const eigen = new Set(kleding.map(i => info(hoofdkleur(i)).fam));
     const los = new Set(o.items.filter(i => !ROLLEN_KLEDING.includes(i.rol)).map(i => info(hoofdkleur(i))).filter(k => !k.neutraal && !eigen.has(k.fam)).map(k => k.fam));
     if (los.size > 1) s -= 2.5 * (los.size - 1);
@@ -835,7 +856,7 @@ export function score(o, ctx) {
   // Wat zij de stylist vertelde: een inzicht dat ze bevestigde weegt zwaar,
   // maar verbiedt niets. Een combinatie waar ze "nee" tegen zei, komt niet
   // zomaar terug; de losse stukken wel.
-  if (ctx.inzichten && ctx.inzichten.length) s -= strijdig(o, ctx.inzichten).length * 5;
+  if (!vrij && ctx.inzichten && ctx.inzichten.length) s -= strijdig(o, ctx.inzichten).length * 5;
   if (ctx.nee && ctx.nee.includes(paar(o))) s -= 12;
   return Math.round(s * 10) / 10;
 }
@@ -918,6 +939,7 @@ function voldoet(o, ctx) {
   }
   for (const w of ctx.wensen || []) if (WENSEN[w] && !WENSEN[w].test(o)) return false;
   for (const a of ctx.anker || []) if (!o.items.some(i => i.id === a)) return false;
+  if (ctx.stijl && !heeftKern(o, ctx.stijl)) return false;
   return true;
 }
 
@@ -1014,6 +1036,8 @@ function kleedAan(basis, p, ctx, gebruikt = new Map()) {
   const petOk = sfeerLijst(ctx.sfeer).includes('street') || ['wandelen', 'strand', 'chillen'].includes(ctx.activiteit);
   const hoofd = p.muts.filter(i => i.soort === 'muts' ? ctx.weer === 'koud' || ctx.weer === 'fris' : petOk && !ctx.avond);
   if (!ctx.sport) probeer('muts', ctx.weer === 'koud' && hoofd.some(i => i.soort === 'muts') ? hoofd.filter(i => i.soort === 'muts') : hoofd, ctx.weer === 'koud');
+  // hoort een riem bij de stijl die je koos, dan ook zonder dat hij iets moet redden
+  if (!ctx.sport && ctx.stijl && wilRiem(ctx.stijl) && o.slots.onder && !metRiem(o)) probeer('riem', p.riem, false);
   if (ctx.sport) { /* geen riem of sjaal bij het sporten */ }
   else if (metRiem(o)) probeer('riem', p.riem, true);
   // bij fris weer een muts óf een sjaal: allebei wordt een berg accessoires
