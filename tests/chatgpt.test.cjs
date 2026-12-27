@@ -37,15 +37,19 @@ let fout = 0; const ok = (c, t, x) => { console.log((c ? '✓ ' : '✗ ') + t + 
   }
   await p.click('#mij-klaar'); await p.waitForSelector('[data-g="deel"]');
   if (process.env.FOTO) { await p.waitForTimeout(500); await p.screenshot({ path: process.env.FOTO + '/gpt.png' }); }
+  const hoe = await p.inputValue('#gpt-hoe');
+  ok(hoe.length > 20, 'hoe je het draagt staat al ingevuld', hoe);
+  await p.fill('#gpt-hoe', hoe + '\n- zonnebril in het haar');
   await p.click('[data-g="deel"]'); await p.waitForFunction(() => window.gedeeld.length);
   let g = (await p.evaluate(() => window.gedeeld))[0];
   const namen = await p.$$eval('#vandaag .stuk span', l => l.map(x => x.textContent));
   ok(g.files.length === 3 && g.files.every(f => f[1] === 'image/jpeg' && f[2] > 300) && g.actief, 'gezicht, lijf en één plaat met kleding, meteen na je tik', g);
   ok(namen.length > 1 && namen.every(n => g.tekst.includes(n)) && /Niet mooier, gladder/.test(g.tekst) && /Niet slanker/.test(g.tekst), 'alle stukken staan in de tekst', namen);
+  ok(g.tekst.includes(hoe) && /zonnebril in het haar/.test(g.tekst) && /behalve wat bij de styling staat/.test(g.tekst), 'de styling gaat mee, met wat jij erbij schreef');
   ok((await p.evaluate(() => window.gekopieerd))[0] === g.tekst, 'de tekst staat ook op je klembord');
   await p.click('.gpt-uitweg summary'); await p.click('[data-g="een"]'); await p.waitForFunction(() => window.gedeeld.length === 2);
   g = (await p.evaluate(() => window.gedeeld))[1];
-  ok(g.files.length === 1 && /drie genummerde vakken/.test(g.tekst) && /Vak 1 is mijn gezicht/.test(g.tekst), 'uitweg: alles in één foto, met tekst die daarbij past');
+  ok(g.files.length === 1 && /drie genummerde vakken/.test(g.tekst) && /Vak 1 is mijn gezicht/.test(g.tekst) && /zonnebril in het haar/.test(g.tekst), 'uitweg: alles in één foto, met tekst die daarbij past');
   if (process.env.FOTO) fs.writeFileSync(process.env.FOTO + '/een.jpg', Buffer.from(await p.evaluate(async () => [...new Uint8Array(await window.laatste[0].arrayBuffer())])));
   await p.evaluate(() => { window.stuk = true; document.querySelector('.gpt-uitweg').open = false; });
   await p.click('[data-g="deel"]'); await p.waitForFunction(() => /Delen lukte niet/.test(document.querySelector('.blad [role="status"]').textContent) && document.querySelector('.gpt-uitweg').open);

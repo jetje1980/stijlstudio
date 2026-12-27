@@ -400,7 +400,7 @@ export function toonBewaard(app, id, klaar) {
     $('#outfit-in', b).innerHTML = `
       ${o.afbeelding ? `<img class="groot-foto" src="${esc(foto(o.afbeelding, 900))}" alt="">` : ''}
       <h2>${esc(o.naam)}</h2>
-      ${outfitHtml(uit, { notitie: o.notitie, waarom: o.waarom })}
+      ${outfitHtml(uit, { notitie: o.notitie, waarom: o.waarom, stijl: o.stijl })}
       <div class="rij" style="margin-top:12px">
         <button class="knop" data-a="kaart" type="button">Kaart opslaan</button>
         <button class="knop licht" data-a="vandaag" type="button">Vandaag aan</button>
@@ -456,14 +456,14 @@ export function toonBewaard(app, id, klaar) {
 }
 
 export const SLOT_NAAM = { boven: 'boven', onder: 'onder', heel: 'jurk/set', laag: 'laag', jas: 'jas', schoen: 'schoenen', tas: 'tas', riem: 'riem', sjaal: 'accessoire', muts: 'muts of pet', sieraad: 'sieraad' };
-export function outfitHtml(o, { notitie, waarom, tip } = {}) {
+export function outfitHtml(o, { notitie, waarom, tip, stijl } = {}) {
   const volgorde = ['boven', 'onder', 'heel', 'laag', 'jas', 'schoen', 'tas', 'muts', 'riem', 'sjaal', 'sieraad'];
   const stukken = volgorde.filter(s => o.slots[s]).map(s => [s, o.slots[s]]).concat((o.slots.extra || []).map(i => ['extra', i]));
   const fam = o.kleur.familie || (o.kleur.accent && o.kleur.accent[0]) || (o.kleur.families || []).join(' + ');
   return `<span class="label-manier">${esc(o.kleur.naam)}${fam ? ' · ' + esc(fam) : ''}</span>
     ${metMij(o.items, `<div class="stukken">${stukken.map(([s, i]) => `<button class="stuk" type="button" ${s !== 'extra' ? `data-slot="${s}"` : ''}>
       ${i.foto ? `<img src="${esc(foto(i.foto, 300))}" alt="" loading="lazy">` : `<span class="leeg" style="display:grid;place-items:center">${stip(i.kleur[0], 30)}</span>`}
-      <span>${esc(i.naam)}</span>${s !== 'extra' ? '<i>↻</i>' : ''}</button>`).join('')}</div>`)}
+      <span>${esc(i.naam)}</span>${s !== 'extra' ? '<i>↻</i>' : ''}</button>`).join('')}</div>`, stijl)}
     ${waarom ? `<p class="waarom">${esc(waarom)}</p>` : ''}
     ${(o.check.tips.length || tip || notitie) ? `<ul class="tips">${[tip, ...o.check.tips].filter(Boolean).map(t => `<li>${esc(t)}</li>`).join('')}${notitie && !waarom ? `<li>${esc(notitie.slice(0, 220))}</li>` : ''}</ul>` : ''}
     ${o.check.problemen.length ? `<ul class="tips">${o.check.problemen.map(p => `<li>⚠︎ ${esc(p.tekst)}</li>`).join('')}</ul>` : ''}`;
@@ -765,7 +765,7 @@ function toonVoorstellen(el, app) {
   }
   const uitleg = o => (stijl ? stijlHtml(o, stijl) : '') + (opKleur ? kloptHtml(o) : '');
   const kies = stijl && voorraad.lijst.length > 1 ? `<button class="knop licht vol" id="stijl-kies" type="button" style="margin-bottom:12px">Laat de stylist de spannendste kiezen</button><p class="klein" id="stijl-st" role="status"></p>` : '';
-  plek.innerHTML = kies + (voorraad.uitleg ? `<p class="klein" data-uitleg>${esc(voorraad.uitleg)}</p>` : '') + lijst.map((o, n) => `<div class="kaart" data-n="${n}">${voorraad.extra?.has(o) ? '<span class="bron">zelfde manier, andere kleuren</span> ' : ''}${outfitHtml(o)}${uitleg(o)}
+  plek.innerHTML = kies + (voorraad.uitleg ? `<p class="klein" data-uitleg>${esc(voorraad.uitleg)}</p>` : '') + lijst.map((o, n) => `<div class="kaart" data-n="${n}">${voorraad.extra?.has(o) ? '<span class="bron">zelfde manier, andere kleuren</span> ' : ''}${outfitHtml(o, { stijl: stijl?.id })}${uitleg(o)}
     <p class="waarom" data-waarom>${voorraad.keus && voorraad.keus.look === o ? keusHtml(voorraad.keus) : ''}</p>
     <div class="rij" style="margin-top:10px">
       <button class="knop" data-a="bewaar" type="button">Bewaren</button>
@@ -798,7 +798,7 @@ function toonVoorstellen(el, app) {
       const vervang = nieuw => {
         o = nieuw; lijst[+kaart.dataset.n] = nieuw; ai = null;
         const knoppen = kaart.querySelector('.rij').outerHTML;
-        kaart.innerHTML = outfitHtml(o) + uitleg(o) + '<p class="waarom" data-waarom></p>' + knoppen;
+        kaart.innerHTML = outfitHtml(o, { stijl: stijl?.id }) + uitleg(o) + '<p class="waarom" data-waarom></p>' + knoppen;
       };
       const st = e.target.closest('[data-slot]');
       if (st) return wissel(app, o, st.dataset.slot, vervang);

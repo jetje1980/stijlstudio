@@ -4,6 +4,7 @@ import fs from 'fs';
 import { stelVoor, maakOutfit } from '../app/engine.js';
 import { schoonRecept, kenmerkenIn, heeftKern, stijlen } from '../app/stijlen.js';
 import { isHogeLaars } from '../app/broek-schoen.js';
+import { draagwijze } from '../app/draagwijze.js';
 const lees = n => JSON.parse(fs.readFileSync(new URL(`../data/${n}.json`, import.meta.url)));
 const kast = lees('kast'), rapport = lees('rapport');
 let fout = 0;
@@ -31,4 +32,9 @@ ok(schoonRecept({ kenmerken: [1, 2, 3].map(n => ({ naam: 'k' + n, moet: true, zo
 const hak = schoonRecept({ kenmerken: [{ naam: 'a', zoek: [{ woord: ['hak'] }] }, { naam: 'b', zoek: [{ soort: ['x'] }] }] });
 ok(!kenmerkenIn({ slots: { onder: { naam: 'khaki broek', kleur: ['groen'] } } }, hak)[0].item, '"hak" zit niet in "khaki"');
 ok(stijlen({ influencers: [{ id: 'a' }, { id: 'b', recept }] }).length === 1 && !stijlen({}).length, 'alleen wie een recept heeft doet mee');
+const metDraag = schoonRecept({ ...recept, draag: [{ zoek: [{ slot: ['boven'] }], hoe: 'links ingestopt' }, { zoek: [], hoe: 'x' }, { zoek: [{ slot: ['onder'] }], hoe: 'laag op de heup' }] });
+const tee = { naam: 'Tee', soort: 't-shirt', rol: 'boven', kleur: ['wit'], pasvorm: 'wijd' }, wijd = { naam: 'Jeans', soort: 'jeans', rol: 'onder', kleur: ['blauw'], pasvorm: 'wijd' };
+ok(metDraag.draag.length === 2 && draagwijze({ boven: tee, onder: wijd }, metDraag).join() === 'Tee: links ingestopt,Jeans: laag op de heup', 'hoe je het draagt komt uit het recept');
+ok(/half ingestopt/.test(draagwijze({ boven: tee, onder: wijd })[0]), 'zonder stijl een gewone manier van dragen');
+ok(/over de schacht/.test(draagwijze({ boven: tee, onder: wijd, schoen: laars }, metDraag)[1]), 'bij hoge laarzen staat erbij dat je broek eroverheen valt');
 process.exit(fout ? 1 : 0);

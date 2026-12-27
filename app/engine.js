@@ -221,7 +221,7 @@ export function laagProbleem(laag, b) {
 const STOPBAAR = new Set(['blouse', 't-shirt', 'top', 'topje', 'longsleeve']);
 // Een dunne trui (fijn gebreid, sweatstof) kun je ook half instoppen; grof of
 // pluizig breisel niet, dat bolt op.
-const instopbaar = b => STOPBAAR.has(b.soort) || (b.soort === 'trui' && !/grof|pluizig/.test(b.textuur || ''));
+export const instopbaar = b => STOPBAAR.has(b.soort) || (b.soort === 'trui' && !/grof|pluizig/.test(b.textuur || ''));
 
 // Kies je de stijl van iemand die je volgt, dan laat je je eigen stijlregels
 // los (Jets keuze, 27 dec 2026): prints mixen, wijd op wijd, hoge laarzen over
