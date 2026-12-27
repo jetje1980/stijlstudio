@@ -32,7 +32,7 @@ let fout = 0; const ok = (c, t, x) => { console.log((c ? '✓ ' : '✗ ') + t + 
 
   await p.click('#vandaag [data-mij]'); await p.waitForSelector('[data-mijfoto="gezicht"]', { state: 'attached' });
   ok(!vragen.length && !await p.$('#mij-klaar'), 'eerst twee foto\'s van jezelf, er is nog niets gemaakt');
-  ok(/Google/.test(await p.textContent('.blad')), 'er staat bij dat je foto\'s naar Google gaan');
+  ok(/OpenAI/.test(await p.textContent('.blad')), 'er staat bij dat je foto\'s naar OpenAI gaan');
   for (const k of ['gezicht', 'lijf']) {
     await p.setInputFiles(`[data-mijfoto="${k}"]`, { name: 'ik.jpg', mimeType: 'image/jpeg', buffer: JPG });
     await p.waitForFunction(x => JSON.parse(localStorage.getItem('stijlstudio-v2')).mij?.[x], k);
@@ -55,7 +55,7 @@ let fout = 0; const ok = (c, t, x) => { console.log((c ? '✓ ' : '✗ ') + t + 
 
   await p.click('#vandaag .mij.beeld'); await p.waitForSelector('[data-k="opnieuw"]');
   ok(/Nagemaakt/.test(await p.textContent('.blad')), 'groot bekijken, met erbij dat het nagemaakt is');
-  mis = 'Je tegoed bij Google is op, of betalen staat nog niet aan.';
+  mis = 'Je tegoed bij OpenAI is op, of betalen staat nog niet aan.';
   await p.click('[data-k="opnieuw"]'); await p.waitForFunction(() => /tegoed/.test(document.querySelector('#melding')?.textContent || ''));
   ok(await p.$('#vandaag .look-rij.met') && vragen.length === 2, 'lukt opnieuw maken niet, dan blijft je oude beeld en zie je waarom');
   await p.click('#vandaag .mij.beeld'); await p.click('[data-k="weg"]'); await p.waitForSelector('#vandaag [data-mij="maak"]');
