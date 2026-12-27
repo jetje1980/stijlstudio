@@ -12,7 +12,8 @@ export const omschrijf = i => [i.naam, i.soort, (i.kleur || []).join(' en '), i.
 
 // Uit de eerste proef: het gezicht werd gladder, het figuur smaller en een glad
 // gebreid jasje grof geweven. Daarom staat dat er zo nadrukkelijk in.
-export function opdracht(items, inEen = false) {
+// `hoe`: hoe alles gedragen wordt (draagwijze.js), door jou aan te passen.
+export function opdracht(items, inEen = false, hoe = '') {
   const n = inEen ? 'Vak' : 'Foto';
   return `Maak één fotorealistische foto van mij, van top tot teen, staand. ${inEen ? 'In de foto staan drie genummerde vakken; maak er één gewone foto van, geen vakken. ' : ''}De foto's zijn van mijzelf.
 
@@ -20,8 +21,11 @@ ${n} 1 is mijn gezicht: neem dat precies zo over, met dezelfde gelaatstrekken, l
 ${n} 2 is mijn lijf: neem mijn lengte, verhoudingen en figuur zo over. Niet slanker of langer maken. De kleding daarop niet gebruiken.
 ${n} 3 is de kleding die ik draag. Alleen het kledingstuk telt, niet de persoon of achtergrond eromheen:
 ${items.map(i => '- ' + omschrijf(i)).join('\n')}
-
-Neem kleur, stof, print, lengte en details precies over. Een gladde stof blijft glad, niet grover maken. Voeg geen andere kleding, tas, sieraden of tekst toe.
+${hoe.trim() ? `
+Zo is het gestyled, neem dit precies over:
+${hoe.trim()}
+` : ''}
+Neem kleur, stof, print, lengte en details precies over. Een gladde stof blijft glad, niet grover maken. Voeg geen andere kleding, tas, sieraden of tekst toe${hoe.trim() ? ', behalve wat bij de styling staat' : ''}.
 
 Rustige lichtgrijze achtergrond, zacht daglicht, natuurlijke houding, camera op borsthoogte, schoenen in beeld. Staand formaat, 2:3.`;
 }
@@ -83,7 +87,7 @@ function bewaar(files) {
   }, n * 500));
 }
 
-export async function chatgptBlad({ items, mij, terug }) {
+export async function chatgptBlad({ items, mij, hoe = [], terug }) {
   const b = blad(`<h2>Maak in ChatGPT</h2>
     <p class="sub" role="status">Ik zet je foto's, de kleding en de tekst klaar…</p><div data-inhoud></div>`);
   const status = t => { const s = $('[role="status"]', b); if (s) s.textContent = t; };
@@ -94,6 +98,9 @@ export async function chatgptBlad({ items, mij, terug }) {
   const plaatjes = p.los.map(f => URL.createObjectURL(f));
   status(kanDelen ? 'Alles staat klaar. Kies zo ChatGPT in het rijtje, en verstuur het daar.' : 'Alles staat klaar. Zet de foto\'s en de tekst in één bericht.');
   $('[data-inhoud]', b).innerHTML = `<div class="gpt-fotos">${plaatjes.map((u, n) => `<img src="${u}" alt="${['Je gezicht', 'Van top tot teen', 'De kleding'][n]}">`).join('')}</div>
+    <label class="lab" for="gpt-hoe">Zo is het gestyled</label>
+    <textarea class="veld" id="gpt-hoe" rows="6"></textarea>
+    <p class="klein" style="margin:4px 0 12px">Dit gaat mee in de tekst. Pas gerust aan hoe je het wilt dragen.</p>
     ${kanDelen ? '<button class="knop vol" data-g="deel" type="button">Deel met ChatGPT</button><p class="klein" style="margin:8px 0">Staat de tekst er niet bij? Houd het tekstvak ingedrukt en kies Plakken: ik heb hem al gekopieerd.</p>' : ''}
     <details class="gpt-uitweg"${kanDelen ? '' : ' open'}><summary>${kanDelen ? 'Neemt ChatGPT niet alles aan?' : 'Zo doe je het zelf'}</summary>
       <div class="rij" style="margin-top:8px">${kanDelen ? '<button class="knop licht" data-g="een" type="button">Deel alles in één foto</button>' : ''}
@@ -103,7 +110,11 @@ export async function chatgptBlad({ items, mij, terug }) {
       <textarea class="veld" rows="5" readonly aria-label="De tekst voor ChatGPT" style="margin-top:8px"></textarea></details>
     <p style="margin:16px 0 6px"><b>Is je beeld klaar?</b> <span class="klein">Bewaar het in ChatGPT en zet het hier bij je look.</span></p>
     <label class="knop licht vol gpt-terug">Voeg je beeld toe<input type="file" accept="image/*" data-terug></label>`;
-  const veld = $('textarea', b); veld.value = opdracht(items);
+  const veld = $('.gpt-uitweg textarea', b), stijlveld = $('#gpt-hoe', b);
+  stijlveld.value = hoe.map(h => '- ' + h).join('\n');
+  const tekst = inEen => opdracht(items, inEen, stijlveld.value);
+  veld.value = tekst();
+  stijlveld.addEventListener('input', () => { veld.value = tekst(); });
   const deel = async (files, tekst) => {
     // Niet wachten op het kopiëren: delen mag alleen meteen na je tik.
     veld.value = tekst; kopieer(tekst);
@@ -112,11 +123,11 @@ export async function chatgptBlad({ items, mij, terug }) {
   };
   b.addEventListener('click', async e => {
     const g = e.target.closest('[data-g]')?.dataset.g;
-    if (g === 'deel') deel(p.los, opdracht(items));
-    if (g === 'een') deel([p.een], opdracht(items, true));
+    if (g === 'deel') deel(p.los, tekst());
+    if (g === 'een') deel([p.een], tekst(true));
     if (g === 'fotos') { bewaar(p.los); melding('De drie foto\'s staan bij je downloads'); }
     if (g === 'tekst') {
-      veld.value = opdracht(items);
+      veld.value = tekst();
       if (await kopieer(veld.value)) melding('Tekst gekopieerd'); else { veld.focus(); veld.select(); melding('Kopiëren lukte niet. De tekst is geselecteerd.'); }
     }
   });

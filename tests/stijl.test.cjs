@@ -11,7 +11,7 @@ const server = http.createServer((q, r) => {
 const { chromium } = require('playwright');
 let fout = 0;
 const ok = (c, t) => { console.log((c ? '✓ ' : '✗ ') + t); if (!c) fout++; };
-const RECEPT = { naam: 'Tessa', kern: 'Stoer shirt op ruime jeans.', prompt: 'PROMPT-VAN-JET', printMix: true, tips: ['Gouden oorringen.'], kenmerken: [
+const RECEPT = { naam: 'Tessa', kern: 'Stoer shirt op ruime jeans.', prompt: 'PROMPT-VAN-JET', printMix: true, tips: ['Gouden oorringen.'], draag: [{ zoek: [{ slot: ['onder'] }], hoe: 'PLOOIT-OP-DE-SCHOEN' }], kenmerken: [
   { naam: 'Ruime jeans', moet: true, zoek: [{ soort: ['jeans'], pasvorm: ['wijd'] }] },
   { naam: 'Shirt', moet: true, zoek: [{ slot: ['boven'], soort: ['t-shirt', 'longsleeve'] }], tip: 'Half instoppen.' },
   { naam: 'Riem', weeg: 0.8, zoek: [{ soort: ['riem'] }], anders: 'Doe er een riem bij.' },
@@ -24,7 +24,8 @@ const RECEPT = { naam: 'Tessa', kern: 'Stoer shirt op ruime jeans.', prompt: 'PR
   let laatste = '', antwoord = {};
   await p.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
   await p.route(/functions\/v1\/claude/, r => { laatste = JSON.stringify(r.request().postDataJSON()); return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ content: [{ type: 'text', text: JSON.stringify(antwoord) }] }) }); });
-  await require('./fotomap.cjs')(p);
+  await require('./fotomap.cjs')(p, ['griette-inspo/griette_g', 'griette-inspo/griette_l']);
+  await p.route(/res\.cloudinary\.com/, r => r.fulfill({ status: 200, contentType: 'image/jpeg', headers: { 'access-control-allow-origin': '*' }, body: Buffer.from('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=', 'base64') }));
   const staat = () => p.evaluate(() => JSON.parse(localStorage.getItem('stijlstudio-v2')));
   const zet = async (infl, inspo = []) => {
     await p.evaluate(([i, x]) => { const s = JSON.parse(localStorage.getItem('stijlstudio-v2')); s.influencers = i; s.inspo = x; localStorage.setItem('stijlstudio-v2', JSON.stringify(s)); }, [infl, inspo]);
@@ -50,6 +51,17 @@ const RECEPT = { naam: 'Tessa', kern: 'Stoer shirt op ruime jeans.', prompt: 'PR
   const bew = (await staat()).outfits.slice(-1)[0];
   if (process.env.LOG) console.log(bew);
   ok(bew.naam === 'Tessa: Stoer met hak' && bew.stijl === 'tessa', 'bewaard onder een naam die je terugvindt');
+  // "Maak in ChatGPT" beschrijft ook hoe je het draagt, bij een voorstel en bij je bewaarde look
+  await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('stijlstudio-v2')); s.mij = { gezicht: 'kluis:griette-inspo/griette_g', lijf: 'kluis:griette-inspo/griette_l' }; localStorage.setItem('stijlstudio-v2', JSON.stringify(s)); });
+  await p.reload(); await p.waitForSelector('[data-stijl-uitleg]');
+  const gpt = async plek => { await p.click(plek + ' [data-mij="chatgpt"]'); await p.waitForSelector('#gpt-hoe'); return p.inputValue('#gpt-hoe'); };
+  ok(/PLOOIT-OP-DE-SCHOEN/.test(await gpt('[data-n="0"]')), 'de tekst voor ChatGPT zegt hoe Tessa het draagt');
+  ok(/Zo is het gestyled[\s\S]*PLOOIT-OP-DE-SCHOEN/.test(await p.inputValue('.gpt-uitweg textarea')), 'en dat zit in de hele tekst');
+  if (process.env.FOTO) await p.screenshot({ path: process.env.FOTO + '/gpt-stijl.png' });
+  await p.goto('http://127.0.0.1:8797/#outfits'); await p.reload(); await p.waitForSelector('#scherm h1');
+  await p.click('.outfit-tegel:has-text("Tessa: Stoer met hak")'); await p.waitForSelector('#outfit-in [data-mij="chatgpt"]');
+  ok(/PLOOIT-OP-DE-SCHOEN/.test(await gpt('#outfit-in')), 'ook bij de look die je bewaarde');
+  await p.goto('http://127.0.0.1:8797/#outfits/stijl/tessa'); await p.reload(); await p.waitForSelector('#stijl-kies');
   await p.click('#stijl-kies'); antwoord = { nr: 99 }; await p.waitForTimeout(300);
   if (await p.$('#stijl-kies:not([disabled])')) await p.click('#stijl-kies');
   await p.waitForFunction(() => /lukte niet/.test(document.querySelector('#stijl-st').textContent));
