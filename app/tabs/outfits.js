@@ -216,9 +216,10 @@ function vandaagCtx(app) {
   return { ...geleerd(app), rapport: app.data.rapport, weer: weerInfo ? weerInfo.klasse : weerKlasse(null), geheugen: app.staat().geheugen, seed: vandaagSeed, smaak: huidigeSmaak(app), recent: netGedragen(app) };
 }
 
+// Tot drie stijlen elk een eigen link, daarna één link naar het rijtje.
 const stijlLink = app => {
-  const s = stijlen(app.staat());
-  return s.length ? `<a class="kan-ook" style="text-decoration:none" href="#outfits/stijl${s.length === 1 ? '/' + encodeURIComponent(s[0].id) : ''}">${s.length === 1 ? `Zin in een ${esc(s[0].naam)}-look?` : 'Zin in de stijl van iemand die je volgt?'} →</a>` : '';
+  const s = stijlen(app.staat()), link = (pad, tekst) => `<a class="kan-ook" style="text-decoration:none" href="#outfits/stijl${pad}">${tekst} →</a>`;
+  return s.length > 3 ? link('', 'Zin in de stijl van iemand die je volgt?') : s.map(x => link('/' + encodeURIComponent(x.id), `Zin in een ${esc(x.naam)}-look?`)).join('');
 };
 const gekozenStijl = app => stijlen(app.staat()).find(x => x.id === keuze.stijl) || null;
 
@@ -732,8 +733,8 @@ function zoekOpKleur(app, ctx) {
 }
 
 // Wat maakt deze look van die stijl, en wat zou er nog bij kunnen?
-function stijlHtml(o, st) {
-  const alle = kenmerkenIn(o, st.recept), wel = alle.filter(x => x.item), niet = alle.find(x => !x.item && x.kenmerk.anders);
+function stijlHtml(o, st, weer) {
+  const alle = kenmerkenIn(o, st.recept, weer), wel = alle.filter(x => x.item), niet = alle.find(x => !x.item && x.kenmerk.anders && x.kenmerk.zoek.some(e => !e.weer || e.weer.includes(weer)));
   const tips = wel.map(x => x.kenmerk.tip).concat(st.recept.tips).filter(Boolean).slice(0, 4);
   return `<div class="na-rij" data-stijl-uitleg><p class="klein" style="margin:2px 0"><b>Dit is ${esc(st.naam)} eraan:</b></p>
     ${wel.map(({ kenmerk: k, item }) => `<p class="klein" style="margin:2px 0"><span class="na-teken">✓</span> <b>${esc(k.naam)}</b>: ${esc(item.naam)}</p>`).join('')}
@@ -753,7 +754,7 @@ function toonVoorstellen(el, app) {
   const sl = JSON.stringify({ ...ctx, palet: keuze.palet, geheugen: null, seed: null, smaak: null, perId: null });
   if (voorraad.sleutel !== sl) voorraad = { sleutel: sl, pagina: 0, ...(opKleur ? zoekOpKleur(app, ctx) : { lijst: stelVoor(app.draagbaar(keuze.anker), ctx, 30) }) };
   const stijl = gekozenStijl(app);
-  if (stijl && !voorraad.opStijl) { voorraad.lijst = opStijl(voorraad.lijst, stijl.recept); voorraad.opStijl = true; }
+  if (stijl && !voorraad.opStijl) { voorraad.lijst = opStijl(voorraad.lijst, stijl.recept, ctx.weer); voorraad.opStijl = true; }
   const paginas = Math.max(1, Math.ceil(voorraad.lijst.length / per));
   const begin = (voorraad.pagina % paginas) * per;
   const lijst = voorraad.lijst.slice(begin, begin + per);
@@ -763,8 +764,8 @@ function toonVoorstellen(el, app) {
     plek.innerHTML = `<div class="kaart"><b>Dit lukt niet met je kast.</b><p class="klein">Met deze combinatie van keuzes vind ik geen outfit die aan je rapport voldoet. Laat een keuze los, bijvoorbeeld ${stijl ? 'je vaste stuk, de kleur of een wens' : 'de kleur of een wens'}.</p></div>`;
     return;
   }
-  const uitleg = o => (stijl ? stijlHtml(o, stijl) : '') + (opKleur ? kloptHtml(o) : '');
-  const kies = stijl && voorraad.lijst.length > 1 ? `<button class="knop licht vol" id="stijl-kies" type="button" style="margin-bottom:12px">Laat de stylist de spannendste kiezen</button><p class="klein" id="stijl-st" role="status"></p>` : '';
+  const uitleg = o => (stijl ? stijlHtml(o, stijl, ctx.weer) : '') + (opKleur ? kloptHtml(o) : '');
+  const kies = stijl && voorraad.lijst.length > 1 ? `<button class="knop licht vol" id="stijl-kies" type="button" style="margin-bottom:12px">Laat de stylist de beste kiezen</button><p class="klein" id="stijl-st" role="status"></p>` : '';
   plek.innerHTML = kies + (voorraad.uitleg ? `<p class="klein" data-uitleg>${esc(voorraad.uitleg)}</p>` : '') + lijst.map((o, n) => `<div class="kaart" data-n="${n}">${voorraad.extra?.has(o) ? '<span class="bron">zelfde manier, andere kleuren</span> ' : ''}${outfitHtml(o, { stijl: stijl?.id })}${uitleg(o)}
     <p class="waarom" data-waarom>${voorraad.keus && voorraad.keus.look === o ? keusHtml(voorraad.keus) : ''}</p>
     <div class="rij" style="margin-top:10px">
