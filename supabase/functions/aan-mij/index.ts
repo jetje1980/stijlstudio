@@ -2,10 +2,10 @@
 //
 // De app stuurt alleen paden uit de afgesloten fotomap: een foto van haar
 // gezicht, een van top tot teen, en per stuk een foto met een omschrijving.
-// Deze functie haalt ze zelf op en vraagt OpenAI (het beeldmodel achter ChatGPT) om het beeld.
+// Deze functie haalt ze zelf op en vraagt Google (Nano Banana 3) om het beeld.
 // Het is een nagemaakt beeld: de app zegt dat er ook bij.
 //
-// Vereiste secret in Supabase:  OPENAI_API_KEY
+// Vereiste secret in Supabase:  GEMINI_API_KEY
 //   {nr, gezicht: pad, lijf: pad, stukken: [{pad?, wat}]}  → {beeld: data-url}
 //   {ophalen: nr}  → {beeld} of {} (nog niet klaar)
 //   {klaar: nr}    → de app heeft het beeld bewaard, het klaargelegde mag weg
@@ -20,8 +20,7 @@ const CORS = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const BUCKET = "stijlstudio-fotos";
-const MODEL = "gpt-image-2.6-sunburst";
-const KWALITEIT = "high";
+const MODEL = "gemini-nano-banana-3";
 const MAX_STUKKEN = 10;   // meer losse stukken kan het model niet onthouden
 // Alleen haar eigen mappen, nooit die van Lauren.
 const PAD = /^griette-(?:wardrobe(?:\/griette-wardrobe)?|item-extra|inspo|inspiratie)\/(?!.*\.\.)[\w.-]{4,140}$/;
@@ -40,17 +39,17 @@ function base64(b: Uint8Array) {
   return btoa(s);
 }
 
-// De sleutel van OpenAI. Met de hand ingevuld op een telefoon gaat er snel iets
-// mis: een kleine letter, een spatie erachter, of een heel voorbeeld geplakt in
-// plaats van alleen de sleutel. Dan halen we de sleutel eruit.
-const SLEUTEL = /sk-[\w-]{20,}/;
+// De sleutel van Google. Met de hand ingevuld op een telefoon gaat er snel iets
+// mis: een kleine letter, een spatie erachter, of het hele voorbeeld van Google
+// geplakt in plaats van alleen de sleutel. Dan halen we de sleutel eruit.
+const SLEUTEL = /AQ\.[\w-]{20,}|AIza[\w-]{30,}/;
 // Een fouttekst kan de sleutel bevatten: nooit zo in de logs of naar de app.
-const veilig = (t: unknown) => String(t || "").replace(/sk-[\w*.-]+/g, "[sleutel]").replace(/header value:[\s\S]*/i, "header value").slice(0, 200);
+const veilig = (t: unknown) => String(t || "").replace(/AQ\.[\w-]+|AIza[\w-]+/g, "[sleutel]").replace(/header value:[\s\S]*/i, "header value").slice(0, 200);
 const schoon = (n: string) => n.trim().toUpperCase().replace(/[^A-Z]+/g, "_");
-function openaiSleutel() {
+function googleSleutel() {
   const alle = Deno.env.toObject();
-  const naam = Object.keys(alle).find((n) => n === "OPENAI_API_KEY" && alle[n].trim())
-    || Object.keys(alle).find((n) => ["OPENAI_API_KEY", "OPENAI_KEY", "OPEN_AI_API_KEY", "CHATGPT_API_KEY"].includes(schoon(n)) && alle[n].trim());
+  const naam = Object.keys(alle).find((n) => n === "GEMINI_API_KEY" && alle[n].trim())
+    || Object.keys(alle).find((n) => ["GEMINI_API_KEY", "GOOGLE_API_KEY", "GEMINI_KEY"].includes(schoon(n)) && alle[n].trim());
   if (!naam) return "";
   const w = alle[naam].trim().replace(/^["']|["']$/g, "");
   return (w.match(SLEUTEL) || [])[0] || (/^[\x21-\x7e]+$/.test(w) ? w : "");
@@ -59,9 +58,9 @@ function openaiSleutel() {
 // geen onbekende namen, want misschien is de sleutel als naam ingevuld.
 {
   const namen = Object.keys(Deno.env.toObject());
-  console.log("sleutel gevonden:", !!openaiSleutel(),
-    "| lijkt erop:", namen.filter((n) => /^[A-Za-z_ ]{1,30}$/.test(n) && /open_?ai|chatgpt/i.test(n)).join(", ") || "niets",
-    "| sleutel als naam ingevuld:", namen.some((n) => /^sk[-_]/.test(n)));
+  console.log("sleutel gevonden:", !!googleSleutel(),
+    "| lijkt erop:", namen.filter((n) => /^[A-Za-z_ ]{1,30}$/.test(n) && /gemini|google/i.test(n)).join(", ") || "niets",
+    "| sleutel als naam ingevuld:", namen.some((n) => /^(AIza|AQ[._])/.test(n)));
 }
 
 const NR = /^[a-z0-9]{8,30}$/;
@@ -87,7 +86,7 @@ async function verwerk(req: Request) {
   async function beeld(pad: string, klein: boolean) {
     const r = await fetch(`${url}/storage/v1/object/${BUCKET}/${pad}${klein ? ".k" : ""}.jpg`, { headers: koppen });
     if (!r.ok) return null;
-    return { image_url: "data:image/jpeg;base64," + base64(new Uint8Array(await r.arrayBuffer())) };
+    return { type: "image", mime_type: "image/jpeg", data: base64(new Uint8Array(await r.arrayBuffer())) };
   }
 
   try {
@@ -95,7 +94,7 @@ async function verwerk(req: Request) {
       await new Promise((ok) => setTimeout(ok, 500));
       return antwoord({ fout: "Geen toegang." }, 401);
     }
-    const sleutel = openaiSleutel();
+    const sleutel = googleSleutel();
     let v: Record<string, unknown>;
     try { v = (await req.json()) || {}; } catch { return antwoord({ fout: "onleesbare aanvraag" }, 400); }
     const klaargelegd = (nr: unknown) => `${url}/storage/v1/object/${BUCKET}/aan-mij/${nr}.jpg`;
@@ -110,7 +109,7 @@ async function verwerk(req: Request) {
       await fetch(klaargelegd(v.klaar), { method: "DELETE", headers: koppen });
       return antwoord({});
     }
-    if (!sleutel) return antwoord({ fout: "De sleutel van OpenAI staat er nog niet goed in." }, 503);
+    if (!sleutel) return antwoord({ fout: "De sleutel van Google staat er nog niet goed in." }, 503);
     const mag = (p: unknown): p is string => typeof p === "string" && PAD.test(p);
     if (!mag(v.gezicht) || !mag(v.lijf)) return antwoord({ fout: "Kies eerst twee foto's van jezelf." }, 400);
     const stukken = (Array.isArray(v.stukken) ? v.stukken : []).slice(0, MAX_STUKKEN)
@@ -120,55 +119,41 @@ async function verwerk(req: Request) {
     const [gezicht, lijf, ...kleding] = await Promise.all([beeld(v.gezicht, false), beeld(v.lijf, false), ...stukken.map((s) => s.pad ? beeld(s.pad, true) : null)]);
     if (!gezicht || !lijf) return antwoord({ fout: "Je eigen foto kon ik niet openen. Kies hem opnieuw." }, 400);
 
-    // De beelden gaan los van de tekst mee: in de tekst staat welk nummer wat is.
-    const images = [gezicht, lijf];
-    const lijst = stukken.map((s, n) => kleding[n] ? `- Image ${images.push(kleding[n]!)}: ${s.wat}` : `- No photo: ${s.wat}`);
-    // Bij het proefbeeld werd haar gezicht gladder, haar figuur smaller en een
-    // glad gebreid jasje grof geweven. Vandaar de nadruk op die drie dingen.
-    const prompt = `Make one photorealistic full-length photo of the adult woman in images 1 and 2, wearing the outfit below. It should look like an unretouched photo.
-
-Image 1 is her face. Image 2 is the same woman head to toe: use it for her height, build and proportions, and ignore the clothes in it.
-
-Do not change who she is:
-- Face: same features, age, smile, eye colour, expression lines and natural skin texture with visible pores. Do not smooth, retouch, slim or make her younger.
-- Hair: same colour, length and parting.
-- Body: same width of shoulders, waist, hips, arms and legs as in image 2. Do not make her slimmer, taller or longer-legged.
-
-She wears exactly these items, worn the way they are meant to be and layered logically:
-${lijst.join("\n")}
-
-In an item photo only the garment counts, not the person, hanger or background. Copy each garment's fabric literally: a smooth fine knit stays smooth, never turned into tweed, boucle or a coarser weave. Keep exact colour, wash, print, buttons, pockets, length and fit. Add no other clothes, bags or jewellery.
-
-She stands relaxed, camera at chest height, whole body and shoes in frame with a little space around her. Plain light warm-grey background, soft daylight. No text or logos that are not on the garments.`;
-    const r = await fetch("https://api.openai.com/v1/images/edits", {
-      method: "POST", signal: AbortSignal.timeout(140_000),
-      headers: { Authorization: `Bearer ${sleutel}`, "Content-Type": "application/json" },
-      // store: false, zodat OpenAI het beeld niet bewaart om op door te gaan.
-      body: JSON.stringify({ model: MODEL, prompt, images, size: "1024x1536", quality: KWALITEIT, output_format: "jpeg", output_compression: 92, store: false }),
+    const tekst = (text: string) => ({ type: "text", text });
+    const input = [
+      tekst("Photo of the adult woman's face:"), gezicht,
+      tekst("The same woman, head to toe. Use this for her body shape and proportions only, ignore the clothes:"), lijf,
+      ...stukken.flatMap((s, n) => kleding[n] ? [tekst(`Item ${n + 1}: ${s.wat}`), kleding[n]] : [tekst(`Item ${n + 1} (no photo): ${s.wat}`)]),
+      tekst("Make one realistic full-length photo of this woman, standing, head to toe with her shoes in frame, plain light background, soft daylight. "
+        + "She wears exactly the items above, worn the way they are meant to be, layered logically. Only the garment in an item photo counts, not the person, hanger or background in it. "
+        + "Keep colours, prints, lengths, fit and details true to the photos. Add no other clothes, bags or jewellery. "
+        + "Her face must stay exactly hers: same features, expression lines, skin texture, hair colour and hair length. "
+        + "Do not beautify, slim, lengthen or make her younger. No text in the image."),
+    ];
+    const r = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
+      method: "POST", signal: AbortSignal.timeout(130_000),
+      headers: { "x-goog-api-key": sleutel, "Content-Type": "application/json" },
+      // store: false, zodat Google het gesprek met haar foto's niet bewaart om op door te gaan.
+      body: JSON.stringify({ model: MODEL, input, store: false, response_format: { type: "image", mime_type: "image/jpeg", aspect_ratio: "2:3", image_size: "2K" } }),
     });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) {
-      const m = veilig(d?.error?.message), code = String(d?.error?.code || d?.error?.type || "").slice(0, 60);
-      console.error("openai", r.status, code, m);
-      if (/verif/i.test(m)) return antwoord({ fout: "OpenAI wil eerst weten wie je bent. Rond dat af bij je instellingen van OpenAI." }, 502);
-      if (/quota|billing|credit/i.test(code + m)) return antwoord({ fout: "Je tegoed bij OpenAI is op, of betalen staat nog niet aan." }, 502);
-      if (r.status === 401 || /api.key/i.test(code)) return antwoord({ fout: "OpenAI herkent de sleutel niet. Kijk of hij goed geplakt is." }, 502);
-      if (/moderation|safety/i.test(code + m)) return antwoord({ fout: "OpenAI wilde dit beeld niet maken. Probeer het nog eens, of kies een andere foto van jezelf." }, 502);
-      if (r.status === 429) return antwoord({ fout: "OpenAI heeft het even te druk. Probeer het over een minuut nog eens." }, 502);
-      return antwoord({ fout: `OpenAI gaf een fout (${r.status}). ${m}` }, 502);
+      const m = veilig(d?.error?.message);
+      console.error("google", r.status, m);
+      if (/api key/i.test(m) || r.status === 401 || r.status === 403) return antwoord({ fout: "Google herkent de sleutel niet. Kijk of hij goed geplakt is." }, 502);
+      if (r.status === 402 || /credit|billing|prepa|spend/i.test(m)) return antwoord({ fout: "Je tegoed bij Google is op, of betalen staat nog niet aan." }, 502);
+      if (r.status === 429) return antwoord({ fout: "Google heeft het even te druk. Probeer het over een minuut nog eens." }, 502);
+      return antwoord({ fout: `Google gaf een fout (${r.status}). ${m}` }, 502);
     }
-    // Wat kostte het echt? Dollar per miljoen: tekst 5, beeld erin 8, beeld eruit 30.
-    const u = d.usage || {}, erin = u.input_tokens_details || {};
-    console.log("kosten in dollarcent:", (((erin.text_tokens || 0) * 5 + (erin.image_tokens || 0) * 8 + (u.output_tokens || 0) * 30) / 1e4).toFixed(1),
-      "| beelden erin:", images.length, erin.image_tokens, "| eruit:", u.output_tokens);
-    const uit = d.data?.[0]?.b64_json as string | undefined;
-    if (!uit) return antwoord({ fout: "OpenAI maakte er geen beeld van. Probeer het nog eens." }, 502);
+    const blokken = (d.steps || []).filter((s: { type?: string }) => s.type === "model_output").flatMap((s: { content?: unknown[] }) => s.content || []);
+    const uit = blokken.filter((b: { type?: string; data?: string }) => b.type === "image" && b.data).pop() as { data: string; mime_type?: string } | undefined;
+    if (!uit) return antwoord({ fout: "Google maakte er geen beeld van. Probeer het nog eens." }, 502);
     if (v.nr) {
-      const b = Uint8Array.from(atob(uit), (c) => c.charCodeAt(0));
+      const b = Uint8Array.from(atob(uit.data), (c) => c.charCodeAt(0));
       const w = await fetch(klaargelegd(v.nr), { method: "POST", headers: { ...koppen, "Content-Type": "image/jpeg" }, body: b }).catch(() => null);
       if (!w?.ok) console.error("klaarleggen lukte niet", w?.status);
     }
-    return antwoord({ beeld: "data:image/jpeg;base64," + uit });
+    return antwoord({ beeld: `data:${uit.mime_type || "image/jpeg"};base64,${uit.data}` });
   } catch (e) {
     console.error((e as Error).name, veilig((e as Error).message));
     return antwoord({ fout: (e as Error).name === "TimeoutError" ? "Het duurde te lang. Probeer het nog eens." : "Het beeld maken lukte niet." }, 502);

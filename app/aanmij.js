@@ -1,5 +1,5 @@
 // "Zie het aan mij": een beeld van jou in deze look, naast de losse stukken.
-// Het beeld maakt de Supabase-functie `aan-mij` (OpenAI, met jouw sleutel op de
+// Het beeld maakt de Supabase-functie `aan-mij` (Google, met jouw sleutel op de
 // server). Dat kost geld, dus alleen als jij tikt, en één keer per look: daarna
 // staat het in `staat.beelden` ({id: de stukken, url, datum}) en in de fotomap.
 // Je twee foto's staan in `staat.mij` ({gezicht, lijf}).
@@ -12,7 +12,7 @@ import { lees, bij } from './opslag.js';
 import { namen } from './outfitnaam.js';
 import { vanIds, toonBewaard } from './tabs/outfits.js';
 
-export const KOST = '± 15 cent';
+export const KOST = '± 7 cent';
 const NAMEN = { gezicht: 'Je gezicht', lijf: 'Van top tot teen' };
 const VOLGORDE = ['heel', 'boven', 'onder', 'laag', 'jas', 'schoen', 'tas', 'accessoire'];
 const bezig = new Set();
@@ -40,7 +40,7 @@ const kan = items => items.some(i => ['boven', 'heel', 'onder'].includes(i.rol))
 const wacht = id => bezig.has(id) || (lees().mijBezig || []).some(x => x.id === id);
 function blok(id) {
   const url = urlVan(id);
-  if (wacht(id)) return '<div class="mij wacht" role="status">Ik trek het je aan… dit duurt ongeveer een minuut.</div>';
+  if (wacht(id)) return '<div class="mij wacht" role="status">Ik trek het je aan… dit duurt ongeveer een halve minuut.</div>';
   if (url) return `<button class="mij beeld" data-mij="kijk" type="button" aria-label="Bekijk jezelf in deze look"><img src="${esc(foto(url, 900))}" alt="Jij in deze look"></button>`;
   return `<button class="mij chip" data-mij="maak" type="button">Zie het aan mij <span class="klein">${KOST}</span></button>`;
 }
@@ -176,7 +176,7 @@ function tekenLijst() {
 
 // Twee foto's van jou: één keer kiezen, daarna altijd dezelfde.
 function fotosKiezen(klaar) {
-  const b = blad('<h2>Twee foto\'s van jou</h2><p class="sub">Kies recente foto\'s waar je jezelf goed op vindt staan. Ze gaan met de foto\'s van je kleding naar OpenAI (van ChatGPT) om het beeld te maken.</p><div id="mij-fotos"></div>');
+  const b = blad('<h2>Twee foto\'s van jou</h2><p class="sub">Kies recente foto\'s waar je jezelf goed op vindt staan. Ze gaan met de foto\'s van je kleding naar Google om het beeld te maken.</p><div id="mij-fotos"></div>');
   const plek = $('#mij-fotos', b);
   const teken = (st = '') => {
     const mij = lees().mij || {};
