@@ -7,6 +7,7 @@ Taal in code, commentaar en UI: Nederlands, informeel (je/jij).
 - `index.html` + `app/` — de app. ES-modules, geen framework.
   - `app/kleur.js` — kleurfamilies en het herkennen van de kleurmanier (mono, ton-sur-ton, accent, analoog, split, colorblock).
   - `app/vorm.js` — silhouet, stofcontrast en kleurverhouding van een hele look. Rekent de verhouding uit rolvlakken, zodat een inspiratiebeeld en een outfit uit de kast door dezelfde regels gaan.
+  - `app/stijlen.js` — "In de stijl van …" (`#outfits/stijl/<id>`): een look zoals iemand die Jet volgt, uit Jets eigen kast. Het recept staat in `staat.influencers[].recept` (`{naam, kern, prompt, printMix, kenmerken, tips}`), dus een nieuwe influencer is gegevens en geen code. Met `ctx.stijl` laat de motor Jets eigen stijlregels los (`losgelaten()` in engine.js, Jets keuze); laagjes en warmte blijven. Zonder stijl geldt alles gewoon. `kiesInStijl()` in ai.js laat de stylist uit de looks van de motor kiezen; hoe hij keurt staat daar één keer, voor iedereen.
   - `app/broek-schoen.js` — welke schoen onder welke broek (stylingtheorie, met bronnen). Blokkeert nooit een outfit.
   - `app/engine.js` — de stylist die rekent: rapportregels, sferen, wensen, weer, voorstellen, de look van de dag (`dagLook`), wisselen en de tas. Geen AI. `laagVan()` zegt of een stuk basis, midden of buiten is (blazer en bodywarmer = buiten); nooit twee keer buiten. Voorstellen komen uit `app.draagbaar()`: je kast zonder wat "(onderweg)" in de naam heeft.
   - `app/leren.js` — de stylist die leert: redenen waarom een look net niet klopt (rekenen, geen AI), en inzichten per gelegenheid (`staat.inzichten`, alleen `status: 'ja'` telt mee in de score, nooit als verbod). `app/tabs/reageer.js` is het gesprek na "Net niet" en de bladzijde Zo snap ik jou. Wat Jet vertelde hoort in de staat, nooit in de code.
@@ -29,7 +30,7 @@ Taal in code, commentaar en UI: Nederlands, informeel (je/jij).
 ## Regels
 - Rangorde: stijlrapport > stylingtheorie > trends/tips (die altijd met label).
 - Rekenwerk in de engine, niet in de AI. AI alleen waar je moet kijken of formuleren.
-- Een outfit die een rapportregel breekt (wijd op wijd, twee prints, …) wordt nooit voorgesteld.
+- Een outfit die een rapportregel breekt (wijd op wijd, twee prints, …) wordt nooit voorgesteld. Enige uitzondering: Jet koos zelf voor de stijl van een influencer.
 
 ## Na elke wijziging
 - `python3 tools/versie.py` — nieuw versienummer en importmap in index.html, anders blijven telefoons oude code draaien.
@@ -59,6 +60,7 @@ Taal in code, commentaar en UI: Nederlands, informeel (je/jij).
 - `node tests/lauren-functie.test.mjs` — de echte functie `lauren`: wat Lauren mag bewaren, en dat Jets gegevens blijven staan.
 - `node tests/straal.test.cjs` — "Hier straal ik": foto's van jezelf als inspiratie, per gelegenheid, nooit in je kast.
 - `node tests/influencers.test.cjs` — Mijn influencers: toevoegen, screenshots erbij, notitie naar de stylist.
+- `node tests/stijl.test.mjs` en `node tests/stijl.test.cjs` — in de stijl van een influencer: de motor, de knop en de stylist die kiest.
 - `node tests/verkleed.test.cjs` — de verkleedkast: niet in je kast of voorstellen, wel in je feestlook, toevoegen en terugzetten.
 - `node tests/leren.test.mjs` en `node tests/leren.test.cjs` — net niet, nee, en Zo snap ik jou.
 - `node tests/kleur-proberen.test.cjs` — Stijl › Kleur: "Probeer" en een rijtje kleuren aantikken zoeken door je hele kast, met waarom het klopt.
