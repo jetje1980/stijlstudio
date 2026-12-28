@@ -8,6 +8,7 @@ import { syncStatus } from '../opslag.js';
 import { broekenBij, schoenenBij } from '../broek-schoen.js';
 import laurenPagina from './lauren.js';
 import verkleedPagina, { naarVerkleedkast, detail as verkleedDetail } from './verkleed.js';
+import { printMix, printsIn } from '../prints.js';
 import { kastFotoVak } from './fotos.js';
 import { dag, draag } from './dragen.js';
 import beslissenPagina, { teBeslissen, verplaats } from './beslissen.js';
@@ -102,6 +103,13 @@ function bsBijHtml(i, kast) {
     ${(r.buitenBereik || []).length ? `<p class="klein">Over je rokken en shorts (${r.buitenBereik.length}) zeggen deze regels niets: ze gaan over broekpijpen — waar de zoom ophoudt en hoeveel volume er langs je been zit.</p>` : ''}`;
 }
 
+// Liefst één print. Maar wat kan er rustig bij, uit je eigen kast?
+function printRaad(app, i) {
+  const met = printsIn(app.draagbaar()).filter(j => j.id !== i.id && (j.rol !== i.rol || j.rol === 'accessoire') && j.rol !== 'zwem' && printMix(i, j).rustig);
+  met.sort((a, b) => ['boven', 'onder', 'heel', 'laag', 'jas'].includes(b.rol) - ['boven', 'onder', 'heel', 'laag', 'jas'].includes(a.rol));
+  return 'Print: het rustigst als enige in je outfit.' + (met.length ? ` Print op print kan met ${met.slice(0, 3).map(j => j.naam).join(', of ')}.` : '');
+}
+
 export function detail(app, id, klaar) {
   const i = app.item(id);
   if (!i) return;
@@ -119,7 +127,7 @@ export function detail(app, id, klaar) {
     i.pasvorm === 'wijd' && i.rol === 'onder' && 'Wijd onderstuk: combineer met iets aansluitends of korts erboven.',
     i.taille === 'hoog' && 'Hoge taille: geeft je direct meer vorm.',
     i.taille === 'laag' && 'Lage taille: liever met een langer bovenstuk of een laag, niet met een crop.',
-    i.print && 'Print: dit is de enige in je outfit.',
+    i.print && printRaad(app, i),
   ].filter(Boolean);
 
   // een set (joggingpak, co-ord): twee stukken die bij elkaar horen

@@ -5,6 +5,7 @@ import { strijdig, paar } from './leren.js';
 import { info, herken, hoofdkleur, toonBotst, METHODEN, ZWAAR, pastBij, pastBijPalet } from './kleur.js';
 import { keur as keurBroekSchoen, isHogeLaars } from './broek-schoen.js';
 import { STOPBAAR, instopbaar } from './vorm.js';
+import { printMix, printsIn, printGrootte } from './prints.js';
 import { geheel, geheelKost } from './geheel.js';
 import { stofDuw, stofMix, hogeHals } from './stof.js';
 import { stijlPunten, heeftKern, wilRiem, wilPet, nooitInStijl } from './stijlen.js';
@@ -238,7 +239,7 @@ const dunneJas = j => !/wol|kunstbont|fleece|leer|mohair/.test(j.materiaal || ''
 const overIetsDiks = o => !!(o.slots.jas && o.slots.jas.overjas) && [o.slots.laag, o.slots.boven].some(i => i && laagVan(i) === 'midden' && i.warmte >= 3 && mouwen(i) !== 'geen');
 
 // ── RAPPORTREGELS ────────────────────────────────────────────────────────────
-export { instopbaar };
+export { instopbaar, printMix, printGrootte };
 
 // Kies je de stijl van iemand die je volgt, dan laat je je eigen stijlregels
 // los (Jets keuze, 27 dec 2026): prints mixen, wijd op wijd, hoge laarzen over
@@ -307,7 +308,6 @@ export function controleer(o, rapport, ctx = {}) {
       problemen.push({ regel: 'laagjes', tekst: `Pluizig onder pluizig (${laag.naam} onder ${jas.naam}) wordt te veel.` });
   }
 
-  // een zijstreep op een trainingsbroek is een detail, geen print
   if (!ctx.sport && armenTeKoud(o, ctx.weer))
     problemen.push({ regel: 'armen', tekst: mouwen(boven) === 'geen' ? 'Een mouwloos topje zonder laag met mouwen erover is te koud.' : 'Bij deze kou een trui of vest over je shirt.' });
 
@@ -317,13 +317,17 @@ export function controleer(o, rapport, ctx = {}) {
   if (!ctx.sport && (ctx.weer === 'koud' || ctx.weer === 'fris') && (onder || heel) && ((heel || {}).soort === 'jurk' || (onder && (onder.soort === 'rok' || onder.soort === 'short')) ) && (onder || heel).lengte !== 'maxi')
     tips.push('Met een dichte maillot eronder is hij af en warm genoeg.');
 
-  const prints = o.items.filter(i => i.print && !(i.print === 'streep' && /zijstreep|firebird|track/i.test(`${i.naam} ${i.beschrijving || ''}`)));
+  // Je rapport: liefst één print, en mix je, dan rustig en in één kleurfamilie.
+  // Zo'n rustige mix mag altijd; de gedurfde alleen als je het aanzet. Nooit drie.
+  const prints = printsIn(o.items);
   if (prints.length > 1) {
-    // Print op print, zoals stylisten het doen: alleen als je het aanzet, en
-    // alleen als het klopt. Je rapport zegt maximaal één print.
-    const mix = ctx.printMix && prints.length === 2 ? printMix(prints[0], prints[1]) : null;
-    if (mix && mix.ok) { o.printMix = true; tips.push(`Print op print (trend, buiten je rapport): ${mix.waarom}`); }
-    else problemen.push({ regel: 'prints', tekst: 'Meer dan één print (' + prints.map(i => i.print).join(' + ') + ').' + (mix ? ' ' + mix.waarom : '') });
+    const mix = prints.length === 2 ? printMix(prints[0], prints[1]) : null;
+    if (mix && mix.ok && (mix.rustig || ctx.printMix)) {
+      o.printMix = mix.rustig ? 'rustig' : 'gedurfd';
+      o.printWaarom = mix.waarom;
+      tips.push(`Print op print (${mix.rustig ? 'rustig, zoals in je rapport' : 'trend, gedurfder dan je rapport'}): ${mix.waarom}`);
+    }
+    else problemen.push({ regel: 'prints', tekst: 'Meer dan één print (' + prints.map(i => i.print).join(' + ') + ').' + (!mix ? ' Twee is het maximum.' : mix.ok ? ' Dit is een gedurfde mix: zet "Print op print" aan als je hem wilt.' : ' ' + mix.waarom) });
   }
 
   // Jouw regel: hoge laarzen bij een rok of jurk, niet bij een broek of jeans.
@@ -371,27 +375,6 @@ export function controleer(o, rapport, ctx = {}) {
   if (o.kleur.methode === 'colorblock') tips.push('Colorblocking mag; je rapport zoekt nu vooral balans.');
   if (ctx.stijl) return losgelaten(problemen, tips, ctx);
   return { ok: !problemen.some(p => !p.zacht), problemen, tips };
-}
-
-// ── PRINT OP PRINT ──────────────────────────────────────────────────────────
-// Hoe stylisten en influencers het doen: twee prints, nooit drie. Eén is een
-// "neutrale" print (streep, luipaard, camo) of ze delen een kleur. En ze
-// verschillen in grootte: een fijne streep met een grote luipaard, niet twee
-// grote naast elkaar. Twee keer dezelfde print is geen mix.
-const NEUTRALE_PRINT = new Set(['streep', 'luipaard', 'camouflage']);
-const STANDAARD_GROOT = { streep: 'klein', stip: 'klein', ruit: 'groot', luipaard: 'groot', camouflage: 'groot', bloem: 'groot', patchwork: 'groot' };
-const KLASSIEK = [['streep', 'luipaard'], ['streep', 'bloem'], ['luipaard', 'camouflage'], ['streep', 'stip'], ['streep', 'camouflage'], ['luipaard', 'stip']];
-export const printGrootte = i => i.printGroot || STANDAARD_GROOT[i.print] || 'groot';
-export function printMix(a, b) {
-  if (a.print === b.print) return { ok: false, waarom: 'Twee keer dezelfde print is geen mix.' };
-  const famA = new Set(a.kleur.map(k => info(k).fam)), deelt = b.kleur.some(k => famA.has(info(k).fam));
-  const neutraal = NEUTRALE_PRINT.has(a.print) || NEUTRALE_PRINT.has(b.print);
-  if (!deelt && !neutraal) return { ok: false, waarom: 'De prints delen geen kleur.' };
-  const ga = printGrootte(a), gb = printGrootte(b);
-  if (ga === gb && !(a.print === 'streep' || b.print === 'streep')) return { ok: false, waarom: 'Twee prints even groot vechten om aandacht.' };
-  const klassiek = KLASSIEK.some(([x, y]) => (a.print === x && b.print === y) || (a.print === y && b.print === x));
-  const groot = ga === 'groot' ? a : b;
-  return { ok: true, klassiek, waarom: `${a.print} met ${b.print}${klassiek ? ', een klassieker' : ''}${deelt ? ', ze delen een kleur' : ''}; ${groot.naam} is de baas, de rest effen.` };
 }
 
 // ── JOUW SMAAK ───────────────────────────────────────────────────────────────
@@ -610,7 +593,9 @@ export function score(o, ctx) {
     if (ctx.stijl.printMix && prints === 2) s += 2.5;
     if (prints > 3) s -= 5;   // vier prints is geen stijl meer maar ruis
   }
-  else if (ctx.printMix && o.printMix) s += 2.5;
+  // Zette je de knop aan, dan zoek je een mix: die hoort bovenaan te staan. Een
+  // print op je kleding telt dan meer dan alleen een tas of sjaaltje erbij.
+  else if (ctx.printMix && o.printMix) s += printsIn(kleding).length > 1 ? 7 : 4;
   // comfy ←→ sjiek
   if (ctx.sjiek != null) {
     // Te nette schoenen bij comfy (hakken op een strandwandeling) kosten

@@ -11,7 +11,8 @@ const klein = t => t.charAt(0).toLowerCase() + t.slice(1);
 export function afstylTip(app, outfit, ctx) {
   if (!outfit || outfit.items.some(i => i.verkleed || i.rol === 'zwem')) return '';
   if (!outfit.items.some(i => ['boven', 'onder', 'heel'].includes(i.rol))) return '';
-  const c = { ...ctx, stijl: null, printMix: false };
+  // koos je zelf een gedurfde mix van prints, dan geen derde print erbij
+  const c = { ...ctx, stijl: null, printMix: outfit.printMix === 'gedurfd' };
   let wissels = [];
   try { wissels = afstylen(app.draagbaar(outfit.items.map(i => i.id)), outfit, c, 3).wissels; } catch { wissels = []; }
   // Vond de motor niets wat de look echt beter maakt, dan toch een afmaker:

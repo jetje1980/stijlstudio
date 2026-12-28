@@ -3,6 +3,7 @@
 // duwtje: bij kou wol, alpaca, mohair en kasjmier, bij warm weer linnen,
 // viscose en lyocell. Nooit een verbod, en weet hij de stof niet, dan telt er
 // niets.
+import { printsIn, bijnaEffen } from './prints.js';
 const WOL = /wol|merino|alpaca|mohair|kasjmier|angora/, KOEL = /linnen|viscose|lyocell|tencel|modal|cupro|zijde|ramie/,
   SYNTH = /polyester|multiester|polyamide|acryl|nylon|synthetisch|polyurethaan/;
 const GRENS = 1.2;
@@ -119,7 +120,7 @@ export function stofMix(o) {
 
   // rond de drie stoffen van top tot teen; met een print erbij is er al
   // genoeg te zien
-  const lijf = kern.concat(schoen || []), soorten = new Set(lijf.map(i => i.textuur)).size, print = lijf.some(i => i.print && !(i.tint && i.tint.opvallend === 1));
+  const lijf = kern.concat(schoen || []), soorten = new Set(lijf.map(i => i.textuur)).size, print = printsIn(lijf).some(i => !bijnaEffen(i));
   if (soorten >= 3 && !print) punten += 0.3;
 
   let zin = '';

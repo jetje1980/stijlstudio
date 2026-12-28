@@ -140,6 +140,7 @@ export function samen(o, ctx = {}, mix = null) {
   const sport = n.filter(x => x <= 1.5).length, netjes = n.filter(x => x >= 3.5).length;
   regels.splice(1, 0, ['Stijl', mix ? `${mix.basis === 'stoer' ? 'stoer, met iets liefs' : 'lief, met iets stoers'}: ${mix.pop.naam}.`
     : sport && netjes ? 'sportief met iets nets.' : netjes >= n.length / 2 ? 'netjes, alles in dezelfde toon.' : sport >= n.length / 2 ? 'sportief en makkelijk.' : 'gewoon goed, niet te net en niet te sportief.']);
+  if (o.printWaarom) regels.splice(2, 0, ['Prints', o.printWaarom]);
   const kleuren = verhouding(l).delen.filter(d => d.deel >= 3).map(d => {
     const i = l.find(x => x.kleur[0] === d.kleur && x.tint) || l.find(x => x.kleur[1] === d.kleur && x.tint && x.tint.hex2);
     return { kleur: d.kleur, deel: d.deel, hex: i ? (i.kleur[0] === d.kleur ? i.tint.hex : i.tint.hex2) : hex(d.kleur) };

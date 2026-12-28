@@ -919,6 +919,7 @@ function maker(el, app) {
       <div class="schuif"><span>comfy</span><input type="range" min="0" max="1" step="0.25" value="${keuze.sjiek}" id="sjiek" aria-label="Van comfy naar sjiek"><span>sjiek</span></div>
       ${contrastSchuif(keuze.contrast)}
       <div class="chips"><button class="chip${keuze.printMix ? ' aan' : ''}" id="printmix" type="button">Print op print</button></div>
+      <p class="klein">Een rustige mix (streep, stip of ruit in één kleurfamilie) kan altijd al langskomen. Hiermee zoek je er bewust naar, en mag het gedurfder: dierenprint, bloem of camouflage erbij.</p>
       ${keuze.sfeer.map(k => `<p class="klein"><b>${esc(SFEREN[k].naam)}</b>: ${esc(SFEREN[k].uitleg)}</p>`).join('')}
 
       <label class="lab">Kleurmanier</label>
