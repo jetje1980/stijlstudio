@@ -28,6 +28,11 @@ ok(new Set(looks.map(o => o.kleur.methode)).size >= 3, 'meer dan één kleurmani
 ok(sl(dagLook(kast, ctx, dag(3))) === sl(looks[3]), 'zelfde dag, zelfde look (telefoon en laptop)');
 ok(looks.every(o => !o.centraal || o.items.some(i => i.id === o.centraal.id)), 'het centrale stuk zit erin');
 
+// 1b. elke look is als geheel af: één stuk wisselen (schoen, tas, jas) maakt hem niet veel beter
+const winst = stelVoor(kast, ctx, 3).map(o => Math.max(...['schoen', 'tas', 'jas'].flatMap(r => kast.filter(i => i.rol === r && i !== o.slots[r]).map(i => {
+  const n = maakOutfit({ ...o.slots, [r]: i }, ctx); return n.check.ok && n.kleur.methode === o.kleur.methode ? n.score - o.score : -9; }))));
+ok(winst[0] <= 0.1, 'geen los stuk maakt de beste look nog beter: ' + winst.map(x => x.toFixed(1)));
+
 // 2. "Andere" geeft echt iets anders, en wat je net droeg blijft hangen
 const eerder = [];
 for (let n = 0; n < 5; n++) eerder.push(dagLook(kast, ctx, dag(0), n, eerder));

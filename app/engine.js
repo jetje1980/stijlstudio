@@ -577,7 +577,7 @@ export function score(o, ctx) {
   if (ctx.sets) for (const i of kleding) if (ctx.sets.has(i.set) && !kleding.some(j => j !== i && j.set === i.set)) s -= 2;
   // Afwisseling: wat je net droeg even niet, en elke dag een ander duwtje.
   if (ctx.recent) for (const i of kleding) if (i.rol !== 'jas' && ctx.recent.has(i.id)) s -= 2;
-  if (ctx.dag != null) for (const i of o.items) s += (lot(i.id, ctx.dag) - 0.5) * (['schoen', 'tas'].includes(i.rol) ? 5 : 3);
+  if (ctx.dag != null) for (const i of o.items) s += (lot(i.id, ctx.dag) - 0.5) * (['schoen', 'tas'].includes(i.rol) ? 5 : 3) * (ctx.lotKracht ?? 1);
   if (ctx.vormen && ctx.vormen.includes(o.slots.heel ? 'heel' : o.slots.onder && o.slots.onder.soort)) s += 4;
   // werkpaarden uit Robins basisgarderobe
   const basis = basisIds(ctx.rapport);
@@ -789,7 +789,7 @@ const KANS = { ja: 1, bijna: 0.5, nee: 0 };
 // Een aanvulling mag de gekozen kleurmanier niet breken: een gekleurd vest
 // over een monochrome look maakt er iets anders van. `gebruikt` telt wat al
 // in eerdere voorstellen zit, zodat niet elke outfit dezelfde laarsjes krijgt.
-function kleedAan(basis, p, ctx, gebruikt = new Map()) {
+function kleedAan(basis, p, ctx, gebruikt = new Map(), starts = 0) {
   const ankerIn = rol => (ctx.anker || []).map(id => ctx.perId[id]).filter(i => i && slotVan(i) === rol);
   let o = maakOutfit(basis, ctx);
   const past = n => (!ctx.methode || n.kleur.methode === ctx.methode) && (!(ctx.palet || (ctx.inKleding && ctx.methode)) || kleurKans(n, ctx) === 1);
@@ -863,10 +863,26 @@ function kleedAan(basis, p, ctx, gebruikt = new Map()) {
     probeer('sieraad', p.sieraad.filter(i => !/clip/i.test(i.naam) && (i.textuur === 'metaal' || i.kleur.some(k => !info(k).neutraal && fams.has(info(k).fam)))), true);
   }
   // De laag werd gekozen vóór de jas. Is hij met de jas erover overbodig, dan weg.
-  if (o.slots.laag && o.slots.jas && !wilLaag && !ctx.laagjes && !armen && !ankerIn('laag').length) {
+  const laagMagWeg = !wilLaag && !ctx.laagjes && !armen;
+  if (o.slots.laag && o.slots.jas && laagMagWeg && !ankerIn('laag').length) {
     const { laag, ...zonder } = o.slots;
     const n = maakOutfit(zonder, ctx);
     if (n.check.ok && n.score > o.score && past(n)) o = n;
+  }
+  // Hierboven bepaalt de eerste keus (de schoen) de rest. Voor een look die je
+  // te zien krijgt kijkt hij daarom nog eens naar het geheel: elk stuk mag
+  // wisselen tot niets de look meer beter maakt, en dat met een paar jassen.
+  if (starts && o.check.ok) {
+    const fams = new Set(['boven', 'onder', 'heel', 'laag', 'jas'].map(r => o.slots[r]).filter(Boolean).map(i => info(hoofdkleur(i)).fam));
+    const wie = { schoen: p.schoen, laag: lagen, jas: p.jas, tas: p.tas, muts: hoofd.filter(i => !o.slots.muts || i.soort === o.slots.muts.soort), riem: p.riem,
+      sjaal: ctx.weer === 'mild' ? p.sjaal.filter(i => i.warmte < 2) : p.sjaal,
+      sieraad: p.sieraad.filter(i => !/clip/i.test(i.naam) && (i.textuur === 'metaal' || i.kleur.some(k => !info(k).neutraal && fams.has(info(k).fam)))) };
+    for (const r of Object.keys(wie)) if (ankerIn(r).length) wie[r] = [];
+    const punten = n => n.score + (ctx.stijl ? stijlPunten(n, ctx.stijl, ctx.weer) : 0) - n.items.reduce((t, i) => t + (gebruikt.get(i.id) || 0) * 1.2, 0);
+    // Het lot van de dag kiest mee, maar minder: anders slijpt hij naar toeval toe.
+    const rustig = ctx.dag == null ? ctx : { ...ctx, lotKracht: 0.7 };
+    o = slijp(maakOutfit(o.slots, rustig), { ctx: rustig, wie, leeg: ['riem', 'sjaal', ...(laagMagWeg ? ['laag'] : [])], punten, starts, mag: n => n.check.ok && past(n) });
+    if (rustig !== ctx) o = maakOutfit(o.slots, ctx);
   }
   if (ctx.laagjes && o.slots.laag && o.slots.boven && ['topje', 'top'].includes(o.slots.boven.soort))
     o = { ...o, check: { ...o.check, tips: o.check.tips.concat(`Dansen: wordt het warm, dan gaat ${o.slots.laag.naam.toLowerCase()} uit en dans je in je ${o.slots.boven.soort}.`) } };
@@ -880,10 +896,48 @@ function kleedAan(basis, p, ctx, gebruikt = new Map()) {
   return o;
 }
 
+// Een hele look bijslijpen: op elke plek proberen of een ander stuk (of niets)
+// het geheel beter maakt, en opnieuw, tot het niet beter wordt. `starts`: met
+// hoeveel jassen hij dat doet; de sterkste uitkomst wint.
+function slijp(begin, { ctx, wie, leeg, punten, mag, starts = 1 }) {
+  const wissel = (nu, rol, k) => {
+    const slots = { ...nu.slots, [rol]: k };
+    if (!k) delete slots[rol];
+    return maakOutfit(slots, ctx);
+  };
+  const uitwerken = (nu, blijf) => {
+    let w = punten(nu);
+    for (let ronde = 0; ronde < 4; ronde++) {
+      let beter = false;
+      for (const rol of Object.keys(wie)) {
+        const van = nu.slots[rol];
+        if (!van || rol === blijf) continue;
+        for (const k of [...wie[rol], ...(leeg.includes(rol) && wie[rol].length ? [null] : [])]) {
+          if (k === van || (k && nu.items.some(i => i.id === k.id))) continue;
+          const o = wissel(nu, rol, k);
+          if (!mag(o)) continue;
+          const n = punten(o);
+          if (n > w + 0.05) { nu = o; w = n; beter = true; }
+        }
+      }
+      if (!beter) break;
+    }
+    return nu;
+  };
+  let beste = uitwerken(begin, null);
+  if (starts > 1 && begin.slots.jas) {
+    const jassen = wie.jas.filter(j => j !== beste.slots.jas && j !== begin.slots.jas).map(j => wissel(begin, 'jas', j)).filter(mag).sort((a, b) => punten(b) - punten(a)).slice(0, starts - 1);
+    for (const j of jassen) { const o = uitwerken(j, 'jas'); if (punten(o) > punten(beste)) beste = o; }
+  }
+  return beste;
+}
+
 export function slotVan(i) {
   if (i.rol === 'accessoire') return i.soort === 'riem' ? 'riem' : ['muts', 'pet'].includes(i.soort) ? 'muts' : i.soort === 'sieraad' ? 'sieraad' : 'sjaal';
   return i.rol;
 }
+
+const skeletVan = o => o.slots.heel ? { heel: o.slots.heel } : { boven: o.slots.boven, onder: o.slots.onder };
 
 // Drie (of meer) voorstellen. Zonder gekozen manier zo verschillend mogelijk:
 // elk voorstel een andere kleurmanier, zodat je ziet wat er kan.
@@ -930,13 +984,21 @@ export function stelVoor(kast, ctx, aantal = 3) {
     if (vol.check.ok && vol.kleur.methode === o.kleur.methode && voldoet(vol, ctx)) kandidaten.push(vol);
   }
   kandidaten.sort((a, b) => b.score - a.score);
+  // Vraag je er een paar, dan werkt hij de kansrijkste eerst helemaal uit en
+  // vergelijkt dan pas: na het aankleden kan de volgorde anders zijn.
+  const starts = aantal <= 8 ? 4 : 1;
+  if (aantal <= 8) {
+    const top = kiesDivers(kandidaten, Math.max(6, aantal), !ctx.methode, ctx.seed || 0);
+    for (const o of top) kandidaten[kandidaten.indexOf(o)] = kleedAan(skeletVan(o), p, vrij ? ctx : { ...ctx, methode: o.kleur.methode }, undefined, 1);
+    for (let i = kandidaten.length; i--;) if (!kandidaten[i].check.ok || !voldoet(kandidaten[i], ctx)) kandidaten.splice(i, 1);
+    kandidaten.sort((a, b) => b.score - a.score);
+  }
   const gekozen = kiesDivers(kandidaten, aantal, !ctx.methode, ctx.seed || 0);
   // Opnieuw aankleden met wat al gebruikt is, voor variatie in schoenen en tassen.
   const gebruikt = new Map();
   return gekozen.map(o => {
-    const skelet = o.slots.heel ? { heel: o.slots.heel } : { boven: o.slots.boven, onder: o.slots.onder };
     // wel in dezelfde kleurmanier, anders wordt de variatie er weer uit gekleed
-    const n = kleedAan(skelet, p, vrij ? ctx : { ...ctx, methode: o.kleur.methode }, gebruikt);
+    const n = kleedAan(skeletVan(o), p, vrij ? ctx : { ...ctx, methode: o.kleur.methode }, gebruikt, starts);
     const uit = n.check.ok && (vrij || n.kleur.methode === o.kleur.methode) && voldoet(n, ctx) ? n : o;
     for (const i of uit.items) if (!['boven', 'onder', 'heel'].includes(i.rol)) gebruikt.set(i.id, (gebruikt.get(i.id) || 0) + 1);
     return uit;
@@ -1186,7 +1248,7 @@ export function rondom(kast, ctx, aantal = 3) {
   p.muts = p.muts.filter(i => i.soort === 'pet' ? wilPet(ctx.stijl) : ['koud', 'fris'].includes(ctx.weer));
   // de stijl telt hier dubbel: jouw smaak kiest mee, maar je vroeg om die van een ander
   const punten = o => o.score + stijlPunten(o, ctx.stijl, ctx.weer) - behang(o);
-  const slijp = (begin, blijf) => {
+  const bij = (begin, blijf) => {
     let nu = begin, w = punten(nu);
     for (let ronde = 0; ronde < 4; ronde++) {
       let beter = false;
@@ -1225,7 +1287,7 @@ export function rondom(kast, ctx, aantal = 3) {
     }
   }
   // De kansrijkste helemaal uitwerken; de rest haalt het verschil niet meer in.
-  const alle = ruw.sort((x, y) => punten(y[0]) - punten(x[0])).slice(0, 24).map(([o, rol]) => slijp(o, rol));
+  const alle = ruw.sort((x, y) => punten(y[0]) - punten(x[0])).slice(0, 24).map(([o, rol]) => bij(o, rol));
   alle.sort((x, y) => punten(y) - punten(x));
   // Anders is pas anders met een andere jas én, als je broek niet vaststaat, een andere broek.
   const uit = [], kern = o => ['boven', 'onder', 'heel'].map(s => o.slots[s]).filter(i => i && !vast.has(i.id));
@@ -1262,7 +1324,10 @@ const FORMULE = n => ({
   tas: 1,
 });
 
-function alleOutfits(koffer, ctx) {
+// `starts`: ook bijslijpen (`slijp()`), voor de outfits die je te zien krijgt.
+// Bij het kiezen van een koffer niet: die vergelijkt zelf al hele koffers, en
+// bijslijpen zou stukken uit je tas laten vallen die je er net in deed.
+function alleOutfits(koffer, ctx, starts = 0) {
   const p = pools(koffer, { ...ctx, weer: ctx.weer });
   const uit = [];
   const skeletten = [];
@@ -1270,7 +1335,7 @@ function alleOutfits(koffer, ctx) {
   for (const h of p.heel) skeletten.push({ heel: h });
   for (const sk of skeletten) {
     if (!herstelbaar(maakOutfit(sk, ctx))) continue;
-    const o = kleedAan(sk, p, { ...ctx, perId: ctx.perId || {} });
+    const o = kleedAan(sk, p, { ...ctx, perId: ctx.perId || {} }, undefined, starts);
     if (o.check.ok) uit.push(o);
   }
   return uit.sort((a, b) => b.score - a.score);
@@ -1402,8 +1467,8 @@ function momentCtx(m, n, ctx, sferen) {
 }
 
 // Alle outfits voor één moment uit deze stukken, de best passende eerst.
-function voorMoment(koffer, m, mctx, act) {
-  let os = alleOutfits(koffer, mctx);
+function voorMoment(koffer, m, mctx, act, starts = 0) {
+  let os = alleOutfits(koffer, mctx, starts);
   // wat de activiteit vraagt (platte schoenen en een broek bij een wandeling,
   // geen satijn op het strand), als dat met deze koffer kan
   const vermijd = (act && act.vermijd) || [];
@@ -1552,10 +1617,10 @@ export function uitSelectie(kast, opties) {
     const eerder = mctx.sport ? sportErbij.concat(erbij) : erbij;
     // ook als er wel outfits zijn: zonder schoenen of jas (bij fris) ga je niet
     const nieuw = aanvullen(selectie.concat(eerder), kast, m, mctx, act);
-    let os = voorMoment(selectie.concat(eerder), m, mctx, act);
+    let os = voorMoment(selectie.concat(eerder), m, mctx, act, 3);
     if (nieuw.length) {
       if (mctx.sport) sportErbij = sportErbij.concat(nieuw); else erbij = erbij.concat(nieuw);
-      os = voorMoment(selectie.concat(eerder, nieuw), m, mctx, act);
+      os = voorMoment(selectie.concat(eerder, nieuw), m, mctx, act, 3);
     }
     // Elke outfit krijgt dezelfde 'beste' jas en schoenen; laat ook zien hoe
     // het met je andere jas of schoenen staat.
@@ -1677,7 +1742,7 @@ export function extraOutfits(mee, over, opties, bestaand = [], max = 8) {
   const { mctx, act } = momentCtx(m, 0, ctx, []);
   const al = new Set(bestaand.map(sleutel));
   const metOver = o => !over.length || o.items.some(i => over.includes(i));
-  const os = voorMoment(mee.concat(over), m, mctx, act).filter(o => !al.has(sleutel(o)) && metOver(o));
+  const os = voorMoment(mee.concat(over), m, mctx, act, 3).filter(o => !al.has(sleutel(o)) && metOver(o));
   return { weer, outfits: divers(os, max) };
 }
 
@@ -1691,7 +1756,7 @@ export function uitJeTas(items, moment, opties, max = 8) {
   if (opties.sjiek != null) mctx.sjiek = opties.sjiek;
   // "met dit stuk erin"
   if (opties.anker) { mctx.anker = [opties.anker]; mctx.perId = Object.fromEntries(items.map(i => [i.id, i])); }
-  let os = voorMoment(items, m, mctx, act);
+  let os = voorMoment(items, m, mctx, act, 3);
   if (opties.anker) os = os.filter(o => o.items.some(i => i.id === opties.anker));
   const wil = os.filter(o => (opties.wensen || []).every(w => !WENSEN[w] || WENSEN[w].test(o)) && (!opties.methode || o.kleur.methode === opties.methode));
   if (wil.length) os = wil;
