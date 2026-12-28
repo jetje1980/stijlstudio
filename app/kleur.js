@@ -67,6 +67,34 @@ export const hoofdkleur = i => {
   return i.textuur === 'denim' && info(k).fam === 'blauw' ? 'denimblauw' : k;
 };
 
+// Wat de tags van een stuk zelf zeggen gaat voor op de kleurnaam. `i.tint` is
+// {hex, hex2, toon: warm|koel|neutraal, diepte: licht|midden|donker,
+// kracht: gedempt|zacht|helder, glans, opvallend, zeker}, gekeken vanaf de foto.
+// Ontbreekt hij, dan geldt de naam; weet ook die het niet (taupe, grijs), dan
+// zeggen we niets.
+const WARM_NAAM = new Set(['beige', 'zand', 'camel', 'cognac', 'goud', 'mosterd', 'roest', 'terra cotta', 'perzik', 'oranje', 'oranje-rood']);
+export const ondertoon = i => i.tint && ['warm', 'koel', 'neutraal'].includes(i.tint.toon) ? i.tint.toon : WARM_NAAM.has(hoofdkleur(i)) ? 'warm' : null;
+export function kleurVan(i) {
+  const k = info(hoofdkleur(i));
+  if (!i.tint || !/^#[0-9a-f]{6}$/i.test(i.tint.hex || '')) return k;
+  const { s, l } = hsl(i.tint.hex);
+  return { ...k, licht: l, verzadigd: s };
+}
+
+// Warm en koel naast elkaar binnen één kleurfamilie lijkt een vergissing: een
+// koel paarsbruin vest op een warme zandbroek. Heel donker en bijna wit doen
+// niet mee, daar zie je de ondertoon niet; en marine met camel is juist mooi,
+// dus over twee verschillende families gaat dit niet. Geeft het paar terug.
+const TOONT = k => k.licht >= 0.3 && k.licht < 0.9;
+export function toonBotst(kleding, fams = null) {
+  const l = kleding.map(i => ({ i, k: kleurVan(i), o: ondertoon(i) })).filter(x => TOONT(x.k) && (x.o === 'warm' || x.o === 'koel'));
+  for (const a of l) for (const b of l) if (a.o === 'koel' && b.o === 'warm' && (fams ? fams(a.k.fam, b.k.fam) : a.k.fam === b.k.fam)) return [a.i, b.i];
+  return null;
+}
+// Wie "één kleur" of "ton-sur-ton" heet, moet dat ook in ondertoon zijn. Ook
+// grijs telt dan mee als het geen zacht lichtgrijs is.
+const eenToon = kleding => !toonBotst(kleding, () => true);
+
 // Twee families liggen naast elkaar op de cirkel (binnen 60 graden).
 export function buren(a, b) {
   if (!(a in CIRKEL) || !(b in CIRKEL)) return false;
@@ -98,7 +126,7 @@ export const METHODEN = {
 // Welke kleurmanier is dit? `kleding` = boven/onder/heel/laag/jas,
 // `extra` = schoenen, tas, accessoires (tellen mee voor het accent).
 export function herken(kleding, extra = []) {
-  const hoofd = kleding.map(i => info(hoofdkleur(i)));
+  const hoofd = kleding.map(kleurVan), klopt = eenToon(kleding);
   const alles = hoofd.concat(extra.map(i => info(hoofdkleur(i))));
   const fams = new Set(hoofd.map(k => k.fam));
   const accentFams = [...new Set(alles.filter(k => !k.neutraal && k.fam !== 'multi').map(k => k.fam))];
@@ -107,14 +135,14 @@ export function herken(kleding, extra = []) {
 
   const r = (methode, extraInfo = {}) => ({ methode, ...METHODEN[methode], ...extraInfo });
 
-  if (fams.size === 1 && hoofd.length >= 2) {
+  if (klopt && fams.size === 1 && hoofd.length >= 2) {
     const fam = hoofd[0].fam;
     if (lichtheden.size >= 2 || fam === 'zwart' || fam === 'wit') return r('mono', { familie: fam, accent: accentFams.filter(f => f !== fam) });
   }
   const zonderSteun = [...fams].filter(f => !ZACHT_STEUN.has(f));
   // Ton-sur-ton: één kleurfamilie (eventueel met een buurtint) die de outfit
   // draagt, met hooguit zacht wit of grijs als steun.
-  if (zonderSteun.length === 1 && fams.size <= 3) {
+  if (klopt && zonderSteun.length === 1 && fams.size <= 3) {
     const f = zonderSteun[0];
     const draagt = hoofd.filter(k => k.fam === f).length;
     if (draagt >= 2 && (kledingAccent.length === 0 ? GEKLEURD_NEUTRAAL.has(f) : kledingAccent.every(a => a === f)))
@@ -125,7 +153,7 @@ export function herken(kleding, extra = []) {
     if (draagt >= 3 || kledingAccent.length === 2) {
       // twee buurfamilies in verschillende lichtheden: ton-sur-ton als het
       // gedempt blijft, analoog als het allebei echte kleuren zijn
-      return kledingAccent.length === 2 ? r('analoog', { families: zonderSteun }) : r('tonsurton', { familie: zonderSteun.join('+') });
+      return kledingAccent.length === 2 ? r('analoog', { families: zonderSteun }) : klopt ? r('tonsurton', { familie: zonderSteun.join('+') }) : r('accent', { accent: accentFams });
     }
   }
   if (accentFams.length === 0) return r('neutraal');
@@ -164,7 +192,8 @@ const dichtbij = (a, b) => {
 const LICHT = 0.68;
 
 export function pastBij(methode, kleding, extra = []) {
-  const kern = kleding.map(i => ({ ...info(hoofdkleur(i)), rol: i.rol })).filter(k => !(k.rol === 'jas' && k.neutraal));
+  if (methode === 'tonsurton' && !eenToon(kleding)) return 'nee';
+  const kern = kleding.map(i => ({ ...kleurVan(i), rol: i.rol })).filter(k => !(k.rol === 'jas' && k.neutraal));
   const los = extra.map(i => info(hoofdkleur(i)));
   const accenten = [...new Set(kern.concat(los).filter(k => !k.neutraal).map(k => k.fam))];
   if (!kern.length || accenten.includes('multi')) return 'nee';
@@ -210,6 +239,7 @@ export const lijktOp = (a, b) => {
 export function pastBijPalet(palet, kleding, extra = []) {
   const kern = kleding.filter(i => !(i.rol === 'jas' && info(hoofdkleur(i)).neutraal)).map(hoofdkleur);
   const los = extra.map(hoofdkleur);
+  if (palet.length === 1 && !eenToon(kleding)) return 'nee';
   const erbij = k => palet.some(p => lijktOp(p, k));
   if (!kern.every(erbij) || los.some(k => !info(k).neutraal && !erbij(k))) return 'nee';
   const inKern = palet.filter(p => kern.some(k => lijktOp(p, k))).length;

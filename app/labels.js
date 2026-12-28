@@ -20,7 +20,7 @@ export const zonderOnderweg = naam => String(naam || '').replace(/\s*\(onderweg\
 // sweater op een wijde broek langs "nooit wijd op wijd".
 export const netjes = i => i.pasvorm === 'ruim' ? { ...i, pasvorm: 'wijd' } : i;
 export const TEXTUREN = ['glad', 'glans', 'fijn gebreid', 'grof gebreid', 'pluizig', 'denim', 'linnen', 'leer', 'suède', 'kant', 'structuur', 'metaal'];
-export const PRINTS = ['', 'streep', 'stip', 'ruit', 'luipaard', 'bloem', 'camouflage', 'patchwork'];
+export const PRINTS = ['', 'streep', 'stip', 'ruit', 'luipaard', 'bloem', 'camouflage', 'patchwork', 'patroon', 'dieren'];
 export const LAGEN = [['basis', 'op je huid'], ['midden', 'eroverheen, onder je jas'], ['buiten', 'als jas']];
 const HEEFT_LAAG = ['boven', 'laag', 'jas'];
 export const PASVORMEN = ['aansluitend', 'recht', 'wijd', 'kort'];
@@ -42,6 +42,9 @@ export function formulier(item, kleuren) {
     <label class="lab">Wat is het</label>${select('soort', (item.soort && !SOORT_ROL[item.soort] ? [item.soort] : []).concat(Object.keys(SOORT_ROL)), item.soort)}<input type="hidden" name="rolWas" value="${esc(item.rol || '')}">
     <label class="lab">Kleur ${stip(item.kleur?.[0] || 'multi', 12)}</label>
     <div class="rij">${select('kleur1', kl, item.kleur?.[0])}${select('kleur2', [''].concat(kl), item.kleur?.[1] || '')}</div>
+    <label class="lab">Ondertoon</label>${knoppen('toon', [['warm', 'warm (geel, olijf)'], ['neutraal', 'neutraal'], ['koel', 'koel (roze, blauw)']], item.tint?.toon)}
+    <label class="lab">Hoe fel</label>${knoppen('kracht', [['gedempt', 'gedempt'], ['zacht', 'zacht'], ['helder', 'helder']], item.tint?.kracht)}
+    <input type="hidden" name="tintWas" value="${esc(JSON.stringify(item.tint || null))}"><input type="hidden" name="kleurWas" value="${esc(item.kleur?.[0] || '')}">
     <label class="lab">Print</label>${select('print', PRINTS, item.print || '')}
     <label class="lab">Grootte van de print</label>${knoppen('printGroot', [['klein', 'klein / fijn'], ['groot', 'groot']], item.printGroot)}
     <label class="lab">Textuur</label>${select('textuur', TEXTUREN, item.textuur)}
@@ -105,6 +108,12 @@ export function leesFormulier(root) {
     pasvorm: knop('pasvorm') || 'recht', warmte: +knop('warmte') || 2,
     formeel: +knop('formeel') || 3, comfort: +knop('comfort') || 3, seizoen: knop('seizoen') || 'altijd',
   };
+  // Koos je zelf een andere kleurnaam, dan klopt wat van de foto gelezen is niet
+  // meer; alleen wat je hier zelf ook veranderde blijft dan staan.
+  const was = JSON.parse(v('tintWas') || 'null') || {}, zelfde = v('kleurWas') === uit.kleur[0];
+  const tint = zelfde ? { ...was } : {};
+  for (const n of ['toon', 'kracht']) if (knop(n) && (zelfde || knop(n) !== was[n])) tint[n] = knop(n);
+  if (Object.keys(tint).length || Object.keys(was).length) uit.tint = Object.keys(tint).length ? tint : null;
   if (uit.print && knop('printGroot')) uit.printGroot = knop('printGroot');
   // een sandaal met hak blijft een open schoen; die vlag niet wissen
   if (soort === 'sandalen') uit.open = true;

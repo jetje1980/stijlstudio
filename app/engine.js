@@ -2,7 +2,7 @@
 // sfeer, wensen en weer. Alles wat hier gebeurt is na te rekenen, dus elke
 // outfit komt echt uit de kast en houdt zich aan wat je koos.
 import { strijdig, paar } from './leren.js';
-import { info, herken, hoofdkleur, METHODEN, ZWAAR, pastBij, pastBijPalet } from './kleur.js';
+import { info, herken, hoofdkleur, toonBotst, METHODEN, ZWAAR, pastBij, pastBijPalet } from './kleur.js';
 import { keur as keurBroekSchoen, isHogeLaars } from './broek-schoen.js';
 import { stijlPunten, heeftKern, wilRiem, wilPet, nooitInStijl } from './stijlen.js';
 
@@ -49,6 +49,19 @@ function sfeerPunten(o, sf) {
     if (i.snit) t += ((sf.snit || {})[i.snit] || 0) * 0.6;
   }
   return t + (sf.methode[o.kleur.methode] || 0);
+}
+
+// Hoeveel stukken dragen deze sfeer echt? Kleding en schoenen, zonder het stuk
+// dat jij vastzette. Een sfeer is een voorkeur, geen eis, dus zonder deze
+// telling heet een joggingbroek met UGG's ook "vrouwelijk". Nul als er iets
+// botst (hakken bij cosy) of als niets de sfeer duidelijk zet.
+export function sfeerDragers(o, sfeer, vast = []) {
+  const sf = SFEREN[sfeer];
+  const punt = i => sfeer === 'vrouwelijk' && /ugg|sneeuw|biker/i.test(i.naam) ? 0
+    : (sf.soort[i.soort] || 0) + ((sf.textuur || {})[i.textuur] || 0) + (i.print ? (sf.print || {})[i.print] || 0 : 0) + (i.snit ? (sf.snit || {})[i.snit] || 0 : 0);
+  const p = o.items.filter(i => [...ROLLEN_KLEDING, 'schoen'].includes(i.rol)).map(i => [punt(i), vast.includes(i.id)]);
+  if (p.some(([n, v]) => n <= -2 && !v) || !p.some(([n]) => n >= 2)) return 0;
+  return p.filter(([n, v]) => n >= 1 && !v).length;
 }
 
 export const sfeerLijst = s => (Array.isArray(s) ? s : s ? [s] : []);
@@ -331,6 +344,15 @@ export function controleer(o, rapport, ctx = {}) {
   if (helder.length && zwaar.length && o.kleur.methode !== 'mono')
     problemen.push({ regel: 'statement', zacht: true, tekst: `${zwaar[0].kleur[0]} naast ${helder[0].kleur[0]}: twee kleuren die allebei de aandacht pakken.` });
 
+  // Koel en warm van dezelfde kleur: bijna gelijk, en dan oogt het als een
+  // vergissing. Zwaar zacht, want met iets donkers ertussen kan het soms wel.
+  const toon = !isSet && toonBotst(kleding);
+  if (toon) problemen.push({ regel: 'ondertoon', zacht: true, weeg: toon.some(i => i.tint && i.tint.zeker === false) ? 2 : 5, tekst: `${toon[0].naam} is koel, ${toon[1].naam} warm: net niet dezelfde tint.` });
+  // Een felle kleur maakt een gedempte ernaast flets.
+  const echt = kleding.filter(i => !info(hoofdkleur(i)).neutraal);
+  const fel = echt.find(i => i.tint && i.tint.kracht === 'helder'), mat = echt.find(i => i.tint && i.tint.kracht === 'gedempt');
+  if (fel && mat) problemen.push({ regel: 'kracht', zacht: true, weeg: 1.5, tekst: `${fel.naam} is helder, ${mat.naam} gedempt: de ene maakt de andere flets.` });
+
   const gezicht = boven || heel;
   if (gezicht && /grijs|antraciet|champagne/.test(gezicht.kleur[0] || '') && !/gebreid|pluizig/.test(gezicht.textuur))
     tips.push('Grijs vlak bij je gezicht maakt je fletser; een sjaaltje in roze of lichtblauw helpt.');
@@ -547,7 +569,7 @@ export function score(o, ctx) {
   // sfeer: één of meer. Meerdere worden gemengd (het gemiddelde van de
   // recepten), zodat cosy + streetstyle iets geeft dat van allebei heeft.
   const sferen = sfeerLijst(ctx.sfeer).map(k => SFEREN[k]).filter(Boolean);
-  for (const sf of sferen) s += sfeerPunten(o, sf) / sferen.length;
+  for (const sf of sferen) s += sfeerPunten(o, sf) / sferen.length * (ctx.sfeerKracht || 1);
   // een set die je zelf maakte (joggingpak, co-ord) hoort bij elkaar
   if (o.slots.boven && o.slots.onder && o.slots.boven.set && o.slots.boven.set === o.slots.onder.set) s += 4;
   // de blazer bij zijn pantalon ook

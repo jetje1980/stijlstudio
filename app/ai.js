@@ -109,6 +109,7 @@ export async function labelsVoorFoto(fotoUrl, naam) {
 `Beschrijf dit kledingstuk${naam ? ` ("${naam}")` : ''} als JSON, niets anders:
 {"naam":"korte naam","soort":"t-shirt|top|topje|longsleeve|blouse|trui|vest|gilet|blazer|teddy|jas|trenchcoat|jeans|broek|pantalon|rok|short|legging|jurk|co-ord|sneakers|loafers|hakken|laarzen|sandalen|tas|riem|sjaal|pet|muts|sieraad",
  "kleur":["hoofdkleur","eventueel tweede"],"print":null|"streep"|"stip"|"ruit"|"luipaard"|"bloem"|"camouflage","printGroot":null|"klein"|"groot",
+ "tint":{"hex":"#rrggbb, de echte hoofdkleur van de stof","hex2":null|"#rrggbb","toon":"warm"|"koel"|"neutraal","diepte":"licht"|"midden"|"donker","kracht":"gedempt"|"zacht"|"helder","glans":"mat"|"licht"|"glans","opvallend":1|2|3,"zeker":true|false},
  "textuur":"glad|glans|fijn gebreid|grof gebreid|pluizig|denim|linnen|leer|suède|kant|structuur",
  "materiaal":"katoen|wol|denim|linnen|satijn|leer|suède|mohair|synthetisch|viscose|onbekend",
  "pasvorm":"aansluitend|recht|wijd|kort","warmte":1|2|3,
@@ -118,6 +119,7 @@ export async function labelsVoorFoto(fotoUrl, naam) {
 Laagje alleen voor bovenkleding: basis draag je op je huid (shirt, blouse), midden eroverheen maar onder een jas (trui, vest, gebreid gilet), buiten draag je als jas (jas, jack, blazer, bodywarmer, overshirt van dikke stof). Kijk daarvoor naar stof, sluiting, kraag en voering, niet alleen naar de naam. Mouw alleen voor bovenstukken: "geen" als de schouders of armen bloot zijn.
 Snit, taille en lengte alleen voor broeken, shorts en rokken; anders null.
 Kleuren uit: zwart, antraciet, lichtgrijs, wit, ecru, beige, zand, taupe, camel, bruin, chocolade, cognac, donkerblauw, marine, denimblauw, lichtblauw, ijsblauw, kobaltblauw, turquoise, groen, olijf/khaki, salie, mintgroen, geel, botergeel, mosterd, oranje, koraal, rood, oranje-rood, bordeaux, roze, felroze, oudroze, paars, lila/paars, goud, zilver.
+Kies de kleurnaam op wat je ziet, niet op de naam van het stuk. Toon: neigt de kleur naar geel, oranje of olijf, dan warm; naar blauw, paars of roze, dan koel; echt zwart, wit, grijs of ertussenin is neutraal. Opvallend: 1 rustig, 2 heeft iets, 3 hoofdrol. Zeker is false als het licht op de foto de kleur verandert.
 Materiaal alleen als het te zien is, anders "onbekend".` });
   return jsonUit(t);
 }
