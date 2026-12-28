@@ -690,6 +690,13 @@ export function toonBewaard(app, id, klaar) {
 }
 
 export const SLOT_NAAM = { boven: 'boven', onder: 'onder', heel: 'jurk/set', laag: 'laag', jas: 'jas', schoen: 'schoenen', tas: 'tas', riem: 'riem', sjaal: 'accessoire', muts: 'muts of pet', sieraad: 'sieraad' };
+// De notitie bij een bewaarde look: hoe je het draagt, en op een eigen regel
+// "Afstylen: …" (jas, muts, sieraden, tas). Altijd te zien, ook naast het waarom.
+function notitieRegels(notitie) {
+  return String(notitie || '').split('\n').map(t => t.trim()).filter(Boolean)
+    .map(t => /^Afstylen:/i.test(t) ? `<b>Afstylen:</b> ${esc(t.replace(/^Afstylen:\s*/i, ''))}` : esc(t));
+}
+
 export function outfitHtml(o, { notitie, waarom, tip, stijl, zo, nieuw = [] } = {}) {
   const volgorde = ['boven', 'onder', 'heel', 'laag', 'jas', 'schoen', 'tas', 'muts', 'riem', 'sjaal', 'sieraad'];
   const stukken = volgorde.filter(s => o.slots[s]).map(s => [s, o.slots[s]]).concat((o.slots.extra || []).map(i => ['extra', i]));
@@ -701,7 +708,7 @@ export function outfitHtml(o, { notitie, waarom, tip, stijl, zo, nieuw = [] } = 
       ${i.foto ? `<img src="${esc(foto(i.foto, 300))}" alt="" loading="lazy">` : `<span class="leeg" style="display:grid;place-items:center">${stip(i.kleur[0], 30)}</span>`}
       <span>${esc(i.naam)}</span>${nieuw.includes(i.id) ? '<b class="nieuw">nieuw</b>' : ''}${s !== 'extra' ? '<i>↻</i>' : ''}</button>`).join('')}</div>`, stijl, zo)}
     ${waarom ? `<p class="waarom">${esc(waarom)}</p>` : ''}
-    ${(o.check.tips.length || tip || notitie) ? `<ul class="tips">${[tip, ...o.check.tips].filter(Boolean).map(t => `<li>${esc(t)}</li>`).join('')}${notitie && !waarom ? `<li>${esc(notitie.slice(0, 220))}</li>` : ''}</ul>` : ''}
+    ${(o.check.tips.length || tip || notitie) ? `<ul class="tips">${[tip, ...o.check.tips].filter(Boolean).map(t => `<li>${esc(t)}</li>`).join('')}${notitieRegels(notitie).map(t => `<li>${t}</li>`).join('')}</ul>` : ''}
     ${o.check.problemen.length ? `<ul class="tips">${o.check.problemen.map(p => `<li>⚠︎ ${esc(p.tekst)}</li>`).join('')}</ul>` : ''}`;
 }
 
