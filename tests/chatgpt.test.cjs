@@ -95,6 +95,13 @@ let fout = 0; const ok = (c, t, x) => { console.log((c ? '✓ ' : '✗ ') + t + 
   await z.fill('#gpt-hoe', 'mijn eigen regel'); hangt = '';
   await z.click('[data-g="opnieuw"]'); await z.waitForFunction(() => document.querySelector('[data-g="fotos"]') && !document.querySelector('.gpt-mist'));
   ok((await z.inputValue('#gpt-hoe')) === 'mijn eigen regel', 'opnieuw proberen haalt de foto alsnog, en wat jij typte blijft staan');
+  // Een stuk dat net op een ander toestel is toegevoegd: geen link, en het oude adres laadt niet.
+  const v = await open2.newPage(); v.on('pageerror', e => errs.push(e.message));
+  await v.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
+  await require('./fotomap.cjs')(v, paden);
+  await v.addInitScript(l => { localStorage.setItem('stijlstudio-wachtwoord', 'test'); localStorage.setItem('stijlstudio-fotolinks', JSON.stringify({ sinds: Date.now(), wie: 'jet', links: l })); }, Object.fromEntries(['griette_g', 'griette_l'].map(n => ['griette-inspo/' + n, [`https://fotomap.test/griette-inspo/${n}.jpg`, `https://fotomap.test/griette-inspo/${n}.k.jpg`]])));
+  await v.goto('http://127.0.0.1:8797/'); await v.click('#vandaag [data-mij="chatgpt"]'); await v.waitForSelector('[data-g="fotos"]', { timeout: 9000 });
+  ok(!await v.$('.gpt-mist'), 'een net toegevoegd stuk zonder link krijgt er eerst een, en gaat gewoon mee', await v.$$eval('.gpt-mist b', l => l.map(x => x.textContent)));
   await z.click('.blad-dicht'); await z.waitForTimeout(400); hangt = 'gezicht'; await z.reload();
   await z.click('#vandaag [data-mij="chatgpt"]'); await z.waitForSelector('[data-g="opnieuw"]', { timeout: 30000 });
   if (process.env.FOTO) await z.screenshot({ path: process.env.FOTO + '/eigen.png' });

@@ -5,7 +5,7 @@
 // foto, of de tekst kopiëren en de foto's bewaren. Het beeld dat ChatGPT maakt
 // zet je met `terug` weer bij de look.
 import { $, esc, foto, blad, melding, eersteFoto } from './ui.js';
-import { verseLinks } from './kluis.js';
+import { kluisPad, kluisLink, verseLinks } from './kluis.js';
 import { laadBeeld, regels } from './kaart.js';
 
 const TELEFOON = /Android|iPhone|iPad/i.test(globalThis.navigator?.userAgent || '');
@@ -71,15 +71,18 @@ const bestand = async (c, naam) => {
   if (!b) throw new Error('een foto bleef leeg');
   return new File([b], naam + '.jpg', { type: 'image/jpeg' });
 };
-// Een foto kan blijven hangen of nog geen link hebben (net op een ander toestel
-// toegevoegd). Dan één keer opnieuw, met verse links en de kleine versie.
+// Een stuk dat net op een ander toestel is toegevoegd heeft hier nog geen link
+// (die halen we maar af en toe op). Haal die dan eerst: anders blijft de foto weg.
+// Blijft een foto toch hangen, dan één keer opnieuw, in de kleine versie.
 const WACHT = 10000;
 const haal = url => laadBeeld(/^data:image\/svg/.test(url) ? '' : url, WACHT);
 async function haalFoto(adres) {
   if (!adres) return null;
+  const nieuw = kluisPad(adres) && !kluisLink(adres, 1200);
+  if (nieuw) await verseLinks();
   const im = await haal(foto(adres, 1200));
   if (im) return im;
-  await verseLinks();
+  if (!nieuw) await verseLinks();
   return haal(foto(adres, 400));
 }
 // `mist`: stukken waarvan de foto niet laadde; die staan beschreven in de plaat.
