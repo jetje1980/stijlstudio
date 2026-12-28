@@ -5,7 +5,7 @@ Taal in code, commentaar en UI: Nederlands, informeel (je/jij).
 
 ## Opbouw
 - `index.html` + `app/` — de app. ES-modules, geen framework.
-  - `app/kleur.js` — kleurfamilies en het herkennen van de kleurmanier (mono, ton-sur-ton, accent, analoog, split, colorblock).
+  - `app/kleur.js` — kleurfamilies en het herkennen van de kleurmanier (mono, ton-sur-ton, accent, analoog, split, colorblock). Kleurtags per stuk staan in `tint` (`{hex, hex2, toon: warm|koel|neutraal, diepte, kracht: gedempt|zacht|helder, glans, opvallend, zeker}`) en gaan voor op de kleurnaam; ontbreken ze, dan geldt de naam. Koel en warm van dezelfde kleur (`toonBotst()`) is nooit mono of ton-sur-ton en kost punten.
   - `app/vorm.js` — silhouet, stofcontrast en kleurverhouding van een hele look. Rekent de verhouding uit rolvlakken, zodat een inspiratiebeeld en een outfit uit de kast door dezelfde regels gaan.
   - `app/stijlen.js` — "In de stijl van …" (`#outfits/stijl/<id>`): een look zoals iemand die Jet volgt, uit Jets eigen kast. Het recept staat in `staat.influencers[].recept` (`{naam, kern, prompt, keur, printMix, kenmerken, nooit, draag, tips}`; een eis kan ook op `weer` letten, zodat winter en zomer verschillen), dus een nieuwe influencer is gegevens en geen code. Met `ctx.stijl` laat de motor Jets eigen stijlregels los (`losgelaten()` in engine.js, Jets keuze); laagjes en warmte blijven. Zonder stijl geldt alles gewoon. `kiesInStijl()` in ai.js laat de stylist uit de looks van de motor kiezen; waar hij op let staat in `recept.keur`, anders gelden Jets vragen uit ai.js.
   - `app/ingangen.js` — "Of liever…" onder de look van vandaag: drie ingangen die elke dag wisselen (een stijl, een stuk, een kleurrijtje uit `rapport.methoden`), en de looks erachter (`achter()`). `staat.ingangen` telt wat Jet aantikt; dat geeft een klein duwtje, nooit meer. Colorblocking staat er bewust niet bij. Koos je een stuk, dan komt "Speel verder met dit stuk" (`speel()`): het stuk blijft vast, Jet tikt er een kleurmanier (hier wel colorblocking, want Jet kiest zelf), een sfeer of een influencer bij, of allebei. Een sfeer moet echt te zien zijn (`sfeerDragers()` in engine.js); lukt iets niet, dan blijft de look staan en zegt hij dat.
@@ -52,6 +52,7 @@ Taal in code, commentaar en UI: Nederlands, informeel (je/jij).
 - `node tests/hele-kast.test.mjs` — de look van de dag laat je hele kast langskomen: elke dag een ander stuk centraal, niets wat onderweg is, sets samen.
 - `node tests/afwisseling.test.cjs` — Vandaag onthoudt wat je zag: nieuw eerst, andere kleur dan gisteren, dezelfde look bij opnieuw openen.
 - `node tests/ingangen.test.cjs` — "Of liever…": een stijl, stuk of kleur aantikken, de volgende, nee, terug en andere drie.
+- `node tests/ondertoon.test.mjs` — warm en koel: geen ton-sur-ton, wel een uitleg, en rekenen zoals eerst zonder tags.
 - `node tests/broek-schoen.test.mjs` — welke schoen onder welke broek, op de echte kast.
 - `node tests/namaken.test.mjs` — silhouet, stof en kleurverhouding van een beeld namaken uit de kast.
 - `node tests/stylingfotos.test.cjs` — je eigen stylingfoto's gaan mee naar de stylist, met de kosten erbij en een schakelaar.

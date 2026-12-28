@@ -42,6 +42,9 @@ export function formulier(item, kleuren) {
     <label class="lab">Wat is het</label>${select('soort', (item.soort && !SOORT_ROL[item.soort] ? [item.soort] : []).concat(Object.keys(SOORT_ROL)), item.soort)}<input type="hidden" name="rolWas" value="${esc(item.rol || '')}">
     <label class="lab">Kleur ${stip(item.kleur?.[0] || 'multi', 12)}</label>
     <div class="rij">${select('kleur1', kl, item.kleur?.[0])}${select('kleur2', [''].concat(kl), item.kleur?.[1] || '')}</div>
+    <label class="lab">Ondertoon</label>${knoppen('toon', [['warm', 'warm (geel, olijf)'], ['neutraal', 'neutraal'], ['koel', 'koel (roze, blauw)']], item.tint?.toon)}
+    <label class="lab">Hoe fel</label>${knoppen('kracht', [['gedempt', 'gedempt'], ['zacht', 'zacht'], ['helder', 'helder']], item.tint?.kracht)}
+    <input type="hidden" name="tintWas" value="${esc(JSON.stringify(item.tint || null))}"><input type="hidden" name="kleurWas" value="${esc(item.kleur?.[0] || '')}">
     <label class="lab">Print</label>${select('print', PRINTS, item.print || '')}
     <label class="lab">Grootte van de print</label>${knoppen('printGroot', [['klein', 'klein / fijn'], ['groot', 'groot']], item.printGroot)}
     <label class="lab">Textuur</label>${select('textuur', TEXTUREN, item.textuur)}
@@ -105,6 +108,11 @@ export function leesFormulier(root) {
     pasvorm: knop('pasvorm') || 'recht', warmte: +knop('warmte') || 2,
     formeel: +knop('formeel') || 3, comfort: +knop('comfort') || 3, seizoen: knop('seizoen') || 'altijd',
   };
+  // Koos je zelf een andere kleurnaam, dan klopt de gemeten kleur niet meer.
+  const { hex, hex2, diepte, ...was } = JSON.parse(v('tintWas') || 'null') || {};
+  const gemeten = hex && v('kleurWas') === uit.kleur[0] ? { hex, ...(hex2 ? { hex2 } : {}), ...(diepte ? { diepte } : {}) } : {};
+  const toon = knop('toon'), kracht = knop('kracht');
+  if (hex || toon || kracht) uit.tint = { ...was, ...gemeten, ...(toon ? { toon } : {}), ...(kracht ? { kracht } : {}) };
   if (uit.print && knop('printGroot')) uit.printGroot = knop('printGroot');
   // een sandaal met hak blijft een open schoen; die vlag niet wissen
   if (soort === 'sandalen') uit.open = true;
