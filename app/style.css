@@ -366,6 +366,12 @@ label.lab { display: block; font-size: 12px; letter-spacing: .1em; text-transfor
 .speel .chip { flex: none; padding: 10px 14px; }
 .speel .lukt-niet { opacity: .5; text-decoration: line-through; }
 .speel p { margin: 4px 0 0; min-height: 1.3em; }
+.speel .liever-kop .kan-ook + .kan-ook { margin-left: 16px; }
+.speel .liever-kop span { flex: none; display: flex; white-space: nowrap; }
+.speel { scroll-margin-top: 12px; }
+.naar-speel { padding: 2px 0 10px; font-size: 13.5px; text-decoration: underline; text-underline-offset: 3px; }
+.speel-vast { display: block; width: 100%; padding: 8px 0 10px; background: none; border: 0; text-align: left; font: inherit; font-size: 13.5px; color: var(--zacht); }
+.speel-vast u { color: var(--tekst); text-underline-offset: 3px; }
 
 /* ── Of liever… : drie ingangen onder de look van vandaag ──── */
 .liever-kop { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; }

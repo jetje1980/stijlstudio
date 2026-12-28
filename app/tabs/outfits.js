@@ -255,74 +255,110 @@ let ingangDag = '', ingangLijst = null, ingangNiet = [];
 function ingangHtml(app) {
   // Morgen, of als het weer binnenkomt: opnieuw, want dan past er iets anders.
   const nu = `${vandaagDatum()}|${weerInfo ? weerInfo.klasse : ''}`;
-  if (ingangDag !== nu) { ingangDag = nu; ingangRonde = 0; ingang = null; ingangLijst = null; ingangNiet = []; }
+  if (ingangDag !== nu) { ingangDag = nu; ingangRonde = 0; ingang = null; ingangLijst = null; ingangNiet = []; speelBericht = ''; }
   // De drie blijven staan terwijl je tikt; alleen "andere drie" wisselt ze.
   if (!ingangLijst) ingangLijst = ingangen(app.draagbaar(), app.staat(), vandaagCtx(app), vandaagDatum(), ingangRonde, vandaagOutfit, ingangNiet);
-  if (!ingangLijst.length) return '';
+  if (!ingangLijst.length) return speelHtml(app);
   const beeld = x => x.palet ? `<i class="banen">${(x.palet.length > 1 ? x.palet : [...x.palet, ...x.palet]).map(k => `<b style="background:${hex(k)}"></b>`).join('')}</i>`
     : x.stuk && x.stuk.foto ? `<img src="${esc(foto(x.stuk.foto, 300))}" alt="" loading="lazy">` : '<i class="banen"></i>';
-  return `${speelHtml(app)}<div class="liever-kop"><h3>Of liever…</h3><button type="button" class="kan-ook" data-in="${ingang ? 'terug' : 'ronde'}">${ingang ? 'terug naar je eerste look' : 'andere drie'}</button></div>
+  const ander = ingang && ingang.x.soort !== 'look';
+  return `${speelHtml(app)}<div class="liever-kop"><h3>Of liever…</h3><button type="button" class="kan-ook" data-in="${ander ? 'terug' : 'ronde'}">${ander ? 'terug naar je eerste look' : 'andere drie'}</button></div>
     <div class="liever">${ingangLijst.map((x, n) => `<button type="button" data-in="${n}"${ingang && ingang.x === x ? ' class="aan" aria-pressed="true"' : ''}>${beeld(x)}<span>${esc(x.naam)}${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span></button>`).join('')}</div>`;
 }
 
-// ── Verder spelen met je stuk ─────────────────────────────────────────────
-// Pas als je een stuk koos: dat blijft vast, en jij tikt er een kleurmanier
-// bij aan, een stijl, of allebei. Nog eens tikken zet hem weer uit. Lukt iets
-// niet, dan blijft je look staan en zegt hij het eerlijk.
+// ── Spelen met je look ────────────────────────────────────────────────────
+// Altijd onder je look: tik een kleurmanier aan, een sfeer of iemand die je
+// volgt, of een kleur én een stijl samen. Nog eens tikken zet hem weer uit.
+// Eén stuk blijft vast: dat van vandaag (los te zetten) of het stuk dat je bij
+// "Of liever…" koos. Lukt iets niet, dan blijft je look staan en zegt hij dat.
 // `ingang.speel`: {kleur, stijl, recept}; een stijl is een sfeer of '@<id>'.
 const SPEELKLEUR = ['mono', 'tonsurton', 'accent', 'analoog', 'split', 'colorblock'];
 const SPEELNAAM = { cosy: 'Comfy', vrouwelijk: 'Lief' };   // Jets woorden
+let speelBericht = '';
 const speelId = k => `${k.kleur || ''}|${k.stijl || ''}`;
 const stijlVan = (app, id) => (id && id.startsWith('@') && stijlen(app.staat()).find(s => '@' + s.id === id)) || null;
 const speelNaam = (app, id) => {
   if (id.startsWith('@')) return `Zoals ${(stijlVan(app, id) || {}).naam || ''}`;
   return METHODEN[id] ? METHODEN[id].naam : SPEELNAAM[id] || SFEREN[id].naam;
 };
-const speelt = () => !!(ingang && ingang.speel && (ingang.speel.kleur || ingang.speel.stijl));
-// De stijl van een ander waarin je nu kijkt: via een ingang of bij je stuk.
-function stijlNu() {
-  if (!ingang) return null;
-  return ingang.x.soort === 'stijl' ? ingang.x.stijl : (speelt() && ingang.speel.recept) || null;
+
+// De look van vandaag als vertrekpunt. Per look één, zodat hij onthoudt wat al
+// gerekend is.
+let lookX = null;
+function vanLook(o) {
+  if (!lookX || lookX.look !== o) lookX = { soort: 'look', id: 'look', look: o, stuk: o.centraal && o.items.includes(o.centraal) ? o.centraal : null };
+  return lookX;
 }
+const speelX = () => ingang ? ingang.x : vandaagOutfit ? vanLook(vandaagOutfit) : null;
+// Bij een stijl is `x.stuk` alleen het plaatje: daar blijft niets vast.
+const vastStuk = x => (x.soort === 'stuk' || (x.soort === 'look' && !x.los)) && x.stuk ? x.stuk : null;
+// Waar een ingang zelf al voor staat: die staat in de rijtjes al aan.
+const basisKeuze = x => x.soort === 'stijl' ? { stijl: '@' + x.stijl.id, recept: x.stijl } : x.soort === 'kleur' ? { kleur: x.methode } : {};
+const verder = () => !!ingang && speelId(ingang.speel) !== speelId(basisKeuze(ingang.x));
+// De stijl van een ander waarin je nu kijkt.
+const stijlNu = () => (ingang && ingang.speel.recept) || null;
 
 function speelHtml(app) {
-  if (!ingang || ingang.x.soort !== 'stuk') return '';
-  const nu = ingang.speel || {}, dood = ingang.x.dood || {};
+  const x = speelX();
+  if (!x) return '';
+  const nu = ingang ? ingang.speel : {}, dood = x.dood || {};
   const chip = (rij, id) => {
-    const aan = nu[rij] === id, uit = !aan && dood[speelId({ ...nu, [rij]: id })];
-    return `<button type="button" class="chip${aan ? ' aan' : ''}${uit ? ' lukt-niet' : ''}" data-speel="${rij}" data-w="${esc(id)}" aria-pressed="${aan}">${esc(speelNaam(app, id))}</button>`;
+    const aan = nu[rij] === id, uit = !aan && dood[speelSleutel(x, { ...nu, [rij]: id })];
+    return `<button type="button" class="chip${aan ? ' aan' : ''}${uit ? ' lukt-niet' : ''}" data-speel="${rij}" data-w="${esc(id)}" aria-pressed="${aan}">${esc(id.startsWith('@') ? stijlVan(app, id).naam : speelNaam(app, id))}</button>`;
   };
-  const stijl = Object.keys(SFEREN).concat(stijlen(app.staat()).map(s => '@' + s.id));
-  return `<div class="speel" id="speel"><div class="liever-kop"><h3>Speel verder met dit stuk</h3>${speelt() && ingang.looks.length > 1 ? '<button type="button" class="kan-ook" data-in="volgende">nog zo een</button>' : ''}</div>
-    <span class="klein">Kleur</span><div class="chips">${SPEELKLEUR.map(k => chip('kleur', k)).join('')}</div>
-    <span class="klein">Stijl</span><div class="chips">${stijl.map(k => chip('stijl', k)).join('')}</div>
-    <p class="klein" data-speelzin role="status">${esc(ingang.zin || '')}</p></div>`;
+  const wie = stijlen(app.staat()).map(s => '@' + s.id);
+  const rij = (kop, chips) => `<span class="klein">${kop}</span><div class="chips">${chips.join('')}</div>`;
+  const knoppen = (verder() && ingang.looks.length > 1 ? '<button type="button" class="kan-ook" data-in="volgende">nog zo een</button>' : '')
+    + (ingang && x.soort === 'look' ? '<button type="button" class="kan-ook" data-in="terug">terug</button>' : '');
+  return `<div class="speel" id="speel"><div class="liever-kop"><h3>${x.soort === 'stuk' ? 'Speel verder met dit stuk' : 'Speel met deze look'}</h3><span>${knoppen}</span></div>
+    ${x.soort === 'look' && x.stuk ? `<button type="button" class="speel-vast" data-speel="vast" aria-pressed="${!x.los}">${x.los ? `Alles mag anders. <u>Houd je ${esc(x.stuk.naam)} vast</u>` : `Je ${esc(x.stuk.naam)} blijft. <u>Zet los</u>`}</button>` : ''}
+    ${rij('Kleur', SPEELKLEUR.map(k => chip('kleur', k)))}
+    ${rij('Sfeer', Object.keys(SFEREN).map(k => chip('stijl', k)))}
+    ${wie.length ? rij('In de stijl van', wie.map(k => chip('stijl', k))) : ''}
+    <p class="klein" data-speelzin role="status">${esc(speelBericht)}</p></div>`;
 }
 
 const speelZin = (app, k) => [k.kleur, k.stijl].filter(Boolean).map(id => speelNaam(app, id)).join(' en ');
+const speelSleutel = (x, k) => speelId(k) + (x.los ? '|los' : '');
+
+// De regel boven je look: wat je aantikte.
+function speelKop(app) {
+  const { x, speel: k, looks } = ingang, vast = vastStuk(x), wie = stijlNu();
+  const zin = speelZin(app, k), palet = x.soort === 'kleur' && k.kleur === x.methode;
+  const kop = x.soort === 'stuk' || palet ? x.naam : zin;
+  const bij = x.soort === 'stuk' ? zin || x.sub : palet ? (k.stijl ? speelNaam(app, k.stijl) : x.sub) : vast ? `met je ${vast.naam}` : '';
+  return `<p class="klein" data-waaromdit><b>${esc(kop)}</b>${bij ? ` · ${esc(bij)}` : ''}${looks.length > 1 && !verder() ? '. Tik er nog eens op voor een andere.' : ''}${wie ? ` <a href="#outfits/stijl/${encodeURIComponent(wie.id)}">Meer ${esc(wie.naam)} →</a>` : ''}</p>`;
+}
 
 function speelLooks(app, x, k) {
-  const id = speelId(k);
-  if (id === '|') return looksVan(app, x);
+  if (speelId(k) === speelId(basisKeuze(x))) return looksVan(app, x);
+  const id = speelSleutel(x, k), stuk = vastStuk(x), wie = stijlVan(app, k.stijl);
   x.gespeeld ||= {};
   x.dood ||= {};
-  const wie = stijlVan(app, k.stijl);
-  const l = x.gespeeld[id] ||= speel(x.stuk, { methode: k.kleur || null, sfeer: wie ? null : k.stijl || null, stijl: wie }, app.draagbaar([x.stuk.id]), vandaagCtx(app, false), vandaagDatum());
+  const l = x.gespeeld[id] ||= speel(stuk, { methode: k.kleur || null, sfeer: wie ? null : k.stijl || null, stijl: wie,
+    palet: x.soort === 'kleur' && k.kleur === x.methode ? x.palet : null }, app.draagbaar(stuk ? [stuk.id] : []), vandaagCtx(app, false), vandaagDatum());
   if (!l.length) x.dood[id] = true;
   return l;
 }
 
 function tikSpeel(el, app, rij, id, toon) {
-  const x = ingang.x, vorig = ingang.speel || {};
-  const k = { ...vorig, [rij]: vorig[rij] === id ? null : id };
+  const x = speelX(), vorig = ingang ? ingang.speel : {}, eerste = ingang ? ingang.eerste : vandaagOutfit;
+  const opnieuw = () => houdRijtjes(el, () => koppelIngang(el, app));
+  const k = { ...vorig };
+  if (rij === 'vast') { x.los = !x.los; speelBericht = ''; if (!ingang) return opnieuw(); }
+  else k[rij] = vorig[rij] === id ? null : id;
   k.recept = stijlVan(app, k.stijl);
+  // Alles weer uit: terug naar je eerste look (of gewoon je stuk).
+  if (speelId(k) === '|' && x.soort !== 'stuk') { ingang = null; return toon(eerste); }
   const looks = speelLooks(app, x, k);
   if (!looks.length) {
-    const ander = rij === 'kleur' ? k.stijl : k.kleur;
-    ingang.zin = `${speelNaam(app, id)} lukt bij dit weer niet mooi met je ${x.stuk.naam}${ander ? ` én ${speelNaam(app, ander)}` : ''}. Je look blijft staan.`;
-    return houdRijtjes(el, () => koppelIngang(el, app));
+    const vast = vastStuk(x), ander = rij === 'kleur' ? k.stijl : k.kleur;
+    const wat = rij === 'vast' ? speelZin(app, k) : speelNaam(app, id) + (ander ? ` en ${speelNaam(app, ander)} samen` : '');
+    speelBericht = `${wat} lukt bij dit weer niet mooi${vast ? ` met je ${vast.naam}` : ''}. Je look blijft staan.${vast && x.soort === 'look' && rij !== 'vast' ? ' Zet het stuk los, dan is er meer mogelijk.' : ''}`;
+    if (rij === 'vast') x.los = !x.los;
+    return opnieuw();
   }
-  ingang = { ...ingang, looks: looks.slice(), n: 0, speel: k, zin: '' };
+  ingang = { x, looks: looks.slice(), n: 0, eerste, speel: k };
   toon(looks[0]);
 }
 
@@ -364,9 +400,9 @@ function koppelIngang(el, app) {
   vak.onclick = e => {
     const t = e.target.closest('[data-in], [data-speel]'); if (!t || vak.dataset.bezig) return;
     if (t.dataset.in === 'ronde') { ingangRonde++; ingangLijst = null; return koppelIngang(el, app); }
-    const toon = o => { vandaagOutfit = o; onthoudGetoond(app, o); houdRijtjes(el, () => vandaag(el, app)); $('#vandaag', el).scrollIntoView({ block: 'start' }); };
+    const toon = o => { speelBericht = ''; vandaagOutfit = o; onthoudGetoond(app, o); houdRijtjes(el, () => vandaag(el, app)); $('#vandaag', el).scrollIntoView({ block: 'start' }); };
     if (t.dataset.speel) {
-      vak.dataset.bezig = '1'; t.textContent = 'Even zoeken…';
+      vak.dataset.bezig = '1'; if (ingang || t.dataset.w) t.textContent = 'Even zoeken…';
       return setTimeout(() => { delete vak.dataset.bezig; tikSpeel(el, app, t.dataset.speel, t.dataset.w, toon); }, 40);
     }
     if (t.dataset.in === 'volgende') { ingang.n++; return toon(ingang.looks[ingang.n % ingang.looks.length]); }
@@ -384,7 +420,7 @@ function koppelIngang(el, app) {
         vervang(app, x);
         return koppelIngang(el, app);
       }
-      ingang = { x, looks: looks.slice(), n: 0, eerste };
+      ingang = { x, looks: looks.slice(), n: 0, eerste, speel: basisKeuze(x) };
       app.bij(s => { const k = x.id; (s.ingangen ||= {})[k] = (s.ingangen[k] || 0) + 1; });
       toon(looks[0]);
     }, 40);
@@ -396,7 +432,7 @@ function vandaag(el, app, opnieuw) {
   if (!plek) return;
   const sleutel = `${vandaagDatum()}|${vandaagSeed}|${weerInfo ? weerInfo.klasse : weerKlasse(null)}`;
   if (opnieuw || !vandaagOutfit || vandaagSleutel !== sleutel) {
-    ingang = null;
+    ingang = null; speelBericht = '';
     // Eén voorstel, elke dag een ander stuk centraal; "Andere" geeft het
     // volgende, zonder de stukken die je vandaag al voorbij zag komen.
     if (!vandaagSeed || vandaagSleutel.split('|')[2] !== sleutel.split('|')[2]) vandaagGehad = [];
@@ -411,8 +447,9 @@ function vandaag(el, app, opnieuw) {
   const meer = knoppen => `<details class="meer"${meerOpen ? ' open' : ''}><summary>Meer</summary>
       <div class="rij">${knoppen}<button class="knop licht" id="spiegel" data-v="spiegel" type="button">Spiegelcheck</button></div></details>`;
   plek.innerHTML = (!o ? '<p class="klein">Ik vind nu niets passends. Kijk of je kast labels heeft.</p>' + meer('')
-    : (ingang ? `<p class="klein" data-waaromdit><b>${esc(ingang.x.naam)}</b>${speelt() ? ` · ${esc(speelZin(app, ingang.speel))}` : ingang.x.sub ? ` · ${esc(ingang.x.sub)}` : ''}${ingang.looks.length > 1 && !speelt() ? '. Tik er nog eens op voor een andere.' : ''}${ingang.x.soort === 'stijl' ? ` <a href="#outfits/stijl/${encodeURIComponent(ingang.x.stijl.id)}">Meer ${esc(ingang.x.stijl.naam)} →</a>` : ''}</p>` : waaromDit(app, o))
-    + outfitHtml(o, { nieuw: nieuwInKast(app), stijl: (stijlNu() || {}).id }) + samenHtml(o, { methode: speelt() ? ingang.speel.kleur : null, vrij: !!stijlNu() }) + `
+    : (ingang ? speelKop(app) : waaromDit(app, o))
+    + '<button type="button" class="kan-ook naar-speel" data-v="speel">Speel met deze look ↓</button>'
+    + outfitHtml(o, { nieuw: nieuwInKast(app), stijl: (stijlNu() || {}).id }) + samenHtml(o, { methode: ingang ? ingang.speel.kleur : null, vrij: !!stijlNu() }) + `
     <div class="rij" style="margin-top:10px">
       <button class="knop" data-v="aan" type="button">Vandaag aan</button>
       <button class="knop licht" data-v="netniet" type="button">Net niet</button>
@@ -435,6 +472,7 @@ function vandaag(el, app, opnieuw) {
     const st = e.target.closest('[data-slot]');
     if (st) return wissel(app, vandaagOutfit, st.dataset.slot, zet, vandaagCtx(app));
     const a = e.target.closest('[data-v]'); if (!a) return;
+    if (a.dataset.v === 'speel') return $('#speel', el).scrollIntoView({ block: 'start', behavior: 'smooth' });
     if (a.dataset.v === 'spiegel') return spiegel(app);
     if (a.dataset.v === 'aan') vandaagBijhouden(app, vandaagOutfit, dragenOpnieuw);
     if (a.dataset.v === 'netniet') netNiet(app, vandaagOutfit, vandaagCtx(app), zet);
@@ -447,9 +485,10 @@ function vandaag(el, app, opnieuw) {
         return vandaag(el, app);
       }
       // op binnen je keuze: terug naar gewoon dit stuk, niet ineens iets anders
-      const over = speelt() ? ingang.x.looks.filter(l => l !== ingang.looks[0]) : [];
+      const x = ingang && ingang.x, over = !verder() ? [] : x.soort === 'look' ? [ingang.eerste] : x.looks.filter(l => l !== ingang.looks[0]);
       if (over.length) {
-        ingang = { ...ingang, looks: over, n: 0, speel: {}, zin: `Meer heb ik niet met ${speelZin(app, ingang.speel)}. Dit is weer gewoon met je stuk.` };
+        speelBericht = `Meer heb ik niet met ${speelZin(app, ingang.speel)}. ${x.soort === 'look' ? 'Dit is je eerste look weer' : `Dit is weer gewoon: ${x.naam}`}.`;
+        ingang = x.soort === 'look' ? null : { ...ingang, looks: over, n: 0, speel: basisKeuze(x) };
         vandaagOutfit = over[0];
         onthoudGetoond(app, vandaagOutfit);
         return vandaag(el, app);
