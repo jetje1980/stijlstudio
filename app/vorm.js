@@ -29,10 +29,24 @@ export const ROL_VLAK = {
 // jas op meer dan 100 en wordt het bovenstuk te zwaar gewogen.
 const JAS_DEKT = { boven: 0.45, laag: 0.5, heel: 0.35 };
 
+// Een short of minirokje laat veel minder kleur zien dan een lange broek.
+const isKort = i => i.soort === 'short' || (i.soort === 'rok' && (i.lengte === 'mini' || (!i.lengte && /rokje|mini/i.test(i.naam || ''))));
+export const vlakVan = i => i.rol === 'accessoire' ? (ROL_VLAK[i.soort] || 3) : (ROL_VLAK[i.rol] || 3) * (isKort(i) ? 0.6 : 1);
+
 // Een stuk met twee kleuren: de eerste is de hoofdkleur van dat stuk, de
 // tweede een bijkleur. Niet half-half, want "donkerblauw met wit" is geen
-// gelijke verdeling — de eerste voert.
-const TWEEDE_DEEL = 0.3;
+// gelijke verdeling — de eerste voert. Hoeveel de tweede krijgt hangt af van
+// wat het is: strepen verdelen bijna gelijk, een halsrandje of gouden knoop
+// zie je amper. Zegt de fotocheck dat er maar één kleur te zien is (een tint
+// zonder tweede kleur), dan is de tweede naam alleen een nuance.
+const PRINT_DEEL = { streep: 0.4, ruit: 0.35, bloem: 0.35, patroon: 0.35, patchwork: 0.4, stip: 0.2, luipaard: 0.3, dieren: 0.25 };
+export function tweedeDeel(i) {
+  if ((i.kleur || []).filter(Boolean).length < 2) return 0;
+  if (i.kleur[1] === 'goud' || i.kleur[1] === 'zilver') return 0.05;
+  if (i.print) return PRINT_DEEL[i.print] || 0.3;
+  if (!i.tint) return 0.3;
+  return !i.tint.hex2 ? 0 : i.rol === 'schoen' ? 0.3 : 0.15;
+}
 
 export function verhouding(items) {
   const heeftJas = items.some(i => i.rol === 'jas');
@@ -41,12 +55,10 @@ export function verhouding(items) {
   for (const i of items) {
     const kleuren = (i.kleur || []).filter(Boolean);
     if (!kleuren.length) continue;
-    let vlak = ROL_VLAK[i.rol] || 3;
+    let vlak = vlakVan(i);
     if (heeftJas && JAS_DEKT[i.rol]) vlak *= (1 - JAS_DEKT[i.rol]);
-    const delen = kleuren.length > 1
-      ? [vlak * (1 - TWEEDE_DEEL), vlak * TWEEDE_DEEL]
-      : [vlak];
-    kleuren.slice(0, 2).forEach((k, n) => { per.set(k, (per.get(k) || 0) + delen[n]); });
+    const twee = tweedeDeel(i), delen = twee ? [vlak * (1 - twee), vlak * twee] : [vlak];
+    delen.forEach((d, n) => { per.set(kleuren[n], (per.get(kleuren[n]) || 0) + d); });
     totaal += vlak;
   }
   if (!totaal) return { delen: [], hoofd: null, steun: [], accent: [] };
@@ -73,7 +85,7 @@ export function verhouding(items) {
 export function verhoudingVanStukken(stukken, soortRol = {}) {
   const items = (stukken || [])
     .filter(s => s && (s.kleur || []).filter(Boolean).length)
-    .map(s => ({ rol: s.rol || soortRol[s.soort] || 'accessoire', kleur: s.kleur }));
+    .map(s => ({ rol: s.rol || soortRol[s.soort] || 'accessoire', kleur: s.kleur, print: s.print, soort: s.soort }));
   if (!items.length) return null;
   return verhouding(items);
 }
@@ -138,6 +150,11 @@ export function verhoudingZin(v) {
 // Dit is wat "hetzelfde silhouet" betekent als je een beeld namaakt.
 const WIJD = i => i.pasvorm === 'wijd';
 const STRAK = i => i.pasvorm === 'aansluitend';
+
+export const STOPBAAR = new Set(['blouse', 't-shirt', 'top', 'topje', 'longsleeve']);
+// Een dunne trui (fijn gebreid, sweatstof) kun je ook half instoppen; grof of
+// pluizig breisel niet, dat bolt op.
+export const instopbaar = b => STOPBAAR.has(b.soort) || (b.soort === 'trui' && !/grof|pluizig/.test(b.textuur || ''));
 
 export function silhouetVan(slots) {
   const boven = slots.boven || slots.heel;

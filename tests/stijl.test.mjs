@@ -20,6 +20,11 @@ ok(looks.length >= 10, `genoeg keus (${looks.length})`);
 ok(looks.every(o => heeftKern(o, recept)), 'elke look heeft wat altijd bij de stijl hoort');
 ok(looks.slice(0, 10).filter(o => o.slots.riem).length >= 8, 'de riem komt erbij, ook als hij niets hoeft te redden');
 
+// Wat je zelf koos hoeft niet aan het recept te voldoen; de rest wel.
+const rok = kast.find(i => i.rol === 'onder' && i.soort === 'rok'), metRok = stelVoor(kast, { ...ctx, anker: [rok.id] }, 6);
+ok(metRok.length && metRok.every(o => o.slots.onder.id === rok.id && ['t-shirt', 'longsleeve'].includes(o.slots.boven.soort)), 'je eigen rok staat vast, ook als de stijl jeans wil; het shirt blijft van de stijl');
+ok(!heeftKern(metRok[0], recept) && heeftKern(metRok[0], recept, null, [rok.id]), 'dat geldt alleen voor het stuk dat je koos');
+
 const laars = kast.find(isHogeLaars), jeans = kast.find(i => i.soort === 'jeans'), shirt = kast.find(i => i.soort === 't-shirt');
 const look = { boven: shirt, onder: jeans, schoen: laars };
 ok(maakOutfit(look, ctx).check.ok, 'in de stijl van een ander mogen hoge laarzen bij je jeans');

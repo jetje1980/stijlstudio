@@ -54,6 +54,10 @@ const ok = (w, t, extra = '') => { console.log(w ? 'ok  ' : 'FOUT', t, w ? '' : 
     await p.waitForFunction(() => !document.querySelector('#liever').dataset.bezig && document.querySelector('#speel') && !/Even zoeken/.test(document.querySelector('#speel').textContent));
     return { aan: await p.$$eval('#speel .chip.aan', x => x.map(e => e.dataset.w)), look: await look(), zin: await p.textContent('[data-speelzin]'), dood: await p.$$eval('#speel .lukt-niet', x => x.map(e => e.dataset.w)) };
   };
+  ok((await p.$$('#vandaag [data-samen] .samen-balk i')).length >= 2 && !(await p.$eval('#vandaag [data-samen]', e => e.open)), 'onder de look staat of het samen klopt, dicht');
+  await p.click('#vandaag [data-samen] summary');
+  const uitleg = await p.textContent('#vandaag [data-samen]');
+  ok(['Kleur', 'Stijl', 'Vorm'].every(k => uitleg.includes(k)) && /[0-9]+%/.test(uitleg), 'open: kleur met aandeel, stijl en vorm');
   ok((await p.$$('#speel .chip')).length === 12, 'spelen: zes kleurmanieren, vijf sferen en je influencer');
   const tel = { ja: 0, nee: 0, fout: [] };
   for (const w of ['mono', 'tonsurton', 'accent', 'analoog', 'split', 'colorblock']) {
