@@ -6,8 +6,9 @@
 //   weg    — staat.weg, zonder wat bij Vinted of Verkocht staat
 // Wat eruit gaat, blijft bewaard (in de basis of staat.nieuw) en staat
 // alleen in `weg`. Daardoor is terugzetten altijd één tik.
-import { esc, $$, tegel, foto, blad, melding, datum, chips } from '../ui.js';
+import { esc, $, $$, tegel, foto, blad, melding, datum, chips } from '../ui.js';
 import { kastFotoVak } from './fotos.js';
+import { verkoopVak, toonMist, verkoopLabel } from './vinted.js';
 
 let lijst = 'beslis';
 
@@ -65,8 +66,8 @@ export default function beslissenPagina(el, app) {
     <h1>Blijft het of gaat het weg?</h1>
     ${chips('b-lijst', [['beslis', `Nog beslissen (${beslis.length})`], ['vinted', `Vinted (${vinted.length})`], ['verkocht', `Verkocht (${verkocht.length})`], ['weg', `Weg (${weg.length})`]], lijst)}
     ${lijst === 'beslis' ? (beslis.map(kaart).join('') || leeg('Niets te beslissen. Wil je iets uit je kast doen? Tik daar op het stuk en kies Naar Vinted, Al verkocht of Weg.'))
-    : lijst === 'vinted' ? `<p class="klein">Deze stukken wil je verkopen. Ze doen niet meer mee in je outfits.${/^https:\/\/photos\.google\.com\//.test(album) ? ` <a href="${esc(album)}" target="_blank" rel="noopener">Open je Vinted-album</a>` : ''}</p>
-      <div class="raster">${vinted.map(v => tegel(perId.get(v.id), v.album ? '<span class="label">in album</span>' : '')).join('') || leeg('Nog niets voor Vinted.')}</div>`
+    : lijst === 'vinted' ? `<p class="klein">Deze stukken wil je verkopen. Ze doen niet meer mee in je outfits. Tik op een stuk om aan te vullen wat nog mist.${/^https:\/\/photos\.google\.com\//.test(album) ? ` <a href="${esc(album)}" target="_blank" rel="noopener">Open je Vinted-album</a>` : ''}</p>
+      <div class="raster">${vinted.map(v => tegel(perId.get(v.id), `<span class="label">${esc(verkoopLabel(perId.get(v.id), v.album))}</span>`)).join('') || leeg('Nog niets voor Vinted.')}</div>`
     : lijst === 'verkocht' ? `<p class="klein">Verkocht, op Vinted of ergens anders. Tik op een stuk als het toch niet klopt.</p>
       <div class="raster">${verkocht.slice().reverse().map(v => tegel(perId.get(v.id))).join('') || leeg('Nog niets verkocht.')}</div>`
     : `<p class="klein">Uit je kast. Tik op een stuk om het terug te zetten.</p>
@@ -87,15 +88,17 @@ function eruit(app, i, v, isVerkocht, klaar) {
   const b = blad(`<img class="groot-foto" alt="" hidden>
     <h2>${esc(i.naam)}</h2>
     <div id="foto-vak"></div>
-    ${v ? `<p class="klein">Bij Vinted sinds ${esc(datum(v.sinds))}. ${v.album ? "De foto's staan in je Vinted-album." : "De foto's staan nog niet in je Vinted-album."}</p>` : ''}
-    ${i.verkleed ? '<button class="knop vol" data-naar="kast" data-zeg="Hangt weer in je verkleedkast" type="button">Terug in mijn verkleedkast</button>'
-      : `<button class="knop vol" data-naar="kast" type="button">Terug in mijn kast</button>
+    ${v ? `<p class="klein">Bij Vinted sinds ${esc(datum(v.sinds))}. ${v.album ? "De foto's staan in je Vinted-album." : "De foto's staan nog niet in je Vinted-album."}</p><div id="verkoop-vak"></div>` : ''}
+    ${i.verkleed ? `<button class="knop${v ? ' licht' : ''} vol" data-naar="kast" data-zeg="Hangt weer in je verkleedkast" type="button"${v ? ' style="margin-top:24px"' : ''}>Terug in mijn verkleedkast</button>`
+      : `<button class="knop${v ? ' licht' : ''} vol" data-naar="kast" type="button"${v ? ' style="margin-top:24px"' : ''}>Terug in mijn kast</button>
     <button class="knop licht vol" data-naar="verkleed" data-zeg="Hangt in je verkleedkast" type="button" style="margin-top:8px">Naar verkleedkast</button>`}
     <div class="rij" style="margin-top:8px">
       ${v ? '' : '<button class="knop licht" data-naar="vinted" data-zeg="Staat bij Vinted" type="button">Naar Vinted</button>'}
       ${isVerkocht ? '' : '<button class="knop licht" data-naar="verkocht" data-zeg="Verkocht, mooi!" type="button">Verkocht</button>'}
       ${v || isVerkocht ? '<button class="knop licht" data-naar="weg" data-zeg="Staat bij Weg" type="button">Weg</button>' : ''}</div>`);
-  kastFotoVak(app, i.id, b);
+  const vak = $('#verkoop-vak', b);
+  kastFotoVak(app, i.id, b, v ? { verkoop: true, na: () => { toonMist(vak, app, i.id, v.album); klaar(); } } : {});
+  if (v) verkoopVak(vak, app, i.id, v.album, klaar);
   $$('[data-naar]', b).forEach(k => k.addEventListener('click', () => {
     verplaats(app, i.id, k.dataset.naar);
     b.sluit(); melding(k.dataset.zeg || 'Hangt weer in je kast'); klaar();

@@ -7,6 +7,7 @@
 // en geen losse vlag: straks is `soort === 'eigen'` genoeg om een advertentie
 // te vullen.
 import { esc, $, $$, foto, verklein, upload, extraFotos } from '../ui.js';
+import { VERKOOP_FOTOS } from './vinted.js';
 
 export const FOTO_SOORTEN = [
   ['eigen', 'eigen foto'],
@@ -16,7 +17,7 @@ export const FOTO_SOORTEN = [
   ['detail', 'detail'],
 ];
 const OUD = { plat: 'plat gelegd' };   // niet meer te kiezen, wel nog te tonen
-export const soortLabel = s => (FOTO_SOORTEN.find(([k]) => k === s) || [, OUD[s] || 'extra'])[1];
+export const soortLabel = s => (FOTO_SOORTEN.concat(VERKOOP_FOTOS).find(([k]) => k === s) || [, OUD[s] || 'extra'])[1];
 
 // Groot genoeg voor een advertentie, klein genoeg om op 4G te versturen.
 const MAX = 2000;
@@ -24,8 +25,9 @@ const MAX = 2000;
 // Tekent het vak in `vak` en houdt het zelf bij, zonder het blad te sluiten.
 //   stuk()      → het stuk zoals het nu is
 //   wijzig(fn)  → bewaart de lijst: fn krijgt de foto's en geeft de nieuwe terug
+//   soorten     → welke knoppen er staan (bij Vinted ook achterkant en labels)
 //   groot       → de grote foto in het blad, waar een tik de foto toont
-export function fotoVak(vak, { id, map, stuk, wijzig, groot }) {
+export function fotoVak(vak, { id, map, stuk, wijzig, groot, soorten = FOTO_SOORTEN }) {
   let bezig = false;
   const teken = (tekst = '') => {
     const i = stuk() || {}, f = extraFotos(i);
@@ -37,7 +39,7 @@ export function fotoVak(vak, { id, map, stuk, wijzig, groot }) {
         ${f.map(x => plaatje(x.url, soortLabel(x.soort), `<button class="chip" data-fweg="${esc(x.id)}" type="button" aria-label="Deze foto weghalen">×</button>`)).join('')}
       </div>` : ''}
       <div class="rij wrap" style="margin-top:10px">
-        ${FOTO_SOORTEN.map(([k, l]) => `<label class="chip extra-toe">＋ ${esc(l)}<input type="file" accept="image/*" multiple data-fsoort="${k}"></label>`).join('')}
+        ${soorten.map(([k, l]) => `<label class="chip extra-toe">＋ ${esc(l)}<input type="file" accept="image/*" multiple data-fsoort="${k}"></label>`).join('')}
       </div>
       <p class="klein" data-fst style="margin:6px 0 0" role="status">${esc(tekst || (f.some(x => x.soort === 'eigen') ? '' : 'Nog geen eigen foto. Die heb je nodig als je dit op Vinted zet.'))}</p>`;
     if (groot) {
@@ -82,8 +84,10 @@ export function fotoVak(vak, { id, map, stuk, wijzig, groot }) {
 }
 
 // Hetzelfde vak voor een stuk uit jouw kast, ook als het al bij Vinted of Weg staat.
-export const kastFotoVak = (app, id, b) => fotoVak($('#foto-vak', b), {
+// Met `verkoop` staan de foto's voor de advertentie vooraan; `na` hoort elke wijziging.
+export const kastFotoVak = (app, id, b, { verkoop = false, na = () => {} } = {}) => fotoVak($('#foto-vak', b), {
   id, map: 'griette-item-extra', groot: $('.groot-foto', b),
   stuk: () => app.alles().find(x => x.id === id),
-  wijzig: fn => app.bij(s => { (s.items[id] ||= {}).fotos = fn(extraFotos({ ...s.nieuw.find(x => x.id === id), ...s.items[id] })); }),
+  soorten: verkoop ? [FOTO_SOORTEN[0], ...VERKOOP_FOTOS, FOTO_SOORTEN[4]] : FOTO_SOORTEN,
+  wijzig: fn => { app.bij(s => { (s.items[id] ||= {}).fotos = fn(extraFotos({ ...s.nieuw.find(x => x.id === id), ...s.items[id] })); }); na(); },
 });
