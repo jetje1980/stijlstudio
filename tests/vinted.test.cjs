@@ -6,7 +6,7 @@ const typen = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 const server = http.createServer((q, r) => {
   const f = path.join(root, decodeURIComponent(q.url.split('?')[0]).replace(/\/$/, '/index.html'));
   fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end(); } else { r.writeHead(200, { 'content-type': typen[path.extname(f)] || 'application/octet-stream' }); r.end(d); } });
-}).listen(8797, '127.0.0.1');
+}).listen(8840, '127.0.0.1');
 const { chromium } = require('playwright');
 let fout = 0;
 const ok = (c, t, extra) => { console.log((c ? '✓ ' : '✗ ') + t + (!c && extra ? '  → ' + extra : '')); if (!c) fout++; };
@@ -20,7 +20,7 @@ const ok = (c, t, extra) => { console.log((c ? '✓ ' : '✗ ') + t + (!c && ext
   const staat = () => p.evaluate(() => JSON.parse(localStorage.getItem('stijlstudio-v2')));
   const map = await require('./fotomap.cjs')(p);
   const JPG = Buffer.from('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=', 'base64');
-  const url = 'http://127.0.0.1:8797/';
+  const url = 'http://127.0.0.1:8840/';
   await p.goto(url + '#kast'); await p.waitForSelector('#raster .tegel', { timeout: 15000 });
   const id = await p.$eval('#raster .tegel', x => x.dataset.item);
   await p.click(`#raster [data-item="${id}"]`);
@@ -51,8 +51,6 @@ const ok = (c, t, extra) => { console.log((c ? '✓ ' : '✗ ') + t + (!c && ext
     await p.waitForFunction(([x, s]) => ((JSON.parse(localStorage.getItem('stijlstudio-v2')).items[x] || {}).fotos || []).some(f => f.soort === s), [id, k]);
   }
   ok(/Alles is er/.test(await mist()), 'met de foto\'s is alles er', await mist());
-  if (process.env.PLAAT) await p.locator('.blad-achter.open').screenshot({ path: process.env.PLAAT });
-  if (process.env.PLAAT) { await p.waitForTimeout(3500); await p.locator('.blad-achter.open h3').evaluate(x => x.scrollIntoView()); await p.screenshot({ path: process.env.PLAAT.replace('.png', '2.png') }); }
   await vul('link', 'https://www.vinted.nl/items/123-top?referrer=x'); await bewaar();
   i = (await staat()).items[id];
   ok(i.verkoop.link === 'https://www.vinted.nl/items/123-top' && /^\d{4}-/.test(i.verkoop.sinds), 'link bewaard met datum');
