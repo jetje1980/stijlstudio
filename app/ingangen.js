@@ -93,25 +93,28 @@ export function achter(ingang, kast, ctx, datum, look = null, aantal = 6) {
   return zoek([]);
 }
 
-// ── Verder spelen met één stuk ──────────────────────────────────────────────
-// Koos je een stuk, dan blijft dat vast en kies je er zelf een kleurmanier bij,
-// een sfeer of iemand die je volgt, of allebei. `keuze`: {methode, sfeer, stijl}.
+// ── Spelen met je look ──────────────────────────────────────────────────────
+// `stuk` blijft vast (of null: alles mag anders) en je kiest er zelf een
+// kleurmanier bij, een sfeer of iemand die je volgt, of allebei. `keuze`:
+// {methode, palet, sfeer, stijl}; met `palet` blijven het precies die kleuren.
 // Komt er niets goeds uit, dan is de lijst leeg: liever dat dan iets geforceerds.
 export function speel(stuk, keuze, kast, ctx, datum, aantal = 6) {
   const r = keuze.stijl && keuze.stijl.recept;
+  const vast = stuk ? [stuk.id] : [];
   // elke keuze zijn eigen duwtje, anders zie je steeds dezelfde jas en tas
   const eigen = [keuze.methode, keuze.sfeer, keuze.stijl && keuze.stijl.id].join('|');
-  const c = { ...ctx, dag: dagNr(datum) + Math.round(lot(eigen, 1) * 1000), seed: 0, anker: [stuk.id],
+  const c = { ...ctx, dag: dagNr(datum) + Math.round(lot(eigen, 1) * 1000), seed: 0, anker: vast,
     ...(r ? { stijl: r, printMix: !!r.printMix } : {}), ...(keuze.sfeer ? { sfeer: [keuze.sfeer], sfeerKracht: 2.5 } : {}) };
   const zoek = (extra, diep = keuze.sfeer || r ? 20 : aantal) => {
     let l = stelVoor(kast, { ...c, ...extra }, diep);
-    if (keuze.sfeer) l = l.map(o => [o, sfeerDragers(o, keuze.sfeer, [stuk.id])]).filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1] || b[0].score - a[0].score).map(([o]) => o);
+    if (keuze.sfeer) l = l.map(o => [o, sfeerDragers(o, keuze.sfeer, vast)]).filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1] || b[0].score - a[0].score).map(([o]) => o);
     // eerst beter zoeken, dan pas zeggen dat het niet lukt
     if (keuze.sfeer && !l.length && diep < 40) return zoek(extra, 40);
     return (r ? opStijl(l, r, ctx.weer) : l).slice(0, aantal);
   };
   if (!keuze.methode) return zoek({});
+  if (keuze.palet) return zoek({ inKleding: true, palet: keuze.palet });
   const uit = zoek({ methode: keuze.methode, inKleding: true });
   // Heb je geen winterjas in die kleur, dan is alles onder je jas één kleur.
-  return uit.length || keuze.methode !== 'mono' ? uit : zoek({ inKleding: true, palet: [hoofdkleur(stuk)] });
+  return uit.length || keuze.methode !== 'mono' || !stuk ? uit : zoek({ inKleding: true, palet: [hoofdkleur(stuk)] });
 }

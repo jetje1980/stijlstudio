@@ -30,12 +30,39 @@ const ok = (w, t, extra = '') => { console.log(w ? 'ok  ' : 'FOUT', t, w ? '' : 
   const drie = () => p.$$eval('.liever button span', x => x.map(e => e.textContent));
   const tik = async n => { await p.click(`#liever [data-in="${n}"]`); await p.waitForFunction(k => document.querySelector(`#liever [data-in="${k}"]`)?.getAttribute('aria-pressed') === 'true', n); };
 
-  ok(!(await p.$('#speel')), 'eerst is het rustig: spelen kan pas met een stuk');
+  ok(await p.$$eval('#speel .chips', x => x.length) === 3 && !(await p.$('#speel .chip.aan')), 'spelen staat er altijd, met kleur, sfeer en influencers elk op een eigen rij');
+  ok(await p.evaluate(() => document.querySelector('#vandaag').compareDocumentPosition(document.querySelector('#speel')) & 4 && document.querySelector('#speel').compareDocumentPosition(document.querySelector('.liever')) & 4), 'direct onder je look, boven Of liever');
   await p.waitForTimeout(4000);   // een kleur die niets oplevert is dan al vervangen
   const eerste = await look(), d1 = await drie();
   ok(d1.length === 3 && /^Zoals Proef/.test(d1[0]) && /^Met je /.test(d1[1]), 'een stijl, een stuk en een kleur', JSON.stringify(d1));
   ok(!(await p.$('#vandaag [data-v="andere"]')) && !/Zin in/.test(await p.textContent('#vandaag')), 'de oude links zijn weg');
   if (process.env.FOTO) await p.screenshot({ path: process.env.FOTO, fullPage: true });
+
+  await p.click('#vandaag [data-v="speel"]'); await p.waitForTimeout(900);
+  ok(await p.$eval('#speel', e => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.top < 500; }), 'bovenaan je look brengt één tik je bij het spelen');
+
+  // Spelen zonder eerst iets te kiezen: het stuk van vandaag blijft, tot je het loslaat.
+  const klaar = () => p.waitForFunction(() => !document.querySelector('#liever').dataset.bezig && document.querySelector('#speel') && !/Even zoeken/.test(document.querySelector('#speel').textContent));
+  const chip = async w => { await p.click(`#speel [data-w="${w}"]`); await klaar(); };
+  const aan = () => p.$$eval('#speel .chip.aan', x => x.map(e => e.dataset.w));
+  const vast = await p.$eval('.speel-vast', x => x.textContent.match(/^Je (.*) blijft\./)[1]);
+  ok(eerste.includes(vast), 'er staat bij welk stuk blijft', vast);
+  const uit = { ja: 0, fout: [] };
+  for (const w of ['accent', 'tonsurton', 'accent', 'cosy', 'cosy', '@proef']) {
+    const voor = await look(), was = await aan(); await chip(w);
+    const nu = await aan(), zin = await p.textContent('[data-speelzin]');
+    if (/lukt bij dit weer niet/.test(zin)) { if (await look() !== voor || nu.join() !== was.join() || !/Zet het stuk los/.test(zin)) uit.fout.push(w); }
+    else if (nu.length) { uit.ja++; if (!(await look()).includes(vast)) uit.fout.push(w); }
+    else if (await look() !== eerste) uit.fout.push('uit ' + w);
+  }
+  ok(uit.ja && !uit.fout.length, 'meteen spelen: je stuk blijft erin, of hij zegt eerlijk dat het niet lukt', JSON.stringify(uit));
+  await p.click('.speel-vast'); await klaar();
+  ok(/Alles mag anders/.test(await p.textContent('.speel-vast')), 'los te zetten');
+  if (!(await aan()).includes('@proef')) await chip('@proef');
+  ok((await aan()).includes('@proef') && /Zoals Proef/.test(await p.textContent('[data-waaromdit]')), 'los: een look zoals je influencer', JSON.stringify(await aan()));
+  await p.click('#speel [data-in="terug"]'); await p.waitForTimeout(200);
+  ok(await look() === eerste && !(await aan()).length, 'terug: je eerste look, niets aangetikt');
+  ok(JSON.stringify(await drie()) === JSON.stringify(d1), 'Of liever blijft hetzelfde terwijl je speelt');
 
   const stuk = await p.$eval('.liever [data-in="1"] span', x => x.firstChild.textContent.replace('Met je ', '').replace('…', '').slice(0, 14));
   await tik(1);
@@ -79,7 +106,7 @@ const ok = (w, t, extra = '') => { console.log(w ? 'ok  ' : 'FOUT', t, w ? '' : 
   ok(!los.aan.length && los.look.includes(stuk) && los.look === l1, 'weer uitgetikt: gewoon met je stuk', JSON.stringify(los));
 
   await tik(0);
-  ok(!(await p.$('#speel')), 'bij een stijl staan de rijtjes er niet');
+  ok((await aan()).join() === '@proef' && !(await p.$('.speel-vast')), 'bij een stijl staat die al aan in het rijtje');
   ok(/Zoals Proef/.test(await p.textContent('[data-waaromdit]')), 'in een stijl: dat staat erboven');
   await p.waitForTimeout(4000);   // de kleur wordt op de achtergrond geprobeerd
   await tik(2);
