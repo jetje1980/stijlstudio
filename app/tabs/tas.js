@@ -992,6 +992,9 @@ function openBewaard(el, app, id) {
   if (tas.modus === 'kies') { tas.uitkomst = null; tas.herstel = t.plan; }
   else {
     tas.uitkomst = vanPlan(app, t.plan);
+    // wat jij mee wilde maar in geen outfit zit, hoort ook op de paklijst
+    const al = new Set(tas.uitkomst.koffer.map(k => k.item.id));
+    tas.uitkomst.koffer.push(...tas.moetMee.filter(id => !al.has(id) && app.item(id)).map(id => ({ item: app.item(id), keer: 0 })));
     tas.uitkomst.ookMee = (t.ookMee || []).map(x => ({ item: app.item(x.id), waarom: x.waarom })).filter(x => x.item);
   }
   tasTab(el, app);
