@@ -17,6 +17,7 @@ import { huidigeSmaak } from './inspo.js';
 import { detail as itemDetail } from './kast.js';
 import { soortLabel } from './fotos.js';
 import { metMij, beeldVan, mijTab, aantalBeelden } from '../aanmij.js';
+import { afstylenHtml, koppelAfstylen } from './afstylen.js';
 import { dag, draag, dragenHtml, koppelDragen, onthoudLook } from './dragen.js';
 
 const MANIEREN = ['tonsurton', 'mono', 'accent', 'analoog', 'split', 'colorblock', 'neutraal'];
@@ -625,11 +626,15 @@ export function toonBewaard(app, id, klaar) {
   if (!o) return;
   const uit = vanIds(app, o.items, context(app, o.stijl || ''));
   const b = blad('<div id="outfit-in"></div>', { opSluiten: klaar });
+  // Eerst deze: een tik in de versie van een ander hoort niet bij jouw outfit.
+  const schoon = koppelAfstylen(b, app, o, () => uit, context(app, ''));
   const teken = () => {
+    schoon();
     $('#outfit-in', b).innerHTML = `
       ${o.afbeelding ? `<img class="groot-foto" src="${esc(foto(o.afbeelding, 900))}" alt="">` : ''}
       <h2>${esc(o.naam)}</h2>
       ${outfitHtml(uit, { notitie: o.notitie, waarom: o.waarom, stijl: o.stijl })}
+      ${afstylenHtml(app, uit.items)}
       <div class="rij" style="margin-top:12px">
         <button class="knop" data-a="kaart" type="button">Kaart opslaan</button>
         <button class="knop licht" data-a="vandaag" type="button">Vandaag aan</button>

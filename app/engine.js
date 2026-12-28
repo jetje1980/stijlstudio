@@ -1120,6 +1120,44 @@ export function alternatieven(kast, outfit, rol, ctx, max = 12) {
   return uit.slice(0, max);
 }
 
+// Een look die jij al hebt, afgestyled door iemand anders (`ctx.stijl`): je
+// jurk, trui, broek en vest blijven, en alleen wat je er makkelijk omheen wisselt
+// mag anders. Stap voor stap de beste wissel, tot er niets meer bij komt. Een wissel
+// kost punten, dus er verandert alleen iets als de look er echt van opknapt.
+// Zonder jas komt er geen jas of wintermuts bij: misschien ben je binnen.
+const AFSTYLEN = { schoen: 2, tas: 2, muts: 2, sjaal: 2, riem: 2, sieraad: 2, laag: 6, jas: 4 };
+const LOS = ['muts', 'sjaal', 'riem', 'sieraad', 'tas'];   // kan er ook gewoon af
+export function afstylen(kast, outfit, ctx, max = 4) {
+  ctx = metSets(kast, ctx);
+  const p = pools(kast, { ...ctx, anker: outfit.items.map(i => i.id) });
+  // Je zonnebril staat op de plek van de sjaal: opzij, dan blijft hij gewoon op.
+  const { sjaal, ...rest } = outfit.slots, bril = sjaal && sjaal.soort !== 'sjaal';
+  const begin = maakOutfit(bril ? { ...rest, extra: [...(rest.extra || []), sjaal] } : { ...outfit.slots }, ctx), bezet = new Set();
+  const wissels = [];
+  let nu = begin;
+  while (wissels.length < max) {
+    let beste = null;
+    for (const [rol, kost] of Object.entries(AFSTYLEN)) {
+      if (bezet.has(rol) || (rol === 'jas' && !nu.slots.jas) || (rol === 'laag' && nu.slots.laag)) continue;
+      const van = nu.slots[rol] || null;
+      for (const naar of [...(p[rol] || []), ...(van && LOS.includes(rol) ? [null] : [])]) {
+        if (naar === van || (naar && nu.items.includes(naar))) continue;
+        if (naar && naar.soort === 'muts' && !van && !nu.slots.jas) continue;
+        const slots = { ...nu.slots, [rol]: naar };
+        if (!naar) delete slots[rol];
+        const o = maakOutfit(slots, ctx);
+        if (nieuweFout(nu, o)) continue;
+        const winst = o.score - nu.score - (van ? kost : kost / 2);
+        if (winst > 1 && (!beste || winst > beste.winst)) beste = { winst, o, rol, van, naar };
+      }
+    }
+    if (!beste) break;
+    nu = beste.o; bezet.add(beste.rol);
+    wissels.push({ rol: beste.rol, van: beste.van, naar: beste.naar });
+  }
+  return { outfit: nu, begin, wissels };
+}
+
 // ── DE TAS ───────────────────────────────────────────────────────────────────
 // Eerst de koffer, dan de outfits eruit. De koffer wordt gekozen op hoeveel
 // goede, verschillende outfits hij oplevert: elk stuk moet zijn plek verdienen.
