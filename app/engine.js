@@ -7,6 +7,7 @@ import { keur as keurBroekSchoen, isHogeLaars } from './broek-schoen.js';
 import { STOPBAAR, instopbaar } from './vorm.js';
 import { printMix, printsIn, printGrootte } from './prints.js';
 import { geheel, geheelKost } from './geheel.js';
+import { stofDuw, stofMix, hogeHals } from './stof.js';
 import { stijlPunten, heeftKern, wilRiem, wilPet, nooitInStijl } from './stijlen.js';
 
 export const ROLLEN_KLEDING = ['boven', 'onder', 'heel', 'laag', 'jas'];
@@ -230,6 +231,13 @@ export function laagProbleem(laag, b) {
   return null;
 }
 
+// ── DUNNE JAS BIJ KOU ────────────────────────────────────────────────────────
+// Een jas zonder wol, bont of leer is geen winterjas. Staat er `overjas` bij het
+// stuk (Jet, 28 dec 2026: de wijde nylon Massimo Dutti), dan kan hij bij kou
+// wel, mits er een dik vest, een dikke trui of een fleece onder zit.
+const dunneJas = j => !/wol|kunstbont|fleece|leer|mohair/.test(j.materiaal || '') && j.textuur !== 'pluizig';
+const overIetsDiks = o => !!(o.slots.jas && o.slots.jas.overjas) && [o.slots.laag, o.slots.boven].some(i => i && laagVan(i) === 'midden' && i.warmte >= 3 && mouwen(i) !== 'geen');
+
 // ── RAPPORTREGELS ────────────────────────────────────────────────────────────
 export { instopbaar, printMix, printGrootte };
 
@@ -286,6 +294,9 @@ export function controleer(o, rapport, ctx = {}) {
     problemen.push({ regel: 'laagjes', tekst: `Twee jassen over elkaar (${buiten.map(i => i.naam).join(' en ')}): kies er één.` });
   else if (laag && o.slots.jas && boven && laagVan(boven) === 'midden' && laagVan(laag) === 'midden')
     problemen.push({ regel: 'laagjes', tekst: `Onder je jas is ${boven.naam} of ${laag.naam} genoeg.` });
+
+  if (ctx.weer === 'koud' && o.slots.jas && o.slots.jas.overjas)
+    tips.push(overIetsDiks(o) ? `${o.slots.jas.naam} is dun, maar met iets diks eronder warm genoeg.` : `${o.slots.jas.naam} is dun: doe er bij kou een dik vest of een fleece onder.`);
 
   // Wat onder je jas zit moet erin passen: een wijde blazer of vest onder een
   // korte of getailleerde jas propt, en pluizig onder pluizig wordt een bol.
@@ -359,7 +370,7 @@ export function controleer(o, rapport, ctx = {}) {
   const gezicht = boven || heel;
   if (gezicht && /grijs|antraciet|champagne/.test(gezicht.kleur[0] || '') && !/gebreid|pluizig/.test(gezicht.textuur))
     tips.push('Grijs vlak bij je gezicht maakt je fletser; een sjaaltje in roze of lichtblauw helpt.');
-  if (gezicht && gezicht.hals && /col|hoog|gesloten/i.test(gezicht.hals)) tips.push('Een hoge hals is massief voor jou; open hem met een ketting of sjaal.');
+  if (hogeHals(gezicht)) tips.push('Een hoge hals is massief voor jou; open hem met een ketting of sjaal.');
   if (boven && boven.pasvorm === 'wijd' && onder && onder.pasvorm !== 'wijd' && STOPBAAR.has(boven.soort)) tips.push('Oversized bewust stylen: half instoppen of mouwen oprollen.');
   if (o.kleur.methode === 'colorblock') tips.push('Colorblocking mag; je rapport zoekt nu vooral balans.');
   if (ctx.stijl) return losgelaten(problemen, tips, ctx);
@@ -503,9 +514,8 @@ export function score(o, ctx) {
   // soepel + stevig
   const tex = new Set(kleding.map(i => i.textuur));
   if (tex.size >= 2) s += 1;
-  const soepel = kleding.some(i => ['glad', 'glans', 'fijn gebreid', 'kant', 'linnen'].includes(i.textuur));
-  const stevig = kleding.some(i => ['denim', 'structuur', 'leer', 'suède', 'grof gebreid'].includes(i.textuur));
-  if (soepel && stevig) s += 1;
+  // welke stoffen elkaar sterker maken: rapport, stylisten en influencers
+  s += stofMix(o).punten;
 
   // Taille: een hoge taille geeft je direct meer vorm (rapport). Een kort
   // bovenstuk op een lage taille laat precies zien wat je niet wilt laten zien.
@@ -624,7 +634,7 @@ export function score(o, ctx) {
     s += Math.min(warmte, 9) * 0.3 - (o.slots.jas ? 0 : 3);
     // een spijker- of linnen jasje is geen winterjas
     const jas = o.slots.jas;
-    if (jas && !/wol|kunstbont|fleece|leer|mohair/.test(jas.materiaal || '') && jas.textuur !== 'pluizig') s -= 2.5;
+    if (jas && dunneJas(jas) && !overIetsDiks(o)) s -= 2.5;
   }
   if (k === 'fris') s += (o.slots.laag || o.slots.jas) ? 1 : -1;
   if ((k === 'fris' || k === 'koud') && o.slots.muts) s += 0.4;
@@ -633,6 +643,12 @@ export function score(o, ctx) {
   // een warme jas is bij fris weer genoeg; nog een vest eronder wordt stapelen
   if (k !== 'koud' && o.slots.jas && o.slots.jas.warmte >= 3 && o.slots.laag && o.slots.boven && mouwen(o.slots.boven) === 'lang') s -= o.slots.jas.pasvorm === 'wijd' ? 2.5 : 1.2;
   if (k === 'warm') s -= Math.max(0, warmte - 4) * 0.8;
+  // waar het van gemaakt is: een duwtje, zie stof.js
+  s += stofDuw(o, k);
+  // Een hoge hals is massief voor jou (rapport), tenzij er een ketting of
+  // sjaal op zit.
+  if (!vrij && !o.slots.sjaal && !(o.slots.sieraad && /ketting/i.test(`${o.slots.sieraad.naam} ${o.slots.sieraad.beschrijving || ''}`)))
+    s -= hogeHals(o.slots.boven || o.slots.heel) * 0.8;
 
   // wat zij eerder wegwisselde of juist koos
   const geheugen = ctx.geheugen || {};
@@ -983,6 +999,7 @@ export function dagLook(kast, ctx, datum, n = 0, eerder = []) {
   const teDun = i => ctx.weer === 'koud' && i.rol === 'laag' && laagVan(i) === 'buiten';
   const vast = [...inBeeld].filter(i => i.rol !== 'tas' && !recent.has(i.id) && !teDun(i)).sort((a, b) => lot(a.id, 7) - lot(b.id, 7));
   const gehad = new Set(eerder.flatMap(o => o.items.filter(i => KERN.includes(i.rol)).map(i => i.id)));
+  for (const o of eerder) if (o.centraal) gehad.add(o.centraal.id);
   // "Andere" is echt anders: geen boven- of onderstuk van zonet, en ook niet
   // dezelfde laag en jas als in de vorige.
   for (const o of eerder.slice(-2)) for (const r of ['laag', 'jas']) if (o.slots[r]) gehad.add(o.slots[r].id);
@@ -1006,13 +1023,14 @@ export function dagLook(kast, ctx, datum, n = 0, eerder = []) {
   // accent. Lukt de manier niet met dit stuk, dan mag het vrij.
   const vormen = DAG_VORM[(dag + n) % DAG_VORM.length];
   const manier = DAG_MANIER[(dag + n) % DAG_MANIER.length];
-  const goed = o => o && o.score >= DAG_VLOER[ctx.weer || 'mild'] && !['mix', 'colorblock'].includes(o.kleur.methode);
+  // iets nieuws wil je snel zien: dat mag een fractie minder scoren
+  const goed = (o, nieuw) => o && o.score >= DAG_VLOER[ctx.weer || 'mild'] - (nieuw ? 1.5 : 0) && !['mix', 'colorblock'].includes(o.kleur.methode);
   let nood = null;
   for (const [k, i] of kandidaten.entries()) {
     // de nieuwe muts niet bij elke kandidaat proberen: dat kost te veel tijd op een telefoon
     for (const mee of extra && k < 2 ? [extra, null] : [null]) for (const methode of manier ? [manier, null] : [null]) {
       const o = stelVoor(kast, { ...c, vormen, methode, uitsluiten, anker: mee ? [i.id, mee.id] : [i.id] }, 1)[0];
-      if (goed(o)) return { ...o, centraal: i };
+      if (goed(o, voorrang.includes(i))) return { ...o, centraal: i };
       if (o && (!nood || o.score > nood.score)) nood = { ...o, centraal: i };
     }
   }

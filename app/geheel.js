@@ -8,6 +8,7 @@
 // score telt het zwakste onderdeel dubbel: mooie kleuren maken een pump onder
 // een joggingbroek niet goed. Het zijn richtlijnen (60/30/10 ook), dus dit
 // verbiedt nooit iets. Rekenen, geen AI.
+import { stofMix } from './stof.js';
 import { info, hex, hoofdkleur, buren } from './kleur.js';
 import { instopbaar, vlakVan, tweedeDeel, silhouetVan, verhouding, klopt } from './vorm.js';
 
@@ -133,6 +134,8 @@ export function geheelKost(o, ctx) {
 export function samen(o, ctx = {}, mix = null) {
   const g = geheel(o, ctx), regels = klopt(o), l = o.items.filter(i => !weet(i).sieraad);
   if (ctx.vrij) g.wringt = [];   // de stijl van een ander breekt regels expres
+  const mixen = stofMix(o), stofregel = regels.find(r => r[0] === 'Stof');
+  if (mixen.zin) { if (stofregel) stofregel[1] = mixen.zin; else regels.push(['Stof', mixen.zin]); }
   const n = l.filter(i => weet(i).kleding || i.rol === 'schoen').map(i => weet(i).net);
   const sport = n.filter(x => x <= 1.5).length, netjes = n.filter(x => x >= 3.5).length;
   regels.splice(1, 0, ['Stijl', mix ? `${mix.basis === 'stoer' ? 'stoer, met iets liefs' : 'lief, met iets stoers'}: ${mix.pop.naam}.`

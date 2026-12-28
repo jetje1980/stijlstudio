@@ -144,6 +144,7 @@ export function detail(app, id, klaar) {
       <dt>Kleur</dt><dd>${i.kleur.map(k => stip(k) + ' ' + esc(k)).join(' &nbsp; ') || '—'}</dd>
       <dt>Soort</dt><dd>${esc([i.soort, i.snit, i.snit ? '' : i.pasvorm, TAILLE[i.taille], i.lengte].filter(Boolean).join(' · '))}</dd>
       <dt>Stof</dt><dd>${esc(i.textuur)}${i.materiaal ? ' · ' + esc(i.materiaal) : ''}${i.print ? ' · ' + esc(i.print) : ''}</dd>
+      ${i.overjas ? '<dt>Bij kou</dt><dd>als overjas, over een dik vest of een fleece</dd>' : ''}
       <dt>Gedragen</dt><dd>${log.length ? `${log.length}× · laatst ${datum(log[0])}` : 'nog niet bijgehouden'}</dd>
       <dt>In outfits</dt><dd>${inOutfits.length}</dd>
       ${maatje ? `<dt>Set</dt><dd>met ${esc(maatje.naam)}</dd>` : ''}

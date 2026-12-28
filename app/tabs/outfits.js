@@ -18,6 +18,7 @@ import { detail as itemDetail } from './kast.js';
 import { soortLabel } from './fotos.js';
 import { metMij, beeldVan, mijTab, aantalBeelden } from '../aanmij.js';
 import { afstylenHtml, koppelAfstylen } from './afstylen.js';
+import { afstylTip } from '../afstyltip.js';
 import { dag, draag, dragenHtml, koppelDragen, onthoudLook } from './dragen.js';
 
 const MANIEREN = ['tonsurton', 'mono', 'accent', 'analoog', 'split', 'colorblock', 'neutraal'];
@@ -428,6 +429,14 @@ function koppelIngang(el, app) {
   };
 }
 
+// De afstyltip van de look van vandaag, één keer uitgerekend per look.
+let tipVoor = '', tipTekst = '';
+function tipVandaag(app, o) {
+  const k = o.items.map(i => i.id).join(',');
+  if (k !== tipVoor) { tipVoor = k; tipTekst = afstylTip(app, o, vandaagCtx(app)); }
+  return tipTekst;
+}
+
 function vandaag(el, app, opnieuw) {
   const plek = $('#vandaag', el);
   if (!plek) return;
@@ -450,7 +459,7 @@ function vandaag(el, app, opnieuw) {
   plek.innerHTML = (!o ? '<p class="klein">Ik vind nu niets passends. Kijk of je kast labels heeft.</p>' + meer('')
     : (ingang ? speelKop(app) : waaromDit(app, o))
     + '<button type="button" class="kan-ook naar-speel" data-v="speel">Speel met deze look ↓</button>'
-    + outfitHtml(o, { nieuw: nieuwInKast(app), stijl: (stijlNu() || {}).id }) + samenHtml(o, { methode: ingang ? ingang.speel.kleur : null, vrij: !!stijlNu() }) + `
+    + outfitHtml(o, { nieuw: nieuwInKast(app), stijl: (stijlNu() || {}).id, afstyl: tipVandaag(app, o) }) + samenHtml(o, { methode: ingang ? ingang.speel.kleur : null, vrij: !!stijlNu() }) + `
     <div class="rij" style="margin-top:10px">
       <button class="knop" data-v="aan" type="button">Vandaag aan</button>
       <button class="knop licht" data-v="netniet" type="button">Net niet</button>
@@ -633,7 +642,7 @@ export function toonBewaard(app, id, klaar) {
     $('#outfit-in', b).innerHTML = `
       ${o.afbeelding ? `<img class="groot-foto" src="${esc(foto(o.afbeelding, 900))}" alt="">` : ''}
       <h2>${esc(o.naam)}</h2>
-      ${outfitHtml(uit, { notitie: o.notitie, waarom: o.waarom, stijl: o.stijl })}
+      ${outfitHtml(uit, { notitie: o.notitie, waarom: o.waarom, stijl: o.stijl, afstyl: /afstylen:/i.test(o.notitie || '') ? '' : afstylTip(app, uit, context(app, '')) })}
       ${afstylenHtml(app, uit.items)}
       <div class="rij" style="margin-top:12px">
         <button class="knop" data-a="kaart" type="button">Kaart opslaan</button>
@@ -690,7 +699,14 @@ export function toonBewaard(app, id, klaar) {
 }
 
 export const SLOT_NAAM = { boven: 'boven', onder: 'onder', heel: 'jurk/set', laag: 'laag', jas: 'jas', schoen: 'schoenen', tas: 'tas', riem: 'riem', sjaal: 'accessoire', muts: 'muts of pet', sieraad: 'sieraad' };
-export function outfitHtml(o, { notitie, waarom, tip, stijl, zo, nieuw = [] } = {}) {
+// De notitie bij een bewaarde look: hoe je het draagt, en op een eigen regel
+// "Afstylen: …" (jas, muts, sieraden, tas). Altijd te zien, ook naast het waarom.
+function notitieRegels(notitie) {
+  return String(notitie || '').split('\n').map(t => t.trim()).filter(Boolean)
+    .map(t => /^Afstylen:/i.test(t) ? `<b>Afstylen:</b> ${esc(t.replace(/^Afstylen:\s*/i, ''))}` : esc(t));
+}
+
+export function outfitHtml(o, { notitie, waarom, tip, stijl, zo, nieuw = [], afstyl } = {}) {
   const volgorde = ['boven', 'onder', 'heel', 'laag', 'jas', 'schoen', 'tas', 'muts', 'riem', 'sjaal', 'sieraad'];
   const stukken = volgorde.filter(s => o.slots[s]).map(s => [s, o.slots[s]]).concat((o.slots.extra || []).map(i => ['extra', i]));
   const fam = o.kleur.familie || (o.kleur.accent && o.kleur.accent[0]) || (o.kleur.families || []).join(' + ');
@@ -701,7 +717,7 @@ export function outfitHtml(o, { notitie, waarom, tip, stijl, zo, nieuw = [] } = 
       ${i.foto ? `<img src="${esc(foto(i.foto, 300))}" alt="" loading="lazy">` : `<span class="leeg" style="display:grid;place-items:center">${stip(i.kleur[0], 30)}</span>`}
       <span>${esc(i.naam)}</span>${nieuw.includes(i.id) ? '<b class="nieuw">nieuw</b>' : ''}${s !== 'extra' ? '<i>↻</i>' : ''}</button>`).join('')}</div>`, stijl, zo)}
     ${waarom ? `<p class="waarom">${esc(waarom)}</p>` : ''}
-    ${(o.check.tips.length || tip || notitie) ? `<ul class="tips">${[tip, ...o.check.tips].filter(Boolean).map(t => `<li>${esc(t)}</li>`).join('')}${notitie && !waarom ? `<li>${esc(notitie.slice(0, 220))}</li>` : ''}</ul>` : ''}
+    ${(o.check.tips.length || tip || notitie || afstyl) ? `<ul class="tips">${[tip, ...o.check.tips].filter(Boolean).map(t => `<li>${esc(t)}</li>`).join('')}${notitieRegels(notitie).map(t => `<li>${t}</li>`).join('')}${afstyl && !/afstylen:/i.test(notitie || '') ? `<li data-afstyl><b>Afstylen:</b> ${esc(afstyl)}</li>` : ''}</ul>` : ''}
     ${o.check.problemen.length ? `<ul class="tips">${o.check.problemen.map(p => `<li>⚠︎ ${esc(p.tekst)}</li>`).join('')}</ul>` : ''}`;
 }
 
