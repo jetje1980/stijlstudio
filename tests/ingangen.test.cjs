@@ -30,6 +30,7 @@ const ok = (w, t, extra = '') => { console.log(w ? 'ok  ' : 'FOUT', t, w ? '' : 
   const drie = () => p.$$eval('.liever button span', x => x.map(e => e.textContent));
   const tik = async n => { await p.click(`#liever [data-in="${n}"]`); await p.waitForFunction(k => document.querySelector(`#liever [data-in="${k}"]`)?.getAttribute('aria-pressed') === 'true', n); };
 
+  ok(!(await p.$('#speel')), 'eerst is het rustig: spelen kan pas met een stuk');
   await p.waitForTimeout(4000);   // een kleur die niets oplevert is dan al vervangen
   const eerste = await look(), d1 = await drie();
   ok(d1.length === 3 && /^Zoals Proef/.test(d1[0]) && /^Met je /.test(d1[1]), 'een stijl, een stuk en een kleur', JSON.stringify(d1));
@@ -47,7 +48,34 @@ const ok = (w, t, extra = '') => { console.log(w ? 'ok  ' : 'FOUT', t, w ? '' : 
   await p.click('#vandaag [data-v="nee"]'); await p.waitForTimeout(200);
   ok(await look() !== voorNee && (await look()).includes(stuk), 'nee: de volgende in dezelfde richting');
 
+  // Verder spelen: het stuk blijft vast, kleur en stijl tik je erbij.
+  const speel = async w => {
+    await p.click(`#speel [data-w="${w}"]`);
+    await p.waitForFunction(() => !document.querySelector('#liever').dataset.bezig && document.querySelector('#speel') && !/Even zoeken/.test(document.querySelector('#speel').textContent));
+    return { aan: await p.$$eval('#speel .chip.aan', x => x.map(e => e.dataset.w)), look: await look(), zin: await p.textContent('[data-speelzin]'), dood: await p.$$eval('#speel .lukt-niet', x => x.map(e => e.dataset.w)) };
+  };
+  ok((await p.$$('#speel .chip')).length === 12, 'spelen: zes kleurmanieren, vijf sferen en je influencer');
+  const tel = { ja: 0, nee: 0, fout: [] };
+  for (const w of ['mono', 'tonsurton', 'accent', 'analoog', 'split', 'colorblock']) {
+    const voor = await look(), u = await speel(w);
+    if (u.aan.includes(w)) { tel.ja++; if (!u.look.includes(stuk) || u.zin) tel.fout.push(w); }
+    else { tel.nee++; if (u.look !== voor || !/lukt bij dit weer niet mooi/.test(u.zin) || !u.dood.includes(w)) tel.fout.push(w); }
+  }
+  ok(tel.ja && !tel.fout.length, 'een kleurmanier: met je stuk erin, of eerlijk dat het niet lukt', JSON.stringify(tel));
+  const nuAan = await p.$$eval('#speel .chip.aan', x => x.map(e => e.dataset.w));
+  if (nuAan[0] !== 'accent') await speel('accent');
+  const cosy = await speel('cosy');
+  ok(cosy.aan.join() === 'accent,cosy' && cosy.look.includes(stuk) && /Neutraal \+ accent en Comfy/.test(await p.textContent('[data-waaromdit]')), 'kleur en stijl samen', JSON.stringify(cosy));
+  if (process.env.FOTO2) await p.screenshot({ path: process.env.FOTO2, fullPage: true });
+  await p.click('#liever [data-in="volgende"]'); await p.waitForTimeout(200);
+  const nog = await look();
+  ok(nog !== cosy.look && nog.includes(stuk) && (await p.$$('#speel .chip.aan')).length === 2, 'nog zo een: een andere look, zelfde keuze');
+  await speel('accent');
+  const los = await speel('cosy');
+  ok(!los.aan.length && los.look.includes(stuk) && los.look === l1, 'weer uitgetikt: gewoon met je stuk', JSON.stringify(los));
+
   await tik(0);
+  ok(!(await p.$('#speel')), 'bij een stijl staan de rijtjes er niet');
   ok(/Zoals Proef/.test(await p.textContent('[data-waaromdit]')), 'in een stijl: dat staat erboven');
   await p.waitForTimeout(4000);   // de kleur wordt op de achtergrond geprobeerd
   await tik(2);

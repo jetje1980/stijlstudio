@@ -51,6 +51,19 @@ function sfeerPunten(o, sf) {
   return t + (sf.methode[o.kleur.methode] || 0);
 }
 
+// Hoeveel stukken dragen deze sfeer echt? Kleding en schoenen, zonder het stuk
+// dat jij vastzette. Een sfeer is een voorkeur, geen eis, dus zonder deze
+// telling heet een joggingbroek met UGG's ook "vrouwelijk". Nul als er iets
+// botst (hakken bij cosy) of als niets de sfeer duidelijk zet.
+export function sfeerDragers(o, sfeer, vast = []) {
+  const sf = SFEREN[sfeer];
+  const punt = i => sfeer === 'vrouwelijk' && /ugg|sneeuw|biker/i.test(i.naam) ? 0
+    : (sf.soort[i.soort] || 0) + ((sf.textuur || {})[i.textuur] || 0) + (i.print ? (sf.print || {})[i.print] || 0 : 0) + (i.snit ? (sf.snit || {})[i.snit] || 0 : 0);
+  const p = o.items.filter(i => [...ROLLEN_KLEDING, 'schoen'].includes(i.rol)).map(i => [punt(i), vast.includes(i.id)]);
+  if (p.some(([n, v]) => n <= -2 && !v) || !p.some(([n]) => n >= 2)) return 0;
+  return p.filter(([n, v]) => n >= 1 && !v).length;
+}
+
 export const sfeerLijst = s => (Array.isArray(s) ? s : s ? [s] : []);
 
 // ── WENSEN ───────────────────────────────────────────────────────────────────
@@ -547,7 +560,7 @@ export function score(o, ctx) {
   // sfeer: één of meer. Meerdere worden gemengd (het gemiddelde van de
   // recepten), zodat cosy + streetstyle iets geeft dat van allebei heeft.
   const sferen = sfeerLijst(ctx.sfeer).map(k => SFEREN[k]).filter(Boolean);
-  for (const sf of sferen) s += sfeerPunten(o, sf) / sferen.length;
+  for (const sf of sferen) s += sfeerPunten(o, sf) / sferen.length * (ctx.sfeerKracht || 1);
   // een set die je zelf maakte (joggingpak, co-ord) hoort bij elkaar
   if (o.slots.boven && o.slots.onder && o.slots.boven.set && o.slots.boven.set === o.slots.onder.set) s += 4;
   // de blazer bij zijn pantalon ook
