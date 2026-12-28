@@ -338,6 +338,8 @@ label.lab { display: block; font-size: 12px; letter-spacing: .1em; text-transfor
 .mij.keuze, .mij.wacht { margin-top: 8px; }
 .gpt-fotos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0; }
 .gpt-fotos img { width: 100%; aspect-ratio: 3 / 4; object-fit: contain; background: #fff; border-radius: 10px; }
+.gpt-mist { margin: 12px 0; padding: 12px 14px; border: 1px solid var(--accent); border-radius: 12px; }
+.gpt-mist p { margin: 0 0 10px; }
 .gpt-uitweg { margin: 10px 0; }
 .gpt-uitweg summary { cursor: pointer; padding: 8px 0; }
 .gpt-terug { display: block; text-align: center; cursor: pointer; }
