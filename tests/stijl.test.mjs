@@ -2,7 +2,7 @@
 // node tests/stijl.test.mjs
 import fs from 'fs';
 import { stelVoor, maakOutfit } from '../app/engine.js';
-import { schoonRecept, kenmerkenIn, heeftKern, stijlen } from '../app/stijlen.js';
+import { schoonRecept, kenmerkenIn, patronenIn, stijlPunten, heeftKern, stijlen } from '../app/stijlen.js';
 import { isHogeLaars } from '../app/broek-schoen.js';
 import { draagwijze } from '../app/draagwijze.js';
 const lees = n => JSON.parse(fs.readFileSync(new URL(`../data/${n}.json`, import.meta.url)));
@@ -54,4 +54,22 @@ ok(koud.every(o => o.slots.onder.soort === 'jeans') && warm.some(o => o.slots.on
 ok(warm.some(o => o.slots.muts?.soort === 'pet'), 'hoort een pet bij de stijl, dan mag hij mee');
 const hakken = kast.find(i => i.soort === 'hakken');
 ok(bij('warm', { anker: [hakken.id] }).some(o => o.items.includes(hakken)), 'je eigen vaste stuk mag altijd');
+
+// Patronen: hoe het samen gaat, als voorkeur en nooit als eis.
+const st = (id, rol, soort, kleur, meer = {}) => ({ id, naam: id, rol, soort, kleur: [kleur], pasvorm: 'recht', textuur: 'glad', ...meer });
+const patroon = schoonRecept({ naam: 'P', kern: 'k', prompt: 'p', minder: [{ kleur: ['paars'] }], kenmerken: [
+  { deel: 'kleur', naam: 'Rood bij rood', weeg: 1, samen: [[{ kleur: ['rood'] }], [{ kleur: ['rood'] }]] },
+  { deel: 'kleur', naam: 'Kleur komt terug', weeg: 0.5, look: { terug: true } },
+  { deel: 'vorm', naam: 'Wijd onder', weeg: 1, look: { volume: ['onder'] } },
+  { deel: 'stylen', naam: 'Eén print', weeg: 1, look: { prints: [1, 1] } }] });
+const look1 = { slots: { boven: st('trui', 'boven', 'trui', 'rood'), onder: st('broek', 'onder', 'broek', 'zwart', { pasvorm: 'wijd' }) } };
+const look2 = { slots: { ...look1.slots, muts: st('muts', 'accessoire', 'muts', 'rood') } };
+const raak = o => kenmerkenIn(o, patroon).filter(x => x.item).map(x => x.kenmerk.naam).join();
+ok(patroon.kenmerken.length === 4 && raak(look1) === 'Wijd onder', 'een patroon van twee stukken heeft echt twee stukken nodig');
+ok(raak(look2) === 'Rood bij rood,Kleur komt terug,Wijd onder', 'kleur die terugkomt en het silhouet worden herkend');
+ok(stijlPunten(look2, patroon) === 6 + 0.5 * 0.5 * 6 + 6, 'per deel telt het sterkste patroon vol, het volgende half');
+ok(stijlPunten({ slots: { ...look1.slots, tas: st('tas', 'tas', 'tas', 'paars') } }, patroon) < stijlPunten(look1, patroon) && heeftKern(look1, patroon), 'wat iemand zelden draagt kost punten, maar mag');
+ok(patronenIn(look2, patroon).map(d => d.deel).join() === 'kleur,vorm', 'de uitleg staat per deel');
+ok(schoonRecept({ kenmerken: [{ deel: 'kleur', naam: 'a', samen: [[{ kleur: ['rood'] }], [{}]] }, { naam: 'b', zoek: [{ soort: ['x'] }] }, { naam: 'c', zoek: [{ soort: ['y'] }] }] }).kenmerken.length === 2, 'een half patroon telt niet');
+ok(kast.filter(i => i.rol === 'onder' && i.print).every(b => stelVoor(kast, { rapport, weer: 'mild', geheugen: {}, stijl: patroon, anker: [b.id] }, 6).length > 0), 'met patronen geeft elke broek met print een look');
 process.exit(fout ? 1 : 0);

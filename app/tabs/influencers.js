@@ -3,7 +3,7 @@
 // screenshots die jij toevoegt. Staan in staat.influencers als {id, notitie};
 // id is de Instagram-naam. Bij een beeld staat hij in `van`.
 import { smaakVan } from '../engine.js';
-import { schoonRecept } from '../stijlen.js';
+import { schoonRecept, DELEN } from '../stijlen.js';
 import { esc, $, $$, blad } from '../ui.js';
 
 const lijst = app => app.staat().influencers || [];
@@ -85,7 +85,7 @@ function stijlBlad(app, id, recept, klaar) {
   const b = blad(`<h2>De stijl van ${esc(recept.naam || '@' + id)}</h2>
     <p class="waarom">${esc(recept.kern)}</p>
     <label class="lab">Hier zoek ik op in je kast</label>
-    <ul class="tips">${recept.kenmerken.map(k => `<li>${esc(k.naam)}${k.moet ? ' <span class="klein">(altijd)</span>' : ''}</li>`).join('')}</ul>
+    ${[...Object.entries(DELEN), [undefined, '']].map(([deel, naam]) => [naam, recept.kenmerken.filter(k => k.deel === deel)]).filter(([, l]) => l.length).map(([naam, l]) => `${naam ? `<p class="klein" style="margin:8px 0 0"><b>${esc(naam)}</b></p>` : ''}<ul class="tips">${l.map(k => `<li>${esc(k.naam)}${k.moet ? ' <span class="klein">(altijd)</span>' : ''}</li>`).join('')}</ul>`).join('')}
     <label class="lab" for="st-prompt">Dit krijgt de stylist mee</label>
     <textarea class="veld" id="st-prompt" rows="12" maxlength="4000">${esc(recept.prompt)}</textarea>
     <p class="klein">Bij deze knop laat ik je eigen stijlregels los. Alles komt wel uit je kast.</p>

@@ -160,7 +160,7 @@ Geef als JSON: {"naam":"korte, sfeervolle naam (max 4 woorden)","waarom":"1-2 zi
 // niet op lef. Zonder `keur` gelden Jets eigen vragen hieronder.
 const KEUR = `Is dit fashion-forward of alleen kleurrijk? Zit er spanning tussen sportief en vrouwelijk? Hebben de stukken karakter? Kloppen de proporties? Is het nonchalant en persoonlijk, of te bedacht? Te degelijk, voorspelbaar of massief valt af.`;
 const stijlKeur = recept => `Ze koos deze stijl bewust. Haar stijlrapport en haar eigen stijlregels gelden hier NIET: prints mixen, volume, felle kleuren en laarzen over een jeans mogen als het bij deze stijl hoort. Noem die regels dus ook niet.
-Keur streng: ${recept.keur || KEUR}`;
+${recept.keur ? `Let hierop, als voorkeur en niet als eis: ${recept.keur}` : `Keur streng: ${KEUR}`}`;
 
 // De motor maakte de looks, dus alles hangt in haar kast en houdt zich aan de
 // regels. De stylist kiest alleen welke het spannendst is, en zegt waarom.

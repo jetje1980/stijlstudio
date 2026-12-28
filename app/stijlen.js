@@ -5,15 +5,29 @@
 //     printMix: true als twee prints samen bij deze stijl horen,
 //     draag: [{ zoek: [eis], hoe }], hoe je een stuk draagt op een beeld (draagwijze.js),
 //     nooit: [eis], stukken die deze stijl nooit pakt (jouw eigen vaste stuk mag altijd),
+//     minder: [eis], stukken die ze zelden draagt: kost punten, verbiedt niets,
 //     keur: waar de stylist op let bij het kiezen (zonder: de vragen in ai.js) }
 // Een eis is { slot|soort|snit|pasvorm|textuur|print|kleur|fam|woord|weer: [waarden] }
 // (print kan 'geen' zijn; weer is koud, fris, mild of warm, zoals in engine.js);
 // binnen een eis moet alles kloppen, van de eisen in `zoek` is één genoeg.
+// Een kenmerk kan ook een patroon zijn: niet één stuk, maar hoe het samen gaat.
+// "Patronen in kleurcombinaties, materialen, vorm en stylen" (Jet, 28 dec 2026).
+//   { naam, deel: kleur|stof|vorm|stylen, weeg,
+//     samen: [[eis, …], [eis, …]], van elke groep een ander stuk,
+//     look: { methode, volume, stof, lijn, weer: [waarden], kleuren, prints: [min, max], terug: true } }
+// (terug: een echte kleur die op twee stukken zit). Een patroon geeft punten en
+// verbiedt niets. Per deel telt het sterkste patroon vol en elk volgende minder:
+// patronen zijn verschillende manieren om bij iemand uit te komen, geen lijstje
+// dat af moet.
 // Kies je een stijl, dan laat de motor je eigen stijlregels los (engine.js,
 // `losgelaten`). Buiten die keuze gelden ze gewoon.
 import { info, hoofdkleur } from './kleur.js';
+import { silhouetVan, stofVan } from './vorm.js';
 
 export const VELDEN = ['slot', 'soort', 'snit', 'pasvorm', 'textuur', 'print', 'kleur', 'fam', 'woord', 'weer'];
+export const DELEN = { kleur: 'Kleurcombinaties', stof: 'Materialen', vorm: 'Vorm', stylen: 'Stylen' };
+const LOOK = ['methode', 'volume', 'stof', 'lijn', 'weer'], TEL = ['kleuren', 'prints'];
+const ZELDEN = 5;   // wat zij zelden draagt: iets anders gaat voor, maar het mag
 const PER_STIJL = 6;   // zoveel punten voor een kenmerk dat er helemaal bij hoort
 
 const letters = 'a-z0-9à-ÿ';
@@ -32,15 +46,70 @@ export function klopt(i, slot, eis, weer) {
   });
 }
 
-// Per kenmerk: welk stuk in deze look het doet, of null.
+// Van elke groep een ander stuk: rood bij jeans is geen rode jeans.
+function verdeel(groepen, past, n = 0, bezet = []) {
+  if (n === groepen.length) return bezet;
+  for (const x of past[n]) {
+    if (bezet.includes(x)) continue;
+    const uit = verdeel(groepen, past, n + 1, [...bezet, x]);
+    if (uit) return uit;
+  }
+  return null;
+}
+
+// Wat je alleen aan de hele look ziet: de kleurmanier, het silhouet, het
+// contrast in stof, hoeveel echte kleuren en prints. Eén keer per look, en
+// alleen wat het recept vraagt.
+function kijker(o, stukken) {
+  const maak = {
+    methode: () => o.kleur?.methode, volume: () => silhouetVan(o.slots).volume, lijn: () => silhouetVan(o.slots).lijn,
+    stof: () => stofVan(stukken.filter(([s]) => ['boven', 'onder', 'heel', 'laag', 'jas', 'schoen'].includes(s)).map(([, i]) => i)).contrast,
+    fams: () => stukken.filter(([, i]) => i.soort !== 'sieraad').map(([, i]) => info(hoofdkleur(i))).filter(k => !k.neutraal && k.fam !== 'multi').map(k => k.fam),
+    prints: () => stukken.filter(([, i]) => i.print).length,
+  }, weet = {};
+  return veld => veld in weet ? weet[veld] : (weet[veld] = maak[veld]());
+}
+function ziet(look, kijk, weer) {
+  const binnen = (n, [van, tot]) => n >= van && n <= tot;
+  return Object.entries(look).every(([veld, w]) => veld === 'weer' ? !weer || w.includes(weer)
+    : veld === 'kleuren' ? binnen(new Set(kijk('fams')).size, w) : veld === 'prints' ? binnen(kijk('prints'), w)
+    : veld === 'terug' ? new Set(kijk('fams')).size < kijk('fams').length : w.includes(kijk(veld)));
+}
+
+// Per kenmerk: welk stuk in deze look het doet, of null. `items` is wat je kunt
+// aanwijzen: bij een patroon meer stukken, bij iets van de hele look niets.
 export function kenmerkenIn(o, recept, weer) {
   const stukken = Object.entries(o.slots).flatMap(([s, i]) => [].concat(i || []).map(x => [s, x]));
+  const vind = eisen => stukken.filter(([s, i]) => eisen.some(e => klopt(i, s, e, weer))).map(([, i]) => i);
+  const kijk = kijker(o, stukken);
   return recept.kenmerken.map(k => {
-    const raak = stukken.find(([s, i]) => k.zoek.some(e => klopt(i, s, e, weer)));
-    return { kenmerk: k, item: raak ? raak[1] : null };
+    if (k.look && !ziet(k.look, kijk, weer)) return { kenmerk: k, item: null, items: [] };
+    if (!k.zoek.length) return { kenmerk: k, item: stukken[0]?.[1] || null, items: [] };
+    const items = k.samen ? verdeel(k.samen, k.samen.map(vind)) || [] : vind(k.zoek).slice(0, 1);
+    return { kenmerk: k, item: items[0] || null, items };
   });
 }
-export const stijlPunten = (o, recept, weer) => kenmerkenIn(o, recept, weer).reduce((t, { kenmerk, item }) => t + (item ? (kenmerk.weeg ?? 1) * PER_STIJL : 0), 0);
+// Wat je erover vertelt: per deel de sterkste, hoogstens twee.
+export function patronenIn(o, recept, weer) {
+  const wel = kenmerkenIn(o, recept, weer).filter(x => x.item).sort((a, b) => b.kenmerk.weeg - a.kenmerk.weeg);
+  return [...Object.entries(DELEN), [undefined, '']].map(([deel, naam]) => ({ deel, naam, lijst: wel.filter(x => x.kenmerk.deel === deel).slice(0, deel ? 2 : 8) })).filter(d => d.lijst.length);
+}
+const MINDER = [1, 0.5, 0.25];
+export function stijlPunten(o, recept, weer) {
+  const per = {};
+  let t = 0;
+  for (const { kenmerk, item } of kenmerkenIn(o, recept, weer)) {
+    if (!item) continue;
+    const w = (kenmerk.weeg ?? 1) * PER_STIJL;
+    if (kenmerk.deel) (per[kenmerk.deel] = per[kenmerk.deel] || []).push(w); else t += w;
+  }
+  for (const l of Object.values(per)) l.sort((a, b) => b - a).forEach((w, n) => { t += w * (MINDER[n] ?? 0.1); });
+  // Mixt iemand geen prints, dan gaat één print voor; een set hoort gewoon samen.
+  const bedrukt = ['boven', 'onder', 'heel', 'laag', 'jas'].map(s => o.slots[s]).filter(i => i?.print);
+  if (!recept.printMix && bedrukt.length > 1 && !(bedrukt[0].set && bedrukt.every(i => i.set === bedrukt[0].set))) t -= ZELDEN;
+  if (recept.minder?.length) for (const [s, i] of Object.entries(o.slots)) for (const x of [].concat(i || [])) if (recept.minder.some(e => klopt(x, s, e, weer))) t -= ZELDEN;
+  return t;
+}
 // Wat jij zelf koos staat vast en hoeft niet aan het recept te voldoen: gaat een
 // kenmerk over die plek, dan is het geen eis meer maar een pluspunt, en vult de stijl de rest aan. Zonder
 // dit gaf je bloemenbroek bij Hortense niets, want zij draagt daar luipaard.
@@ -62,16 +131,28 @@ export function schoonRecept(r) {
   const tekst = (t, n) => String(t || '').trim().slice(0, n);
   const eisen = z => (Array.isArray(z) ? z : []).map(e => Object.fromEntries(VELDEN
     .map(v => [v, [].concat(e?.[v] ?? []).filter(x => typeof x === 'string' && x.trim())]).filter(([, w]) => w.length))).filter(e => Object.keys(e).length);
-  const kenmerken = (Array.isArray(r.kenmerken) ? r.kenmerken : []).map(k => ({
+  const kijkt = l => {
+    const uit = {};
+    for (const v of LOOK) { const w = [].concat(l?.[v] ?? []).filter(x => typeof x === 'string' && x); if (w.length) uit[v] = w; }
+    for (const v of TEL) if (Array.isArray(l?.[v]) && l[v].length === 2 && l[v].every(Number.isFinite)) uit[v] = l[v];
+    if (l?.terug === true) uit.terug = true;
+    return Object.keys(uit).some(v => v !== 'weer') ? uit : null;
+  };
+  const kenmerken = (Array.isArray(r.kenmerken) ? r.kenmerken : []).map(k => {
+    // Valt er een groep weg omdat hij niet klopt, dan zegt het patroon iets anders: dan liever niet.
+    const samen = (Array.isArray(k?.samen) ? k.samen : []).map(eisen), heel = samen.length > 1 && samen.every(g => g.length);
+    const look = kijkt(k?.look);
+    return { ...(DELEN[k?.deel] ? { deel: k.deel } : {}), ...(heel ? { samen: samen.slice(0, 4) } : {}), ...(look ? { look } : {}),
     naam: tekst(k?.naam, 60), tip: tekst(k?.tip, 200), anders: tekst(k?.anders, 200), moet: k?.moet === true,
     weeg: Math.min(1.5, Math.max(0.2, Number(k?.weeg) || 1)),
-    zoek: eisen(k?.zoek),
-  })).filter(k => k.naam && k.zoek.length).slice(0, 8);
+    // van een patroon staan hier alle stukken die erbij horen, voor wie er één zoekt
+    zoek: heel ? samen.slice(0, 4).flat() : samen.length ? [] : eisen(k?.zoek) };
+  }).filter(k => k.naam && (k.zoek.length || (k.look && !k.samen))).slice(0, 18);
   if (kenmerken.length < 2) return null;
   // Hoogstens twee harde eisen, anders blijft er van je kast niets over.
   let n = 0;
   for (const k of kenmerken) if (k.moet && ++n > 2) k.moet = false;
-  return { naam: tekst(r.naam, 30), kern: tekst(r.kern, 300), prompt: tekst(r.prompt, 4000), keur: tekst(r.keur, 600), printMix: r.printMix === true, nooit: eisen(r.nooit).slice(0, 12), kenmerken,
+  return { naam: tekst(r.naam, 30), kern: tekst(r.kern, 300), prompt: tekst(r.prompt, 4000), keur: tekst(r.keur, 600), printMix: r.printMix === true, nooit: eisen(r.nooit).slice(0, 12), minder: eisen(r.minder).slice(0, 12), kenmerken,
     draag: (Array.isArray(r.draag) ? r.draag : []).map(d => ({ zoek: eisen(d?.zoek), hoe: tekst(d?.hoe, 200) })).filter(d => d.zoek.length && d.hoe).slice(0, 12),
     tips: (Array.isArray(r.tips) ? r.tips : []).map(t => tekst(t, 200)).filter(Boolean).slice(0, 4) };
 }
