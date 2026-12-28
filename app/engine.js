@@ -229,6 +229,13 @@ export function laagProbleem(laag, b) {
   return null;
 }
 
+// ── DUNNE JAS BIJ KOU ────────────────────────────────────────────────────────
+// Een jas zonder wol, bont of leer is geen winterjas. Staat er `overjas` bij het
+// stuk (Jet, 28 dec 2026: de wijde nylon Massimo Dutti), dan kan hij bij kou
+// wel, mits er een dik vest, een dikke trui of een fleece onder zit.
+const dunneJas = j => !/wol|kunstbont|fleece|leer|mohair/.test(j.materiaal || '') && j.textuur !== 'pluizig';
+const overIetsDiks = o => !!(o.slots.jas && o.slots.jas.overjas) && [o.slots.laag, o.slots.boven].some(i => i && laagVan(i) === 'midden' && i.warmte >= 3 && mouwen(i) !== 'geen');
+
 // ── RAPPORTREGELS ────────────────────────────────────────────────────────────
 export { instopbaar };
 
@@ -285,6 +292,9 @@ export function controleer(o, rapport, ctx = {}) {
     problemen.push({ regel: 'laagjes', tekst: `Twee jassen over elkaar (${buiten.map(i => i.naam).join(' en ')}): kies er één.` });
   else if (laag && o.slots.jas && boven && laagVan(boven) === 'midden' && laagVan(laag) === 'midden')
     problemen.push({ regel: 'laagjes', tekst: `Onder je jas is ${boven.naam} of ${laag.naam} genoeg.` });
+
+  if (ctx.weer === 'koud' && o.slots.jas && o.slots.jas.overjas)
+    tips.push(overIetsDiks(o) ? `${o.slots.jas.naam} is dun, maar met iets diks eronder warm genoeg.` : `${o.slots.jas.naam} is dun: doe er bij kou een dik vest of een fleece onder.`);
 
   // Wat onder je jas zit moet erin passen: een wijde blazer of vest onder een
   // korte of getailleerde jas propt, en pluizig onder pluizig wordt een bol.
@@ -639,7 +649,7 @@ export function score(o, ctx) {
     s += Math.min(warmte, 9) * 0.3 - (o.slots.jas ? 0 : 3);
     // een spijker- of linnen jasje is geen winterjas
     const jas = o.slots.jas;
-    if (jas && !/wol|kunstbont|fleece|leer|mohair/.test(jas.materiaal || '') && jas.textuur !== 'pluizig') s -= 2.5;
+    if (jas && dunneJas(jas) && !overIetsDiks(o)) s -= 2.5;
   }
   if (k === 'fris') s += (o.slots.laag || o.slots.jas) ? 1 : -1;
   if ((k === 'fris' || k === 'koud') && o.slots.muts) s += 0.4;
