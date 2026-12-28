@@ -52,6 +52,7 @@ Taal in code, commentaar en UI: Nederlands, informeel (je/jij).
 - `node tests/hele-kast.test.mjs` — de look van de dag laat je hele kast langskomen: elke dag een ander stuk centraal, niets wat onderweg is, sets samen.
 - `node tests/afwisseling.test.cjs` — Vandaag onthoudt wat je zag: nieuw eerst, andere kleur dan gisteren, dezelfde look bij opnieuw openen.
 - `node tests/ingangen.test.cjs` — "Of liever…": een stijl, stuk of kleur aantikken, de volgende, nee, terug en andere drie.
+- `node tests/kleurtags-formulier.test.cjs` — tags blijven bij bewaren, en vervallen als je zelf een andere kleur kiest.
 - `node tests/ondertoon.test.mjs` — warm en koel: geen ton-sur-ton, wel een uitleg, en rekenen zoals eerst zonder tags.
 - `node tests/broek-schoen.test.mjs` — welke schoen onder welke broek, op de echte kast.
 - `node tests/namaken.test.mjs` — silhouet, stof en kleurverhouding van een beeld namaken uit de kast.

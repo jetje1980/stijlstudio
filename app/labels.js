@@ -20,7 +20,7 @@ export const zonderOnderweg = naam => String(naam || '').replace(/\s*\(onderweg\
 // sweater op een wijde broek langs "nooit wijd op wijd".
 export const netjes = i => i.pasvorm === 'ruim' ? { ...i, pasvorm: 'wijd' } : i;
 export const TEXTUREN = ['glad', 'glans', 'fijn gebreid', 'grof gebreid', 'pluizig', 'denim', 'linnen', 'leer', 'suède', 'kant', 'structuur', 'metaal'];
-export const PRINTS = ['', 'streep', 'stip', 'ruit', 'luipaard', 'bloem', 'camouflage', 'patchwork'];
+export const PRINTS = ['', 'streep', 'stip', 'ruit', 'luipaard', 'bloem', 'camouflage', 'patchwork', 'patroon', 'dieren'];
 export const LAGEN = [['basis', 'op je huid'], ['midden', 'eroverheen, onder je jas'], ['buiten', 'als jas']];
 const HEEFT_LAAG = ['boven', 'laag', 'jas'];
 export const PASVORMEN = ['aansluitend', 'recht', 'wijd', 'kort'];
@@ -108,11 +108,12 @@ export function leesFormulier(root) {
     pasvorm: knop('pasvorm') || 'recht', warmte: +knop('warmte') || 2,
     formeel: +knop('formeel') || 3, comfort: +knop('comfort') || 3, seizoen: knop('seizoen') || 'altijd',
   };
-  // Koos je zelf een andere kleurnaam, dan klopt de gemeten kleur niet meer.
-  const { hex, hex2, diepte, ...was } = JSON.parse(v('tintWas') || 'null') || {};
-  const gemeten = hex && v('kleurWas') === uit.kleur[0] ? { hex, ...(hex2 ? { hex2 } : {}), ...(diepte ? { diepte } : {}) } : {};
-  const toon = knop('toon'), kracht = knop('kracht');
-  if (hex || toon || kracht) uit.tint = { ...was, ...gemeten, ...(toon ? { toon } : {}), ...(kracht ? { kracht } : {}) };
+  // Koos je zelf een andere kleurnaam, dan klopt wat van de foto gelezen is niet
+  // meer; alleen wat je hier zelf ook veranderde blijft dan staan.
+  const was = JSON.parse(v('tintWas') || 'null') || {}, zelfde = v('kleurWas') === uit.kleur[0];
+  const tint = zelfde ? { ...was } : {};
+  for (const n of ['toon', 'kracht']) if (knop(n) && (zelfde || knop(n) !== was[n])) tint[n] = knop(n);
+  if (Object.keys(tint).length || Object.keys(was).length) uit.tint = Object.keys(tint).length ? tint : null;
   if (uit.print && knop('printGroot')) uit.printGroot = knop('printGroot');
   // een sandaal met hak blijft een open schoen; die vlag niet wissen
   if (soort === 'sandalen') uit.open = true;

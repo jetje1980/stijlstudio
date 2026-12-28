@@ -85,7 +85,7 @@ export function kleurVan(i) {
 // koel paarsbruin vest op een warme zandbroek. Heel donker en bijna wit doen
 // niet mee, daar zie je de ondertoon niet; en marine met camel is juist mooi,
 // dus over twee verschillende families gaat dit niet. Geeft het paar terug.
-const TOONT = k => k.licht > 0.24 && k.licht < 0.9;
+const TOONT = k => k.licht >= 0.3 && k.licht < 0.9;
 export function toonBotst(kleding, fams = null) {
   const l = kleding.map(i => ({ i, k: kleurVan(i), o: ondertoon(i) })).filter(x => TOONT(x.k) && (x.o === 'warm' || x.o === 'koel'));
   for (const a of l) for (const b of l) if (a.o === 'koel' && b.o === 'warm' && (fams ? fams(a.k.fam, b.k.fam) : a.k.fam === b.k.fam)) return [a.i, b.i];
