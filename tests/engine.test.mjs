@@ -45,7 +45,7 @@ r.forEach(o => console.log('   anker |', o.kleur.naam, '|', naam(o)));
 // 6. nooit wijd op wijd
 const alle = stelVoor(kast, { rapport, weer: 'mild' }, 30);
 ok(alle.every(o => !(o.slots.boven && o.slots.onder && o.slots.boven.pasvorm === 'wijd' && o.slots.onder.pasvorm === 'wijd' && !o.items.some(i => i.soort === 'riem'))), 'geen wijd op wijd');
-ok(alle.every(o => o.items.filter(i => i.print).length <= 1), 'max één print');
+ok(alle.every(o => o.items.filter(i => i.print).length <= 1 || o.printMix === 'rustig'), 'max één print, of een rustige mix');
 // 7. wisselen houdt de manier
 const alt = alternatieven(kast, v[0], v[0].slots.onder ? 'onder' : 'heel', { rapport, weer: 'fris' });
 ok(alt.length > 0 && [-1, alt.filter(a => a.zelfde).length].includes(alt.findIndex(a => !a.zelfde)), 'alternatieven, zelfde manier eerst (' + alt.length + ', ' + alt.filter(a => a.zelfde).length + ' zelfde)');
@@ -178,7 +178,7 @@ ok(telSnit(street, ['barrel', 'ballon', 'cargo']) >= telSnit(paris, ['barrel', '
 {
   const twee = o => o.items.filter(i => i.print && !/zijstreep|firebird|track/i.test(i.naam + ' ' + (i.beschrijving || ''))).length >= 2;
   const uit = stelVoor(kast, { rapport, weer: 'mild' }, 12), aan = stelVoor(kast, { rapport, weer: 'mild', printMix: true }, 12);
-  ok(!uit.some(twee), 'zonder print op print: nooit twee prints (rapport)');
+  ok(uit.filter(twee).every(o => o.printMix === 'rustig'), 'zonder print op print: hooguit een rustige mix (rapport)');
   const mixen = aan.filter(twee);
   ok(mixen.length >= 1 && mixen.every(o => o.printMix && o.check.ok), `met print op print: ${mixen.length} mix(en), allemaal binnen de mix-regels`);
   const p = (print, kleur, printGroot) => ({ naam: print, print, kleur: [kleur], printGroot });

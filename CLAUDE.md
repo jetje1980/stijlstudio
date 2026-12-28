@@ -7,6 +7,7 @@ Taal in code, commentaar en UI: Nederlands, informeel (je/jij).
 - `index.html` + `app/` — de app. ES-modules, geen framework.
   - `app/kleur.js` — kleurfamilies en het herkennen van de kleurmanier (mono, ton-sur-ton, accent, analoog, split, colorblock). Kleurtags per stuk staan in `tint` (`{hex, hex2, toon: warm|koel|neutraal, diepte, kracht: gedempt|zacht|helder, glans, opvallend, zeker}`) en gaan voor op de kleurnaam; ontbreken ze, dan geldt de naam. Koel en warm van dezelfde kleur (`toonBotst()`) is nooit mono of ton-sur-ton en kost punten.
   - `app/vorm.js` — silhouet, stofcontrast en kleurverhouding van een hele look. Rekent de verhouding uit rolvlakken, zodat een inspiratiebeeld en een outfit uit de kast door dezelfde regels gaan.
+  - `app/prints.js` — print op print. `printMix(a, b)` geeft `ok` en `rustig`. Rustig (het rapport, blz. 49-52: streep, stip of ruit, één kleurfamilie, weinig contrast) mag altijd in de voorstellen; gedurfd (trend: dierenprint, bloem, camouflage) alleen met `ctx.printMix`. Nooit drie. Een print met bijna geen contrast telt als stof (`bijnaEffen()`, uit `tint`), een set in dezelfde print als één (`printsIn()`).
   - `app/geheel.js` — klopt de look als geheel? `geheel()` geeft kleur (hoeveel je van elke kleur ziet, losse kleurtjes), stijl (sportief of net, `net()`), stof en vorm elk een cijfer van 0 tot 1 en wat er wringt; `geheelKost()` gaat van de score af, het zwakste onderdeel telt dubbel. Een richtlijn, verbiedt nooit iets. `samen()` maakt er de uitleg onder de look van (met kleurbalk).
   - `app/stijlen.js` — "In de stijl van …" (`#outfits/stijl/<id>`): een look zoals iemand die Jet volgt, uit Jets eigen kast. Het recept staat in `staat.influencers[].recept` (`{naam, kern, prompt, keur, printMix, kenmerken, nooit, draag, tips}`; een eis kan ook op `weer` letten, zodat winter en zomer verschillen; een kenmerk met `deel` (kleur, stof, vorm of stylen) is een patroon: `samen` voor stukken die bij elkaar horen, `look` voor kleurmanier, silhouet, stofcontrast, aantal kleuren en prints. Jet wil patronen als voorkeur, geen strenge lijstjes: gebruik `minder` in plaats van `nooit`, en geen `moet`), dus een nieuwe influencer is gegevens en geen code. Met `ctx.stijl` laat de motor Jets eigen stijlregels los (`losgelaten()` in engine.js, Jets keuze); laagjes en warmte blijven. Zonder stijl geldt alles gewoon. `kiesInStijl()` in ai.js laat de stylist uit de looks van de motor kiezen; waar hij op let staat in `recept.keur`, anders gelden Jets vragen uit ai.js.
   - `app/ingangen.js` — "Of liever…" onder de look van vandaag: drie ingangen die elke dag wisselen (een stijl, een stuk, een kleurrijtje uit `rapport.methoden`), en de looks erachter (`achter()`). `staat.ingangen` telt wat Jet aantikt; dat geeft een klein duwtje, nooit meer. Colorblocking staat er bewust niet bij. Daarboven staat altijd "Speel met deze look" (`speel()`), met drie rijtjes: kleurmanier (hier wel colorblocking, want Jet kiest zelf), sfeer en influencers; kleur en stijl kunnen samen. Het stuk van vandaag blijft vast tot Jet het loszet, een stuk uit "Of liever…" blijft altijd vast. Een sfeer moet echt te zien zijn (`sfeerDragers()` in engine.js); lukt iets niet, dan blijft de look staan en zegt hij dat.
@@ -34,7 +35,7 @@ Taal in code, commentaar en UI: Nederlands, informeel (je/jij).
 ## Regels
 - Rangorde: stijlrapport > stylingtheorie > trends/tips (die altijd met label).
 - Rekenwerk in de engine, niet in de AI. AI alleen waar je moet kijken of formuleren.
-- Een outfit die een rapportregel breekt (wijd op wijd, twee prints, …) wordt nooit voorgesteld. Uitzonderingen: Jet koos zelf voor de stijl van een influencer, of tikte op "Maak na" (dan met waarschuwing).
+- Een outfit die een rapportregel breekt (wijd op wijd, twee drukke prints, …) wordt nooit voorgesteld. Uitzonderingen: Jet koos zelf voor de stijl van een influencer, of tikte op "Maak na" (dan met waarschuwing).
 
 ## Na elke wijziging
 - `python3 tools/versie.py` — nieuw versienummer en importmap in index.html, anders blijven telefoons oude code draaien.
@@ -55,6 +56,7 @@ Taal in code, commentaar en UI: Nederlands, informeel (je/jij).
 - `node tests/ingangen.test.cjs` — "Of liever…": een stijl, stuk of kleur aantikken, de volgende, nee, terug en andere drie.
 - `node tests/kleurtags-formulier.test.cjs` — tags blijven bij bewaren, en vervallen als je zelf een andere kleur kiest.
 - `node tests/ondertoon.test.mjs` — warm en koel: geen ton-sur-ton, wel een uitleg, en rekenen zoals eerst zonder tags.
+- `node tests/prints.test.mjs` — print op print: rustig altijd, gedurfd alleen met de knop, drie nooit.
 - `node tests/geheel.test.mjs` — de look als geheel: kleurverdeling, stijl, stof en vorm samen.
 - `node tests/broek-schoen.test.mjs` — welke schoen onder welke broek, op de echte kast.
 - `node tests/namaken.test.mjs` — silhouet, stof en kleurverhouding van een beeld namaken uit de kast.

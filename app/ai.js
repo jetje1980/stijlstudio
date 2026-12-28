@@ -40,6 +40,7 @@ export function zetRapport(r) {
     ...r.regels.map(x => `- ${x.titel}: ${x.tekst}`),
     ...r.secties.map(s => `- ${s.titel}: ${(s.intro ? s.intro + ' ' : '') + s.punten.join('; ')}`),
     'Rangorde: eerst dit rapport, dan algemene stylingtheorie, dan trends (noem die als trend).',
+    'Prints: liefst één. Twee mag volgens haar rapport ook, als het rustig blijft: streep, stip of ruit, in één kleurfamilie, weinig contrast, de rest effen. Noem zo\'n look dus niet fout. Nooit drie prints.',
     // Dezelfde regels die de app zelf toepast, zodat de stylist niet iets
     // anders vindt over dezelfde outfit. Eén bron.
     broekSchoenOpdracht(),
