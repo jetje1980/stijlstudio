@@ -2,8 +2,8 @@
 // als je dat niet wilt: dan krijg je drie voorstellen in drie verschillende
 // kleurmanieren, en stuur je daarna bij.
 import { planKaart, koppelPlan, planBlad, komendePlannen, heeftPlan, overHoeveel } from './plan.js';
-import { stelVoor, dagLook, alternatieven, maakOutfit, slotVan, andereKleur, voegStukToe, beoordeel, SFEREN, WENSEN, weerKlasse, geschatteTemp, outfitPastBijWeer } from '../engine.js';
-import { METHODEN, info, lijktOp } from '../kleur.js';
+import { stelVoor, dagLook, pasNieuw, alternatieven, maakOutfit, slotVan, andereKleur, voegStukToe, beoordeel, SFEREN, WENSEN, weerKlasse, geschatteTemp, outfitPastBijWeer } from '../engine.js';
+import { METHODEN, info, lijktOp, hoofdkleur } from '../kleur.js';
 import { klopt } from '../vorm.js';
 import { redenenVoor, neeParen } from '../leren.js';
 import { netNiet, zegNee } from './reageer.js';
@@ -213,7 +213,7 @@ function netGedragen(app) {
 const geleerd = app => ({ inzichten: redenenVoor(app.staat()), nee: [...neeParen(app.staat())] });
 
 function vandaagCtx(app) {
-  return { ...geleerd(app), rapport: app.data.rapport, weer: weerInfo ? weerInfo.klasse : weerKlasse(null), geheugen: app.staat().geheugen, seed: vandaagSeed, smaak: huidigeSmaak(app), recent: netGedragen(app) };
+  return { ...geleerd(app), rapport: app.data.rapport, weer: weerInfo ? weerInfo.klasse : weerKlasse(null), geheugen: app.staat().geheugen, seed: vandaagSeed, smaak: huidigeSmaak(app), recent: netGedragen(app), getoond: app.staat().getoond, nieuw: nieuwInKast(app) };
 }
 
 // Tot drie stijlen elk een eigen link, daarna één link naar het rijtje.
@@ -222,6 +222,29 @@ const stijlLink = app => {
   return s.length > 3 ? link('', 'Zin in de stijl van iemand die je volgt?') : s.map(x => link('/' + encodeURIComponent(x.id), `Zin in een ${esc(x.naam)}-look?`)).join('');
 };
 const gekozenStijl = app => stijlen(app.staat()).find(x => x.id === keuze.stijl) || null;
+
+const nieuwInKast = app => pasNieuw(app.draagbaar(), app.staat().nieuw, vandaagDatum());
+
+// Wat Vandaag liet zien, honderd dagen lang: zo weet hij wat je lang niet zag.
+function onthoudGetoond(app, o) {
+  const d = vandaagDatum(), had = (app.staat().getoond || {})[d] || [];
+  const ids = [...new Set([...had, ...(o.centraal ? [o.centraal.id] : []), ...o.items.map(i => i.id)])];
+  if (ids.length === had.length) return;
+  app.bij(s => {
+    s.getoond = Object.fromEntries(Object.entries(s.getoond || {}).filter(([k]) => k > dag(-100)));
+    s.getoond[d] = ids;
+  });
+}
+
+// Eén regel boven de look: waarom juist dit stuk.
+function waaromDit(app, o) {
+  const c = o.centraal;
+  if (!c || !o.items.includes(c)) return '';
+  const eerste = ((app.staat().getoond || {})[dag(-1)] || [])[0], gisteren = eerste && app.item(eerste);
+  const toen = gisteren && hoofdkleur(gisteren), nu = hoofdkleur(c);
+  const wissel = !vandaagSeed && toen && info(toen).fam !== info(nu).fam ? ` Gisteren begon ik met ${esc(toen)}, vandaag met ${esc(nu)}.` : '';
+  return `<p class="klein" data-waaromdit>${nieuwInKast(app).includes(c.id) ? 'Nieuw in je kast' : 'Vandaag uit je kast gehaald'}: <b>${esc(c.naam)}</b>.${wissel}</p>`;
+}
 
 function vandaag(el, app, opnieuw) {
   const plek = $('#vandaag', el);
@@ -232,7 +255,7 @@ function vandaag(el, app, opnieuw) {
     // volgende, zonder de stukken die je vandaag al voorbij zag komen.
     if (!vandaagSeed || vandaagSleutel.split('|')[2] !== sleutel.split('|')[2]) vandaagGehad = [];
     vandaagOutfit = dagLook(app.draagbaar(), vandaagCtx(app), vandaagDatum(), vandaagSeed, vandaagGehad);
-    if (vandaagOutfit) vandaagGehad = vandaagGehad.concat(vandaagOutfit).slice(-8);
+    if (vandaagOutfit) { vandaagGehad = vandaagGehad.concat(vandaagOutfit).slice(-8); onthoudGetoond(app, vandaagOutfit); }
     vandaagSleutel = sleutel;
   }
   const o = vandaagOutfit;
@@ -242,7 +265,7 @@ function vandaag(el, app, opnieuw) {
   const meer = knoppen => `<details class="meer"${meerOpen ? ' open' : ''}><summary>Meer</summary>
       <div class="rij">${knoppen}<button class="knop licht" id="spiegel" data-v="spiegel" type="button">Spiegelcheck</button></div></details>`;
   plek.innerHTML = (!o ? '<p class="klein">Ik vind nu niets passends. Kijk of je kast labels heeft.</p>' + meer('')
-    : (o.centraal && o.items.includes(o.centraal) ? `<p class="klein">Vandaag uit je kast gehaald: <b>${esc(o.centraal.naam)}</b></p>` : '') + outfitHtml(o) + `
+    : waaromDit(app, o) + outfitHtml(o, { nieuw: nieuwInKast(app) }) + `
     <div class="rij" style="margin-top:10px">
       <button class="knop" data-v="aan" type="button">Vandaag aan</button>
       <button class="knop licht" data-v="netniet" type="button">Net niet</button>
@@ -457,14 +480,14 @@ export function toonBewaard(app, id, klaar) {
 }
 
 export const SLOT_NAAM = { boven: 'boven', onder: 'onder', heel: 'jurk/set', laag: 'laag', jas: 'jas', schoen: 'schoenen', tas: 'tas', riem: 'riem', sjaal: 'accessoire', muts: 'muts of pet', sieraad: 'sieraad' };
-export function outfitHtml(o, { notitie, waarom, tip, stijl, zo } = {}) {
+export function outfitHtml(o, { notitie, waarom, tip, stijl, zo, nieuw = [] } = {}) {
   const volgorde = ['boven', 'onder', 'heel', 'laag', 'jas', 'schoen', 'tas', 'muts', 'riem', 'sjaal', 'sieraad'];
   const stukken = volgorde.filter(s => o.slots[s]).map(s => [s, o.slots[s]]).concat((o.slots.extra || []).map(i => ['extra', i]));
   const fam = o.kleur.familie || (o.kleur.accent && o.kleur.accent[0]) || (o.kleur.families || []).join(' + ');
   return `<span class="label-manier">${esc(o.kleur.naam)}${fam ? ' · ' + esc(fam) : ''}</span>
     ${metMij(o.items, `<div class="stukken">${stukken.map(([s, i]) => `<button class="stuk" type="button" ${s !== 'extra' ? `data-slot="${s}"` : ''}>
       ${i.foto ? `<img src="${esc(foto(i.foto, 300))}" alt="" loading="lazy">` : `<span class="leeg" style="display:grid;place-items:center">${stip(i.kleur[0], 30)}</span>`}
-      <span>${esc(i.naam)}</span>${s !== 'extra' ? '<i>↻</i>' : ''}</button>`).join('')}</div>`, stijl, zo)}
+      <span>${esc(i.naam)}</span>${nieuw.includes(i.id) ? '<b class="nieuw">nieuw</b>' : ''}${s !== 'extra' ? '<i>↻</i>' : ''}</button>`).join('')}</div>`, stijl, zo)}
     ${waarom ? `<p class="waarom">${esc(waarom)}</p>` : ''}
     ${(o.check.tips.length || tip || notitie) ? `<ul class="tips">${[tip, ...o.check.tips].filter(Boolean).map(t => `<li>${esc(t)}</li>`).join('')}${notitie && !waarom ? `<li>${esc(notitie.slice(0, 220))}</li>` : ''}</ul>` : ''}
     ${o.check.problemen.length ? `<ul class="tips">${o.check.problemen.map(p => `<li>⚠︎ ${esc(p.tekst)}</li>`).join('')}</ul>` : ''}`;

@@ -165,7 +165,7 @@ export function detail(app, id, klaar) {
       draag(app, [id]);
     }
     if (a.dataset.a === 'binnen') {
-      app.bij(s => { s.items[id] = { ...(s.items[id] || {}), naam: zonderOnderweg(i.naam) }; });
+      app.bij(s => { s.items[id] = { ...(s.items[id] || {}), naam: zonderOnderweg(i.naam), sinds: dag() }; });
       b.sluit(); melding('Hangt in je kast en doet mee');
     }
     if (a.dataset.a === 'verkleed') { naarVerkleedkast(app, id); b.sluit(); melding('Hangt in je verkleedkast'); }
@@ -266,7 +266,7 @@ function toevoegen(app, klaar) {
       <button class="knop vol" id="bewaar" type="button" style="margin-top:16px">In mijn kast</button>`;
     koppel(b);
     $('#bewaar', b).addEventListener('click', () => {
-      const item = { id, ...leesFormulier(b), foto: url, nagekeken: true };
+      const item = { id, ...leesFormulier(b), foto: url, nagekeken: true, sinds: dag() };
       if (!item.naam) { melding('Geef het een naam'); return; }
       app.bij(s => { s.nieuw.push(item); });
       b.sluit(); melding('Toegevoegd aan je kast');

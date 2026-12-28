@@ -3,7 +3,7 @@
 // (elke dag een ander stuk centraal), wat onderweg is, sets, sieraden, weer.
 import fs from 'fs';
 import { zetHex, herken } from '../app/kleur.js';
-import { stelVoor, dagLook, maakOutfit, controleer, lot, laagVan } from '../app/engine.js';
+import { stelVoor, dagLook, pasNieuw, maakOutfit, controleer, lot, laagVan } from '../app/engine.js';
 import { isOnderweg, zonderOnderweg, netjes } from '../app/labels.js';
 const kast = JSON.parse(fs.readFileSync('data/kast.json'));
 const rapport = JSON.parse(fs.readFileSync('data/rapport.json'));
@@ -37,6 +37,32 @@ ok(eerder.every((o, n) => !n || !['boven', 'onder', 'heel', 'laag', 'jas'].some(
 const recent = new Set([looks[0].centraal.id]);
 ok(dagLook(kast, { ...ctx, recent }, dag(0)).centraal.id !== looks[0].centraal.id, 'net gedragen staat niet weer centraal');
 ok(lot('a', 1) === lot('a', 1) && lot('a', 1) !== lot('a', 2), 'vast per dag, anders per dag');
+
+// 2b. hij onthoudt wat je zag: nieuw eerst, dan wat je het langst niet zag
+const info = (await import('../app/kleur.js')).info, hoofdkleur = (await import('../app/kleur.js')).hoofdkleur;
+const versTrui = stuk({ id: 'nieuw-vers', naam: 'Verse trui', soort: 'trui', rol: 'boven', kleur: ['kobaltblauw'], textuur: 'fijn gebreid', warmte: 3, seizoen: 'winter', sinds: dag(0) });
+const verseMuts = stuk({ id: 'nieuw-muts', naam: 'Verse muts', soort: 'muts', rol: 'accessoire', kleur: ['ecru'], textuur: 'pluizig', warmte: 3, seizoen: 'winter', sinds: dag(0) });
+const metNieuw = kast.concat(versTrui, verseMuts), getoond = {}, reeks = [];
+for (let n = 0; n < 20; n++) {
+  const o = dagLook(metNieuw, { ...ctx, getoond, nieuw: pasNieuw(metNieuw, [versTrui, verseMuts], dag(n)) }, dag(n));
+  getoond[dag(n)] = [...new Set([o.centraal.id, ...o.items.map(i => i.id)])];
+  reeks.push(o);
+}
+const zagVoor = (id, n) => reeks.slice(0, n).some(o => o.items.some(i => i.id === id));
+ok(zagVoor('nieuw-vers', 2), 'een nieuwe trui zie je binnen twee dagen');
+ok(zagVoor('nieuw-muts', 4), 'een nieuwe muts binnen vier');
+ok(reeks.filter(o => o.centraal.id === 'nieuw-vers').length === 1, 'en daarna is hij gewoon een van je stukken');
+ok(reeks.every(o => o.check.ok), 'ook dan nooit een look tegen het rapport in');
+ok(new Set(reeks.map(o => o.centraal.id)).size === 20, 'twintig dagen, twintig verschillende stukken centraal');
+const famVan = o => info(hoofdkleur(o.centraal)).fam;
+ok(reeks.filter((o, n) => n && famVan(o) === famVan(reeks[n - 1])).length <= 1, 'niet twee dagen dezelfde hoofdkleur');
+ok(reeks.every((o, n) => !n || !['schoen', 'jas'].some(r => o.slots[r] && o.slots[r] === reeks[n - 1].slots[r])), 'niet twee dagen dezelfde jas of schoenen');
+ok(sl(dagLook(metNieuw, { ...ctx, getoond, nieuw: [] }, dag(19))) === sl(dagLook(metNieuw, { ...ctx, getoond: { ...getoond, [dag(19)]: ['iets-anders'] }, nieuw: [] }, dag(19))), 'opnieuw openen op dezelfde dag geeft dezelfde look');
+const klein = ['boven', 'boven', 'onder', 'schoen', 'jas'].map((rol, n) => stuk({ id: 'k' + n, naam: 'k' + n, rol, soort: { boven: 'trui', onder: 'jeans', schoen: 'sneakers', jas: 'jas' }[rol], kleur: [['ecru', 'donkerblauw', 'denimblauw', 'wit', 'camel'][n]], textuur: rol === 'onder' ? 'denim' : 'fijn gebreid', warmte: 3 }));
+ok(dagLook(klein, { ...ctx, getoond: { [dag(0)]: klein.map(i => i.id) } }, dag(1)), 'met een kleine kast blijft er een look over');
+const tijdId = 'nieuw-' + Date.parse(dag(-3) + 'T12:00:00Z').toString(36);
+const rijtje = [{ id: 'nieuw-' + Date.parse(dag(-60) + 'T12:00:00Z').toString(36) }, { id: tijdId }, { id: 'nieuw-sjaal' }, { id: 'koop26-1' }, { id: 'oud', sinds: dag(-1) }];
+ok(pasNieuw(rijtje, rijtje, dag(0)).join() === ['oud', 'nieuw-sjaal', tijdId].join(), 'pas nieuw: het nieuwste voorop, en alleen van de laatste drie weken');
 
 // 3. onderweg en 'ruim'
 ok(isOnderweg({ naam: 'Trui lila (onderweg)' }) && !isOnderweg({ naam: 'Trui lila' }), 'onderweg herkend');

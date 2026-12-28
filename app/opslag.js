@@ -99,6 +99,7 @@ export const leeg = () => ({
   outfits: null,      // null = nog niet overgenomen uit de startoutfits
   mappen: null,
   gedragen: {},       // datum → [ids]
+  getoond: {},        // datum → [ids]: wat Vandaag liet zien, het centrale stuk voorop
   geheugen: {},       // id → {weg, gekozen}: wat je wegwisselt of kiest
   tassen: [],
   kennis: [],         // jouw screenshots en notities
