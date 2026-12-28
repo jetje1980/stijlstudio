@@ -7,10 +7,13 @@ import { foto } from './ui.js';
 const B = 1080, H = 1350;
 const KLEUR = { bg: '#f7f1e8', kaart: '#fffdf9', tekst: '#2e1a0e', zacht: '#8a7563', lijn: '#e6d9c6' };
 
-export function laadBeeld(url) {
+// `ms`: hoe lang je hooguit wacht. Een download die blijft hangen geeft anders
+// nooit antwoord, ook geen fout.
+export function laadBeeld(url, ms = 0) {
   return new Promise(res => {
     if (!url) return res(null);
     const im = new Image();
+    if (ms) setTimeout(() => { if (!im.complete) { im.onload = im.onerror = null; im.src = ''; res(null); } }, ms);
     im.crossOrigin = 'anonymous';
     im.onload = () => res(im);
     im.onerror = () => res(null);

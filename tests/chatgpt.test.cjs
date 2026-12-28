@@ -64,10 +64,50 @@ let fout = 0; const ok = (c, t, x) => { console.log((c ? '✓ ' : '✗ ') + t + 
   ok(true, 'ook vanaf een beeld kun je het in ChatGPT opnieuw maken');
 
   const q = await open(false);
-  await q.evaluate(() => { const s = JSON.parse(localStorage.getItem('stijlstudio-v2')); s.mij = { gezicht: 'kluis:griette-inspo/griette_g', lijf: 'kluis:griette-inspo/griette_l' }; localStorage.setItem('stijlstudio-v2', JSON.stringify(s)); });
+  await q.evaluate(() => { const s = JSON.parse(localStorage.getItem('stijlstudio-v2')); s.mij = { gezicht: 'kluis:griette-inspo/griette_g', lijf: 'kluis:griette-inspo/griette_l' }; localStorage.setItem('stijlstudio-v2', JSON.stringify(s));
+    const l = n => [`https://fotomap.test/griette-inspo/${n}.jpg`, `https://fotomap.test/griette-inspo/${n}.k.jpg`];
+    localStorage.setItem('stijlstudio-fotolinks', JSON.stringify({ sinds: Date.now(), wie: 'jet', links: { 'griette-inspo/griette_g': l('griette_g'), 'griette-inspo/griette_l': l('griette_l') } })); });
   await q.reload(); await q.click('#vandaag [data-mij="chatgpt"]'); await q.waitForSelector('.gpt-uitweg[open]');
   ok(!await q.$('[data-g="deel"]'), 'op een computer: tekst en foto\'s los, met een link naar ChatGPT');
   await q.click('[data-g="tekst"]'); ok((await q.evaluate(() => window.gekopieerd)).length === 1, 'tekst kopiëren');
+
+  // Een foto die blijft hangen: eerst zeggen dat het traag gaat, dan zonder die foto verder.
+  const open2 = q.context(), z = await open2.newPage(); z.on('pageerror', e => errs.push(e.message));
+  await z.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
+  await require('./fotomap.cjs')(z, ['griette-inspo/griette_g', 'griette-inspo/griette_l']);
+  let hangt = 'kleding', eerste = '';
+  // Alle foto's van de kast hebben een link; één ervan geeft nooit antwoord.
+  const paden = [...new Set(fs.readdirSync(root + '/data').filter(n => n.endsWith('.json')).flatMap(n => fs.readFileSync(`${root}/data/${n}`, 'utf8').match(/griette-[\w-]+\/[\w/-]+/g) || []).concat('griette-inspo/griette_g', 'griette-inspo/griette_l'))];
+  await z.addInitScript(l => localStorage.setItem('stijlstudio-fotolinks', JSON.stringify({ sinds: Date.now(), wie: 'jet', links: Object.fromEntries(l.map(x => [x, [`https://fotomap.test/${x}.jpg`, `https://fotomap.test/${x}.k.jpg`]])) })), paden);
+  await z.route(/fotomap\.test/, r => {
+    const u = r.request().url(), naam = u.split('/').pop().split('.')[0], groot = !/\.k\./.test(u);
+    if (hangt === 'gezicht' && naam === 'griette_g') return;
+    if (hangt === 'kleding' && !/griette_[gl]$/.test(naam)) { if (groot) eerste ||= naam; if (eerste === naam) return; }
+    r.fulfill({ status: 200, contentType: 'image/jpeg', headers: { 'access-control-allow-origin': '*' }, body: JPG });
+  });
+  await z.goto('http://127.0.0.1:8797/'); await z.click('#vandaag [data-mij="chatgpt"]');
+  await z.waitForFunction(() => /laadt traag/.test(document.querySelector('.blad [role="status"]')?.textContent), null, { timeout: 9000 });
+  ok(/\d+ van \d+ foto's binnen/.test(await z.textContent('.blad [role="status"]')), 'duurt het lang, dan zie je hoever het is');
+  await z.waitForSelector('.gpt-mist', { timeout: 25000 });
+  if (process.env.FOTO) { await z.setViewportSize({ width: 390, height: 844 }); await z.waitForTimeout(400); await z.screenshot({ path: process.env.FOTO + '/mist.png' }); }
+  const mist = await z.$$eval('.gpt-mist b', l => l.map(x => x.textContent));
+  ok(mist.length === 1 && namen.includes(mist[0]) && await z.$('[data-g="fotos"]'), 'laadt een foto niet, dan staat erbij welke en kun je toch verder', mist);
+  await z.fill('#gpt-hoe', 'mijn eigen regel'); hangt = '';
+  await z.click('[data-g="opnieuw"]'); await z.waitForFunction(() => document.querySelector('[data-g="fotos"]') && !document.querySelector('.gpt-mist'));
+  ok((await z.inputValue('#gpt-hoe')) === 'mijn eigen regel', 'opnieuw proberen haalt de foto alsnog, en wat jij typte blijft staan');
+  // Een stuk dat net op een ander toestel is toegevoegd: geen link, en het oude adres laadt niet.
+  const v = await open2.newPage(); v.on('pageerror', e => errs.push(e.message));
+  await v.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
+  await require('./fotomap.cjs')(v, paden);
+  await v.addInitScript(l => { localStorage.setItem('stijlstudio-wachtwoord', 'test'); localStorage.setItem('stijlstudio-fotolinks', JSON.stringify({ sinds: Date.now(), wie: 'jet', links: l })); }, Object.fromEntries(['griette_g', 'griette_l'].map(n => ['griette-inspo/' + n, [`https://fotomap.test/griette-inspo/${n}.jpg`, `https://fotomap.test/griette-inspo/${n}.k.jpg`]])));
+  await v.goto('http://127.0.0.1:8797/'); await v.click('#vandaag [data-mij="chatgpt"]'); await v.waitForSelector('[data-g="fotos"]', { timeout: 9000 });
+  ok(!await v.$('.gpt-mist'), 'een net toegevoegd stuk zonder link krijgt er eerst een, en gaat gewoon mee', await v.$$eval('.gpt-mist b', l => l.map(x => x.textContent)));
+  await z.click('.blad-dicht'); await z.waitForTimeout(400); hangt = 'gezicht'; await z.reload();
+  await z.click('#vandaag [data-mij="chatgpt"]'); await z.waitForSelector('[data-g="opnieuw"]', { timeout: 30000 });
+  if (process.env.FOTO) await z.screenshot({ path: process.env.FOTO + '/eigen.png' });
+  ok(/je gezicht laadt niet/.test(await z.textContent('.blad [role="status"]')) && !await z.$('[data-g="fotos"]'), 'laadt je eigen foto niet, dan staat dat er met een knop');
+  hangt = ''; await z.click('[data-g="opnieuw"]'); await z.waitForSelector('[data-g="fotos"]');
+  ok(true, 'en daarna werkt het weer');
   ok(!errs.length, 'geen fouten in de app', errs);
   await b.close(); server.close();
   console.log(fout ? `\n${fout} fout` : '\nalles goed'); process.exit(fout ? 1 : 0);
