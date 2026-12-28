@@ -137,7 +137,7 @@ export const FOTO_CENT = 0.37;   // dollarcent per foto, afgerond naar boven
 // hoe het ergens gestyled was. Die zeggen iets wat geen label kan zeggen —
 // maar ze kosten geld per aanvraag, dus ze gaan alleen mee als dat aan staat.
 export async function vertelOver(outfit, kleurNaam, fotos = [], stijl = null) {
-  const lijst = outfit.items.map(i => `- ${i.naam} (${i.soort}, ${i.kleur.join('/')}, ${i.textuur}, ${i.pasvorm})`).join('\n');
+  const lijst = outfit.items.map(i => `- ${i.naam} (${i.soort}, ${i.kleur.join('/')}, ${i.textuur}${i.materiaal ? ' van ' + i.materiaal : ''}, ${i.pasvorm})`).join('\n');
   const beelden = fotos.map(f => f.url);
   const bijBeeld = fotos.length
     ? `\nBij deze outfit zitten ${fotos.length} foto${fotos.length === 1 ? '' : "'s"} van haar eigen stukken, in deze volgorde: `
@@ -187,7 +187,7 @@ Geef als JSON, niets anders: {"nr":1,"naam":"korte naam, max 4 woorden","waarom"
 // haar kast; dat gaat voor wat de camera denkt te zien.
 export async function spiegelcheck(foto, kast, aan = []) {
   const lijst = kast.map(i => `${i.id}: ${i.naam} (${i.kleur.join('/')})`).join('\n');
-  const draagt = aan.map(i => `- ${i.naam}: ${i.kleur.join('/')}, ${i.soort}, ${i.pasvorm}, ${i.textuur}`).join('\n');
+  const draagt = aan.map(i => `- ${i.naam}: ${i.kleur.join('/')}, ${i.soort}, ${i.pasvorm}, ${i.textuur}${i.materiaal ? ' van ' + i.materiaal : ''}`).join('\n');
   const t = await vraag({ beelden: [foto], max: 5000, vraag:
 `Dit is Griette in haar outfit van vandaag (spiegelfoto).
 ${draagt ? `Dit draagt ze volgens haar kast; deze kleuren en stoffen kloppen, ook als het licht op de foto anders doet:\n${draagt}\n` : ''}
