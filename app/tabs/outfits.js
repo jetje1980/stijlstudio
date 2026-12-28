@@ -3,12 +3,13 @@
 // kleurmanieren, en stuur je daarna bij.
 import { planKaart, koppelPlan, planBlad, komendePlannen, heeftPlan, overHoeveel } from './plan.js';
 import { stelVoor, dagLook, pasNieuw, alternatieven, maakOutfit, slotVan, andereKleur, voegStukToe, beoordeel, SFEREN, WENSEN, weerKlasse, geschatteTemp, outfitPastBijWeer } from '../engine.js';
-import { METHODEN, info, lijktOp, hoofdkleur } from '../kleur.js';
+import { METHODEN, info, lijktOp, hoofdkleur, hex } from '../kleur.js';
 import { klopt } from '../vorm.js';
 import { redenenVoor, neeParen } from '../leren.js';
 import { netNiet, zegNee } from './reageer.js';
 import { esc, $, $$, collage, foto, blad, melding, chips, stip, tegel, verklein, extraFotos } from '../ui.js';
 import { tekenKaart, deelOfBewaar } from '../kaart.js';
+import { ingangen, achter, sleutel as ingangId } from '../ingangen.js';
 import { stijlen, kenmerkenIn, opStijl } from '../stijlen.js';
 import { vertelOver, kiesInStijl, spiegelcheck, FOTO_CENT } from '../ai.js';
 import { huidigeSmaak } from './inspo.js';
@@ -117,6 +118,7 @@ function lijst(el, app) {
     <div class="tab-kop"><div><h1>Vandaag</h1><p class="sub" id="vandaag-weer">${weerInfo ? esc(weerTekst(weerInfo)) : 'Weer ophalen…'}</p></div></div>
     <div id="dragen">${dragenHtml(app)}</div>
     <div class="kaart" id="vandaag"><p class="klein">Ik zoek iets voor vandaag…</p></div>
+    <div id="liever"></div>
     ${komendePlannen(app).map(m => `<a class="kaart plan-kaart" href="#outfits/plan/${encodeURIComponent(m.id)}" style="display:block;text-decoration:none;color:inherit;margin-top:12px">
       <b>${esc(`${m.emoji || ''} ${m.naam}`)}</b> <span class="klein">· ${esc(overHoeveel(m.plan.datum))}</span>
       <span class="klein" style="display:block">${nogTeDoen(m) ? `Nog ${nogTeDoen(m)} ${nogTeDoen(m) === 1 ? 'ding' : 'dingen'} te regelen · ` : ''}je looks en het plan →</span></a>`).join('')}` : `
@@ -212,15 +214,12 @@ function netGedragen(app) {
 // Wat de stylist over een gewone dag van je weet.
 const geleerd = app => ({ inzichten: redenenVoor(app.staat()), nee: [...neeParen(app.staat())] });
 
-function vandaagCtx(app) {
-  return { ...geleerd(app), rapport: app.data.rapport, weer: weerInfo ? weerInfo.klasse : weerKlasse(null), geheugen: app.staat().geheugen, seed: vandaagSeed, smaak: huidigeSmaak(app), recent: netGedragen(app), getoond: app.staat().getoond, nieuw: nieuwInKast(app) };
+// `metStijl`: koos je hieronder een stijl, dan rekent wisselen daarin verder.
+function vandaagCtx(app, metStijl = true) {
+  const r = metStijl && ingang && ingang.x.soort === 'stijl' ? ingang.x.stijl.recept : null;
+  return { ...(r ? { stijl: r, printMix: !!r.printMix } : {}), ...geleerd(app), rapport: app.data.rapport, weer: weerInfo ? weerInfo.klasse : weerKlasse(null), geheugen: app.staat().geheugen, seed: vandaagSeed, smaak: huidigeSmaak(app), recent: netGedragen(app), getoond: app.staat().getoond, nieuw: nieuwInKast(app) };
 }
 
-// Tot drie stijlen elk een eigen link, daarna één link naar het rijtje.
-const stijlLink = app => {
-  const s = stijlen(app.staat()), link = (pad, tekst) => `<a class="kan-ook" style="text-decoration:none" href="#outfits/stijl${pad}">${tekst} →</a>`;
-  return s.length > 3 ? link('', 'Zin in de stijl van iemand die je volgt?') : s.map(x => link('/' + encodeURIComponent(x.id), `Zin in een ${esc(x.naam)}-look?`)).join('');
-};
 const gekozenStijl = app => stijlen(app.staat()).find(x => x.id === keuze.stijl) || null;
 
 const nieuwInKast = app => pasNieuw(app.draagbaar(), app.staat().nieuw, vandaagDatum());
@@ -246,11 +245,84 @@ function waaromDit(app, o) {
   return `<p class="klein" data-waaromdit>${nieuwInKast(app).includes(c.id) ? 'Nieuw in je kast' : 'Vandaag uit je kast gehaald'}: <b>${esc(c.naam)}</b>.${wissel}</p>`;
 }
 
+// ── Of liever… ────────────────────────────────────────────────────────────
+// Een stijl, een stuk of een kleur aantikken geeft meteen een look in die
+// richting. Nog een keer tikken geeft de volgende; je eerste look blijft staan.
+let ingangRonde = 0, ingang = null;   // ingang: {x, looks, n, eerste}
+let ingangDag = '', ingangLijst = null, ingangNiet = [];
+
+function ingangHtml(app) {
+  // Morgen, of als het weer binnenkomt: opnieuw, want dan past er iets anders.
+  const nu = `${vandaagDatum()}|${weerInfo ? weerInfo.klasse : ''}`;
+  if (ingangDag !== nu) { ingangDag = nu; ingangRonde = 0; ingang = null; ingangLijst = null; ingangNiet = []; }
+  // De drie blijven staan terwijl je tikt; alleen "andere drie" wisselt ze.
+  if (!ingangLijst) ingangLijst = ingangen(app.draagbaar(), app.staat(), vandaagCtx(app), vandaagDatum(), ingangRonde, vandaagOutfit, ingangNiet);
+  if (!ingangLijst.length) return '';
+  const beeld = x => x.palet ? `<i class="banen">${(x.palet.length > 1 ? x.palet : [...x.palet, ...x.palet]).map(k => `<b style="background:${hex(k)}"></b>`).join('')}</i>`
+    : x.stuk && x.stuk.foto ? `<img src="${esc(foto(x.stuk.foto, 300))}" alt="" loading="lazy">` : '<i class="banen"></i>';
+  return `<div class="liever-kop"><h3>Of liever…</h3><button type="button" class="kan-ook" data-in="${ingang ? 'terug' : 'ronde'}">${ingang ? 'terug naar je eerste look' : 'andere drie'}</button></div>
+    <div class="liever">${ingangLijst.map((x, n) => `<button type="button" data-in="${n}"${ingang && ingang.x === x ? ' class="aan" aria-pressed="true"' : ''}>${beeld(x)}<span>${esc(x.naam)}${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span></button>`).join('')}</div>`;
+}
+
+const looksVan = (app, x) => (x.looks ||= achter(x, app.draagbaar(x.soort === 'stuk' ? [x.stuk.id] : []), vandaagCtx(app, false), vandaagDatum(), vandaagOutfit));
+
+// Deze levert vandaag niets op: zet er een andere van dezelfde soort neer.
+function vervang(app, x) {
+  ingangNiet.push(ingangId(x));
+  const vers = ingangen(app.draagbaar(), app.staat(), vandaagCtx(app, false), vandaagDatum(), ingangRonde, vandaagOutfit, ingangNiet).find(y => y.soort === x.soort);
+  ingangLijst = ingangLijst.flatMap(y => y === x ? (vers ? [vers] : []) : [y]);
+}
+
+// Bij een kleur weet je pas na rekenen of het lukt. Dat gebeurt vast terwijl jij
+// naar je look kijkt, zodat je nooit op een kleur tikt die niets oplevert.
+let proefWacht = null;
+function proefKleur(el, app) {
+  clearTimeout(proefWacht);
+  proefWacht = setTimeout(() => {
+    const x = (ingangLijst || []).find(y => y.soort === 'kleur'), vak = $('#liever', el);
+    if (!x || x.looks || !vak || !vak.isConnected || vak.dataset.bezig) return;
+    if (looksVan(app, x).length) return;
+    vervang(app, x);
+    koppelIngang(el, app);
+  }, 700);
+}
+
+function koppelIngang(el, app) {
+  const vak = $('#liever', el);
+  if (!vak) return;
+  vak.innerHTML = vandaagOutfit || ingang ? ingangHtml(app) : '';
+  proefKleur(el, app);
+  vak.onclick = e => {
+    const t = e.target.closest('[data-in]'); if (!t || vak.dataset.bezig) return;
+    if (t.dataset.in === 'ronde') { ingangRonde++; ingangLijst = null; return koppelIngang(el, app); }
+    const toon = o => { vandaagOutfit = o; onthoudGetoond(app, o); vandaag(el, app); $('#vandaag', el).scrollIntoView({ block: 'start' }); };
+    if (t.dataset.in === 'terug') { const o = ingang.eerste; ingang = null; return toon(o); }
+    const x = ingangLijst[Number(t.dataset.in)];
+    if (ingang && ingang.x === x) { ingang.n++; return toon(ingang.looks[ingang.n % ingang.looks.length]); }
+    // Rekenen duurt op een telefoon even: eerst laten zien dat je tikte.
+    vak.dataset.bezig = '1'; t.classList.add('aan'); t.querySelector('span').textContent = 'Even zoeken…';
+    setTimeout(() => {
+      delete vak.dataset.bezig;
+      const eerste = ingang ? ingang.eerste : vandaagOutfit;
+      const looks = looksVan(app, x);
+      if (!looks.length) {
+        melding('Daar kom ik bij dit weer niet uit met je kast. Hier is iets anders.');
+        vervang(app, x);
+        return koppelIngang(el, app);
+      }
+      ingang = { x, looks: looks.slice(), n: 0, eerste };
+      app.bij(s => { const k = x.id; (s.ingangen ||= {})[k] = (s.ingangen[k] || 0) + 1; });
+      toon(looks[0]);
+    }, 40);
+  };
+}
+
 function vandaag(el, app, opnieuw) {
   const plek = $('#vandaag', el);
   if (!plek) return;
   const sleutel = `${vandaagDatum()}|${vandaagSeed}|${weerInfo ? weerInfo.klasse : weerKlasse(null)}`;
   if (opnieuw || !vandaagOutfit || vandaagSleutel !== sleutel) {
+    ingang = null;
     // Eén voorstel, elke dag een ander stuk centraal; "Andere" geeft het
     // volgende, zonder de stukken die je vandaag al voorbij zag komen.
     if (!vandaagSeed || vandaagSleutel.split('|')[2] !== sleutel.split('|')[2]) vandaagGehad = [];
@@ -265,13 +337,14 @@ function vandaag(el, app, opnieuw) {
   const meer = knoppen => `<details class="meer"${meerOpen ? ' open' : ''}><summary>Meer</summary>
       <div class="rij">${knoppen}<button class="knop licht" id="spiegel" data-v="spiegel" type="button">Spiegelcheck</button></div></details>`;
   plek.innerHTML = (!o ? '<p class="klein">Ik vind nu niets passends. Kijk of je kast labels heeft.</p>' + meer('')
-    : waaromDit(app, o) + outfitHtml(o, { nieuw: nieuwInKast(app) }) + `
+    : (ingang ? `<p class="klein" data-waaromdit><b>${esc(ingang.x.naam)}</b>${ingang.x.sub ? ` · ${esc(ingang.x.sub)}` : ''}${ingang.looks.length > 1 ? '. Tik er nog eens op voor een andere.' : ''}${ingang.x.soort === 'stijl' ? ` <a href="#outfits/stijl/${encodeURIComponent(ingang.x.stijl.id)}">Meer ${esc(ingang.x.stijl.naam)} →</a>` : ''}</p>` : waaromDit(app, o))
+    + outfitHtml(o, { nieuw: nieuwInKast(app), stijl: ingang && ingang.x.soort === 'stijl' ? ingang.x.stijl.id : undefined }) + `
     <div class="rij" style="margin-top:10px">
       <button class="knop" data-v="aan" type="button">Vandaag aan</button>
       <button class="knop licht" data-v="netniet" type="button">Net niet</button>
       <button class="knop licht" data-v="nee" type="button">Nee</button>
     </div>
-    <button class="kan-ook" data-v="andere" type="button">Laat nog iets zien →</button>${stijlLink(app)}` + meer(`
+` + meer(`
       <button class="knop licht" data-slot="jas" type="button">${o.slots.jas ? 'Andere jas, of zonder' : 'Jas erbij?'}</button>
       <button class="knop licht" data-v="erbij" type="button">＋ Stuk erbij</button>
       <button class="knop licht" data-v="kleur" type="button">Andere kleur</button>
@@ -289,13 +362,22 @@ function vandaag(el, app, opnieuw) {
     if (a.dataset.v === 'spiegel') return spiegel(app);
     if (a.dataset.v === 'aan') vandaagBijhouden(app, vandaagOutfit, dragenOpnieuw);
     if (a.dataset.v === 'netniet') netNiet(app, vandaagOutfit, vandaagCtx(app), zet);
-    if (a.dataset.v === 'nee') zegNee(app, vandaagOutfit, () => { vandaagSeed++; vandaag(el, app, true); });
-    if (a.dataset.v === 'andere') { vandaagSeed++; vandaag(el, app, true); }
+    // Nee binnen een richting: de volgende in die richting, zolang die er is.
+    if (a.dataset.v === 'nee') zegNee(app, vandaagOutfit, () => {
+      if (ingang && ingang.looks.length > 1) {
+        ingang.looks.splice(ingang.n % ingang.looks.length, 1);
+        vandaagOutfit = ingang.looks[ingang.n % ingang.looks.length];
+        onthoudGetoond(app, vandaagOutfit);
+        return vandaag(el, app);
+      }
+      vandaagSeed++; vandaag(el, app, true);
+    });
     if (a.dataset.v === 'kleur') andereKleurBlad(app, vandaagOutfit, vandaagCtx(app), [], zet);
     if (a.dataset.v === 'erbij') stukErbij(app, vandaagOutfit, vandaagCtx(app), [], zet);
     if (a.dataset.v === 'oordeel') oordeelBlad(app, vandaagOutfit, vandaagCtx(app), null, zet);
     if (a.dataset.v === 'kaart') bewaarKaart(standaardNaam(vandaagOutfit), vandaagOutfit);
   };
+  koppelIngang(el, app);
 }
 
 // ── Opruimen: dubbele en onvolledige outfits ──────────────────────────────

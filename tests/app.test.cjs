@@ -16,7 +16,7 @@ const S=require('os').tmpdir()+'/';
 await p.goto('http://127.0.0.1:8765/');await p.waitForSelector('#vandaag .stuk',{timeout:15000});
 console.log('vandaag start:', await p.$eval('h1', x => x.textContent), '|', await p.$$eval('#vandaag .stuk span', x => x.map(y => y.textContent.slice(0, 16)).join(' + ')));
 const v1 = await p.$$eval('#vandaag .stuk span', x => x.map(y => y.textContent).join());
-await p.click('#vandaag [data-v="andere"]'); await p.waitForTimeout(300);
+await p.click('#liever [data-in="0"]'); await p.waitForSelector('#liever [data-in="terug"]');
 console.log('vandaag andere wisselt:', v1 !== await p.$$eval('#vandaag .stuk span', x => x.map(y => y.textContent).join()));
 await p.click('.tabs a[data-tab="outfits"]'); await p.waitForSelector('#outfit-meer'); await p.click('#outfit-meer');
 await p.click('#opruimen'); await p.waitForSelector('.blad .kaart b'); console.log('opruimen:', await p.$$eval('.blad .kaart b', x => x.map(y => y.textContent).join(' · ')));

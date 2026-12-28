@@ -35,9 +35,11 @@ const RECEPT = { naam: 'Tessa', kern: 'Stoer shirt op ruime jeans.', prompt: 'PR
   ok(!await p.$('a[href^="#outfits/stijl"]'), 'zonder stijl staat er niets extra op Vandaag');
 
   await zet([{ id: 'tessa', notitie: '', recept: RECEPT }, { id: 'nieuwe', notitie: 'stoer' }, { id: 'kapot', recept: { kenmerken: 'x' } }], []);
-  await p.waitForSelector('a[href="#outfits/stijl/tessa"]');
+  await p.waitForSelector('#liever [data-in="0"]');
+  ok(/^Zoals Tessa/.test(await p.textContent('#liever [data-in="0"] span')), 'onder je look staat een ingang naar Tessa');
+  await p.click('#liever [data-in="0"]'); await p.waitForSelector('a[href="#outfits/stijl/tessa"]');
   await p.click('a[href="#outfits/stijl/tessa"]'); await p.waitForSelector('[data-stijl-uitleg]');
-  ok(await p.$eval('[data-chips="stijl"] .aan', x => x.textContent) === 'Tessa', 'één tik vanaf Vandaag, en Tessa staat aan');
+  ok(await p.$eval('[data-chips="stijl"] .aan', x => x.textContent) === 'Tessa', 'vanaf die look naar meer Tessa, en Tessa staat aan');
   ok(await p.$$eval('[data-chips="stijl"] .chip', x => x.length) === 2, 'alleen wie een goed recept heeft krijgt een knop');
   const uitleg = await p.$$eval('[data-stijl-uitleg]', x => x.map(y => y.textContent));
   ok(uitleg.length && uitleg.every(t => /Ruime jeans/.test(t) && /Shirt/.test(t)), 'wat altijd bij de stijl hoort zit in elke look');

@@ -351,3 +351,15 @@ label.lab { display: block; font-size: 12px; letter-spacing: .1em; text-transfor
 .mij-kies b, .mij-kies .klein { display: block; }
 .mij-kies input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .mij-kies:focus-within .mij-leeg, .mij-kies:focus-within img { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ── Of liever… : drie ingangen onder de look van vandaag ──── */
+.liever-kop { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; }
+.liever-kop h3 { margin: 0; }
+.liever-kop .kan-ook { padding: 10px 0; font-size: 13.5px; text-decoration: underline; text-underline-offset: 3px; }
+.liever { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.liever button { border: 1px solid var(--lijn); background: var(--kaart); border-radius: 12px; padding: 0; overflow: hidden; text-align: left; font-size: 12.5px; line-height: 1.3; display: flex; flex-direction: column; }
+.liever button.aan { outline: 2.5px solid var(--tekst); }
+.liever img, .liever .banen { width: 100%; height: 76px; object-fit: cover; object-position: center 35%; display: flex; background: var(--vlak); }
+.liever .banen b { flex: 1; }
+.liever span { padding: 7px 9px 9px; overflow-wrap: anywhere; }
+.liever small { display: block; color: var(--zacht); font-size: 11.5px; }

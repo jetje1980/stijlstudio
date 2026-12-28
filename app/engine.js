@@ -126,7 +126,7 @@ export function outfitPastBijWeer(items, klasse) {
 }
 // Sneeuwlaarzen en UGG's zijn voor de kou, niet voor onder een plooibroek in mei.
 const winterLaars = i => i.rol === 'schoen' && /sneeuw|\bugg\b/i.test(i.naam);
-function pastBijWeer(i, klasse) {
+export function pastBijWeer(i, klasse) {
   if (winterLaars(i) && klasse !== 'koud' && (klasse !== 'fris' || /sneeuw/i.test(i.naam))) return false;
   if ((klasse === 'mild' || klasse === 'warm') && i.seizoen === 'winter' && i.rol !== 'tas' && i.rol !== 'accessoire') return false;
   if (klasse === 'koud') {

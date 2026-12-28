@@ -100,6 +100,7 @@ export const leeg = () => ({
   mappen: null,
   gedragen: {},       // datum → [ids]
   getoond: {},        // datum → [ids]: wat Vandaag liet zien, het centrale stuk voorop
+  ingangen: {},       // {'stijl:tessa': 3}: wat je aantikt onder "Of liever…"
   geheugen: {},       // id → {weg, gekozen}: wat je wegwisselt of kiest
   tassen: [],
   kennis: [],         // jouw screenshots en notities
