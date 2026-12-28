@@ -235,7 +235,9 @@ export function laagProbleem(laag, b) {
 // Een jas zonder wol, bont of leer is geen winterjas. Staat er `overjas` bij het
 // stuk (Jet, 28 dec 2026: de wijde nylon Massimo Dutti), dan kan hij bij kou
 // wel, mits er een dik vest, een dikke trui of een fleece onder zit.
-const dunneJas = j => !/wol|kunstbont|fleece|leer|mohair/.test(j.materiaal || '') && j.textuur !== 'pluizig';
+// Gewatteerd is wel warm, ook met een buitenkant van katoen of nylon.
+const gewatteerd = j => /gewatteerd|dons/i.test(j.materiaal || '') || /puffer/i.test(j.naam || '');
+const dunneJas = j => !gewatteerd(j) && !/wol|kunstbont|fleece|leer|mohair/.test(j.materiaal || '') && j.textuur !== 'pluizig';
 const overIetsDiks = o => !!(o.slots.jas && o.slots.jas.overjas) && [o.slots.laag, o.slots.boven].some(i => i && laagVan(i) === 'midden' && i.warmte >= 3 && mouwen(i) !== 'geen');
 
 // ── RAPPORTREGELS ────────────────────────────────────────────────────────────
