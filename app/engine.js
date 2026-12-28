@@ -235,7 +235,9 @@ export function laagProbleem(laag, b) {
 // Een jas zonder wol, bont of leer is geen winterjas. Staat er `overjas` bij het
 // stuk (Jet, 28 dec 2026: de wijde nylon Massimo Dutti), dan kan hij bij kou
 // wel, mits er een dik vest, een dikke trui of een fleece onder zit.
-const dunneJas = j => !/wol|kunstbont|fleece|leer|mohair/.test(j.materiaal || '') && j.textuur !== 'pluizig';
+// Gewatteerd is wel warm, ook met een buitenkant van katoen of nylon.
+const gewatteerd = j => /gewatteerd|dons/i.test(j.materiaal || '') || /puffer/i.test(j.naam || '');
+const dunneJas = j => !gewatteerd(j) && !/wol|kunstbont|fleece|leer|mohair/.test(j.materiaal || '') && j.textuur !== 'pluizig';
 const overIetsDiks = o => !!(o.slots.jas && o.slots.jas.overjas) && [o.slots.laag, o.slots.boven].some(i => i && laagVan(i) === 'midden' && i.warmte >= 3 && mouwen(i) !== 'geen');
 
 // ── RAPPORTREGELS ────────────────────────────────────────────────────────────
@@ -833,6 +835,12 @@ function kleedAan(basis, p, ctx, gebruikt = new Map()) {
   const jasAan = !!o.slots.laag && laagVan(o.slots.laag) === 'buiten';
   const jasNodig = jasAan ? false : ctx.sport ? (ctx.weer === 'koud' || ctx.weer === 'fris') && p.jas.length > 0 : (ctx.weer === 'koud' || ctx.weer === 'fris' || (wilLaag && !o.slots.laag));
   if (jasNodig) probeer('jas', p.jas, true);
+  // Past er over trui met gilet geen jas meer, dan gaat het gilet eruit en niet de hele look.
+  if (jasNodig && !o.slots.jas && o.slots.laag && !armen && !wilLaag && !ankerIn('laag').length) {
+    const { laag, ...zonder } = o.slots;
+    o = maakOutfit(zonder, ctx);
+    probeer('jas', p.jas, true);
+  }
   // een tas hoort bij elke outfit (behalve bij het sporten); bij kou een muts
   if (!ctx.sport) probeer('tas', p.tas, true);
   // hoofd: bij kou een muts (verplicht); anders een muts of pet als hij iets toevoegt
@@ -1159,6 +1167,66 @@ export function afstylen(kast, outfit, ctx, max = 4) {
     wissels.push({ rol: beste.rol, van: beste.van, naar: beste.naar });
   }
   return { outfit: nu, begin, wissels };
+}
+
+// Jouw stuk(ken) staan vast (`ctx.anker`), de rest bouwt hij van nul op uit je
+// hele kast zoals iemand anders het zou doen (`ctx.stijl`). Niet stuk voor stuk
+// het mooiste erbij, want dan bepaalt de eerste keus de rest: hij kleedt elke
+// basis aan met elke jas (of elk paar schoenen als er geen jas aan hoeft),
+// slijpt die hele look bij, en vergelijkt pas dan. De beste look staat vooraan, de
+// volgende hebben een andere jas of broek.
+const SLIJP = ['schoen', 'laag', 'jas', 'tas', 'muts', 'sjaal', 'riem', 'sieraad'], MAG_LEEG = ['laag', 'muts', 'sjaal', 'riem', 'sieraad'];
+// Drie of vier accessoires naast je tas is behang: vanaf de derde kost het.
+const behang = o => Math.max(0, ['muts', 'sjaal', 'riem', 'sieraad'].filter(s => o.slots[s]).length - 2) * 3;
+export function rondom(kast, ctx, aantal = 3) {
+  ctx = metSets(kast, ctx);
+  const p = pools(kast, ctx), vast = new Set(ctx.anker || []);
+  // een pet in de winter alleen als die echt bij haar hoort; een muts alleen bij kou
+  p.muts = p.muts.filter(i => i.soort === 'pet' ? wilPet(ctx.stijl) : ['koud', 'fris'].includes(ctx.weer));
+  // de stijl telt hier dubbel: jouw smaak kiest mee, maar je vroeg om die van een ander
+  const punten = o => o.score + stijlPunten(o, ctx.stijl, ctx.weer) - behang(o);
+  const slijp = (begin, blijf) => {
+    let nu = begin, w = punten(nu);
+    for (let ronde = 0; ronde < 4; ronde++) {
+      let beter = false;
+      for (const rol of SLIJP) {
+        const van = nu.slots[rol];
+        if (rol === blijf || [].concat(van || []).some(i => vast.has(i.id)) || (rol === 'jas' && !van)) continue;
+        for (const k of [...p[rol], ...(van && MAG_LEEG.includes(rol) ? [null] : [])]) {
+          if (k === van || (k && nu.items.includes(k)) || (k && k.soort === 'sieraad' && /clip/i.test(k.naam))) continue;
+          const slots = { ...nu.slots, [rol]: k };
+          if (!k) delete slots[rol];
+          const o = maakOutfit(slots, ctx);
+          if (nieuweFout(nu, o)) continue;
+          const n = punten(o);
+          if (n > w + 0.01) { nu = o; w = n; beter = true; }
+        }
+      }
+      if (!beter) break;
+    }
+    return nu;
+  };
+  const ruw = [];
+  for (const b of stelVoor(kast, ctx, 40).sort((x, y) => punten(y) - punten(x)).slice(0, 8)) {
+    const rol = b.slots.jas ? 'jas' : 'schoen';
+    const wissel = [].concat(b.slots[rol] || []).some(i => vast.has(i.id)) ? [b.slots[rol]] : p[rol];
+    for (const k of wissel) {
+      const o = maakOutfit({ ...b.slots, [rol]: k }, ctx);
+      if (!nieuweFout(b, o)) ruw.push([o, rol]);
+    }
+  }
+  // De kansrijkste helemaal uitwerken; de rest haalt het verschil niet meer in.
+  const alle = ruw.sort((x, y) => punten(y[0]) - punten(x[0])).slice(0, 24).map(([o, rol]) => slijp(o, rol));
+  alle.sort((x, y) => punten(y) - punten(x));
+  // Anders is pas anders met een andere jas én, als je broek niet vaststaat, een andere broek.
+  const uit = [], kern = o => ['boven', 'onder', 'heel'].map(s => o.slots[s]).filter(i => i && !vast.has(i.id));
+  for (const streng of [true, false]) for (const o of alle) {
+    if (uit.length >= aantal) break;
+    const botst = uit.some(u => (o.slots.jas ? o.slots.jas === u.slots.jas : o.slots.schoen === u.slots.schoen) && (streng || !kern(o).some(i => !u.items.includes(i)))
+      || (streng && kern(o).some(i => u.items.includes(i))));
+    if (!botst && !uit.includes(o)) uit.push(o);
+  }
+  return uit;
 }
 
 // ── DE TAS ───────────────────────────────────────────────────────────────────

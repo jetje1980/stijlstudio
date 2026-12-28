@@ -34,6 +34,9 @@ ok(gelijk(look(met, FLEECE, 'mild').score, look(zonder, FLEECE, 'mild').score), 
 const blazer = met.find(i => i.soort === 'blazer');
 ok(!look(met, blazer).check.ok, 'over een blazer: nog steeds nooit twee jassen');
 
+const gevuld = lees('kast').map(i => i.id === MD ? { ...i, materiaal: 'katoen, gewatteerd' } : i), katoen = lees('kast').map(i => i.id === MD ? { ...i, materiaal: 'katoen' } : i);
+ok(gelijk(look(gevuld).score - look(katoen).score, 2.5), 'een gewatteerde katoenen jas is wel een winterjas');
+
 let twee = 0, drie = 0, keerMet = 0, keerZonder = 0;
 for (let seed = 0; seed < 12; seed++) {
   for (const o of stelVoor(met, { ...ctx, seed, geheugen: {}, anker: [MD] })) {
