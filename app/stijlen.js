@@ -94,6 +94,13 @@ export function patronenIn(o, recept, weer) {
   const wel = kenmerkenIn(o, recept, weer).filter(x => x.item).sort((a, b) => b.kenmerk.weeg - a.kenmerk.weeg);
   return [...Object.entries(DELEN), [undefined, '']].map(([deel, naam]) => ({ deel, naam, lijst: wel.filter(x => x.kenmerk.deel === deel).slice(0, deel ? 2 : 8) })).filter(d => d.lijst.length);
 }
+// Wat haar sterkste patroon is op een punt waar deze look niets van haar heeft: eerlijk
+// zeggen, dan snap je waarom hij niet helemaal van haar is.
+export function mistIn(o, recept, weer) {
+  const alle = kenmerkenIn(o, recept, weer);
+  return Object.keys(DELEN).filter(d => !alle.some(x => x.item && x.kenmerk.deel === d))
+    .map(d => alle.filter(x => x.kenmerk.deel === d).sort((a, b) => b.kenmerk.weeg - a.kenmerk.weeg)[0]?.kenmerk).filter(Boolean);
+}
 const MINDER = [1, 0.5, 0.25];
 export function stijlPunten(o, recept, weer) {
   const per = {};
