@@ -11,7 +11,7 @@ import { netNiet, zegNee } from './reageer.js';
 import { esc, $, $$, collage, foto, blad, melding, chips, stip, tegel, verklein, extraFotos } from '../ui.js';
 import { tekenKaart, deelOfBewaar } from '../kaart.js';
 import { ingangen, achter, speel, sleutel as ingangId } from '../ingangen.js';
-import { stijlen, kenmerkenIn, opStijl } from '../stijlen.js';
+import { stijlen, kenmerkenIn, patronenIn, opStijl } from '../stijlen.js';
 import { vertelOver, kiesInStijl, spiegelcheck, FOTO_CENT } from '../ai.js';
 import { huidigeSmaak } from './inspo.js';
 import { detail as itemDetail } from './kast.js';
@@ -935,10 +935,10 @@ function zoekOpKleur(app, ctx) {
 
 // Wat maakt deze look van die stijl, en wat zou er nog bij kunnen?
 function stijlHtml(o, st, weer) {
-  const alle = kenmerkenIn(o, st.recept, weer), wel = alle.filter(x => x.item), niet = alle.find(x => !x.item && x.kenmerk.anders && x.kenmerk.zoek.some(e => !e.weer || e.weer.includes(weer)));
+  const alle = kenmerkenIn(o, st.recept, weer), delen = patronenIn(o, st.recept, weer), wel = delen.flatMap(d => d.lijst), niet = alle.find(x => !x.item && x.kenmerk.anders && x.kenmerk.zoek.some(e => !e.weer || e.weer.includes(weer)));
   const tips = wel.map(x => x.kenmerk.tip).concat(st.recept.tips).filter(Boolean).slice(0, 4);
   return `<div class="na-rij" data-stijl-uitleg><p class="klein" style="margin:2px 0"><b>Dit is ${esc(st.naam)} eraan:</b></p>
-    ${wel.map(({ kenmerk: k, item }) => `<p class="klein" style="margin:2px 0"><span class="na-teken">✓</span> <b>${esc(k.naam)}</b>: ${esc(item.naam)}</p>`).join('')}
+    ${delen.map(d => (d.naam ? `<p class="klein" style="margin:6px 0 0">${esc(d.naam)}</p>` : '') + d.lijst.map(({ kenmerk: k, items }) => `<p class="klein" style="margin:2px 0"><span class="na-teken">✓</span> <b>${esc(k.naam)}</b>${items.length ? `: ${items.map(i => esc(i.naam)).join(' + ')}` : ''}</p>`).join('')).join('')}
     ${niet ? `<p class="klein" style="margin:2px 0"><span class="na-teken">~</span> ${esc(niet.kenmerk.anders)}</p>` : ''}
     ${tips.length ? `<p class="klein" style="margin:6px 0 2px"><b>Zo draag je het:</b> ${tips.map(esc).join(' ')}</p>` : ''}</div>`;
 }
