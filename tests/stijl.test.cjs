@@ -55,7 +55,9 @@ const RECEPT = { naam: 'Tessa', kern: 'Stoer shirt op ruime jeans.', prompt: 'PR
   if (process.env.LOG) console.log(bew);
   ok(bew.naam === 'Tessa: Stoer met hak' && bew.stijl === 'tessa', 'bewaard onder een naam die je terugvindt');
   // "Maak in ChatGPT" beschrijft ook hoe je het draagt, bij een voorstel en bij je bewaarde look
-  await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('stijlstudio-v2')); s.mij = { gezicht: 'kluis:griette-inspo/griette_g', lijf: 'kluis:griette-inspo/griette_l' }; localStorage.setItem('stijlstudio-v2', JSON.stringify(s)); });
+  await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('stijlstudio-v2')); s.mij = { gezicht: 'kluis:griette-inspo/griette_g', lijf: 'kluis:griette-inspo/griette_l' }; localStorage.setItem('stijlstudio-v2', JSON.stringify(s));
+    const l = n => [`https://fotomap.test/griette-inspo/${n}.jpg`, `https://fotomap.test/griette-inspo/${n}.k.jpg`];
+    localStorage.setItem('stijlstudio-fotolinks', JSON.stringify({ sinds: Date.now(), wie: 'jet', links: { 'griette-inspo/griette_g': l('griette_g'), 'griette-inspo/griette_l': l('griette_l') } })); });
   await p.reload(); await p.waitForSelector('[data-stijl-uitleg]');
   const gpt = async plek => { await p.click(plek + ' [data-mij="chatgpt"]'); await p.waitForSelector('#gpt-hoe'); return p.inputValue('#gpt-hoe'); };
   ok(/PLOOIT-OP-DE-SCHOEN/.test(await gpt('[data-n="0"]')), 'de tekst voor ChatGPT zegt hoe Tessa het draagt');

@@ -71,6 +71,11 @@ export async function laadLinks(nu = false) {
   // Eerste keer: even wachten, anders zie je lege vakjes. Maar niet eindeloos.
   if (!sinds) await Promise.race([halen, new Promise(k => setTimeout(k, 6000))]);
 }
+// Nu nieuwe links halen en daar even op wachten, voor als een foto niet laadt.
+export function verseLinks(ms = 6000) {
+  laadLinks(true);
+  return Promise.race([bezig, new Promise(k => setTimeout(k, ms))]);
+}
 globalThis.document?.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && sinds) laadLinks(); });
 
 // Bewaart een foto (groot en klein, als data-url) en geeft het adres terug.
