@@ -919,42 +919,107 @@ function beurt(lijst, max, aantal) {
 
 // ── DE LOOK VAN DE DAG ───────────────────────────────────────────────────────
 // Elke dag staat er een ander stuk centraal. Zo komt je hele kast langs, in
-// plaats van elke koude dag dezelfde jeans met hetzelfde shirt. `n` telt door
-// als je op "Andere" tikt. Wat je de laatste twee weken droeg slaat hij over,
-// en een stuk waar geen goede outfit bij te maken is ook.
+// plaats van elke koude dag dezelfde jeans met hetzelfde shirt. `ctx.getoond`
+// ({datum: [ids], het centrale stuk voorop}) is wat Vandaag al liet zien:
+//  - iets nieuws (`ctx.nieuw`, het nieuwste voorop) heeft om de dag voorrang,
+//    tot je het een keer zag; een nieuwe muts of sjaal komt op de andere dagen mee
+//  - daarna is aan de beurt wat je het langst niet zag
+//  - niet twee dagen achter elkaar dezelfde hoofdkleur
+//  - een jas, schoen of tas van gisteren blijft even hangen (RUST)
+// `n` telt door als je op "Laat nog iets zien" tikt. Wat je de laatste twee
+// weken droeg slaat hij over, en een stuk waar geen goede outfit bij te maken
+// is ook.
 const dagNr = datum => Math.floor(Date.parse(String(datum).slice(0, 10) + 'T12:00:00Z') / 864e5);
+// Zoveel dagen blijft een stuk hangen nadat je het zag.
+const RUST = { jas: 2, schoen: 2, tas: 2, muts: 3, sjaal: 3, laag: 4, onder: 6, boven: 10, heel: 10 };
+// In een kleine kast (of bij dit weer) moet er wat te kiezen overblijven.
+const MINSTENS = { jas: 2, schoen: 3, tas: 2, muts: 2, sjaal: 1, laag: 3, onder: 6, boven: 8, heel: 1 };
+
+// Per stuk: hoeveel dagen geleden je het voor het laatst zag. Vandaag telt
+// niet mee, anders kreeg je bij opnieuw openen een andere look.
+function laatstGezien(getoond, dag) {
+  const uit = {};
+  for (const [d, ids] of Object.entries(getoond || {})) {
+    const geleden = dag - dagNr(d);
+    if (geleden > 0) for (const id of ids) uit[id] = Math.min(uit[id] ?? Infinity, geleden);
+  }
+  return uit;
+}
+function rusten(p, gezien) {
+  const uit = [];
+  for (const [slot, dagen] of Object.entries(RUST)) {
+    const moe = p[slot].filter(i => gezien[i.id] <= dagen).sort((a, b) => gezien[a.id] - gezien[b.id]);
+    uit.push(...moe.slice(0, Math.max(0, p[slot].length - MINSTENS[slot])).map(i => i.id));
+  }
+  return uit;
+}
+const kleurFam = i => info(hoofdkleur(i)).fam;
+
 export function dagLook(kast, ctx, datum, n = 0, eerder = []) {
   const dag = dagNr(datum);
   const c = { ...ctx, dag, seed: 0 };
   const p = pools(kast, metSets(kast, c));
   const recent = ctx.recent || new Set();
+  const gezien = laatstGezien(ctx.getoond, dag);
+  const gisteren = kast.find(i => i.id === ((ctx.getoond || {})[Object.keys(ctx.getoond || {}).find(d => dagNr(d) === dag - 1)] || [])[0]);
   const inBeeld = new Set([...p.boven, ...p.onder, ...p.heel, ...p.laag, ...p.schoen, ...p.tas]);
-  // Een vaste volgorde door elkaar, los van het weer; elke dag één verder.
   // Kleding en schoenen; een tas komt vanzelf mee.
   // Een blazer als enige jas is te koud in de winter: die is vanaf fris weer aan de beurt.
   const teDun = i => ctx.weer === 'koud' && i.rol === 'laag' && laagVan(i) === 'buiten';
-  const rij = [...inBeeld].filter(i => i.rol !== 'tas' && !recent.has(i.id) && !teDun(i)).sort((a, b) => lot(a.id, 7) - lot(b.id, 7));
+  const vast = [...inBeeld].filter(i => i.rol !== 'tas' && !recent.has(i.id) && !teDun(i)).sort((a, b) => lot(a.id, 7) - lot(b.id, 7));
   const gehad = new Set(eerder.flatMap(o => o.items.filter(i => KERN.includes(i.rol)).map(i => i.id)));
   // "Andere" is echt anders: geen boven- of onderstuk van zonet, en ook niet
   // dezelfde laag en jas als in de vorige.
   for (const o of eerder.slice(-2)) for (const r of ['laag', 'jas']) if (o.slots[r]) gehad.add(o.slots[r].id);
-  const uitsluiten = (ctx.uitsluiten || []).concat([...gehad]);
+  const moe = new Set(rusten(p, gezien));
+  const uitsluiten = (ctx.uitsluiten || []).concat([...gehad], [...moe]);
+  // Een vaste volgorde door elkaar, elke dag en elke tik verder; daaruit eerst
+  // wat je nog nooit of het langst niet zag.
+  const start = (dag + n * 37) % (vast.length || 1);
+  const rij = vast.map((_, k) => vast[(start + k * 11) % vast.length]).concat(vast)
+    .filter((i, k, l) => l.indexOf(i) === k && !gehad.has(i.id) && !moe.has(i.id))
+    .sort((a, b) => (gezien[b.id] ?? 999) - (gezien[a.id] ?? 999));
+  // Niet twee keer dezelfde kleur achter elkaar: die stukken achteraan.
+  const zelfde = gisteren && !n ? kleurFam(gisteren) : null;
+  if (zelfde) rij.sort((a, b) => (kleurFam(a) === zelfde) - (kleurFam(b) === zelfde));
+  const inVolgorde = lijst => (ctx.nieuw || []).filter(id => gezien[id] == null).map(id => lijst.find(i => i.id === id)).filter(Boolean);
+  const beurtNieuw = (dag + n) % 2 === 0;
+  const voorrang = beurtNieuw ? inVolgorde(rij).sort((a, b) => (kleurFam(a) === zelfde) - (kleurFam(b) === zelfde)).slice(0, 4) : [];
+  const extra = beurtNieuw ? null : inVolgorde([...p.muts, ...p.sjaal, ...p.tas]).find(i => !eerder.some(o => o.items.includes(i)));
+  const kandidaten = [...voorrang, ...rij.filter(i => !voorrang.includes(i)).slice(0, 8)];
   // Ook het silhouet en de kleurmanier wisselen: niet elke dag jeans met één
   // accent. Lukt de manier niet met dit stuk, dan mag het vrij.
   const vormen = DAG_VORM[(dag + n) % DAG_VORM.length];
   const manier = DAG_MANIER[(dag + n) % DAG_MANIER.length];
   const goed = o => o && o.score >= DAG_VLOER[ctx.weer || 'mild'] && !['mix', 'colorblock'].includes(o.kleur.methode);
   let nood = null;
-  for (let k = 0; k < Math.min(rij.length, 8); k++) {
-    const i = rij[(dag + n * 37 + k * 11) % rij.length];
-    if (gehad.has(i.id)) continue;
-    for (const methode of manier ? [manier, null] : [null]) {
-      const o = stelVoor(kast, { ...c, vormen, methode, uitsluiten, anker: [i.id] }, 1)[0];
+  for (const [k, i] of kandidaten.entries()) {
+    // de nieuwe muts niet bij elke kandidaat proberen: dat kost te veel tijd op een telefoon
+    for (const mee of extra && k < 2 ? [extra, null] : [null]) for (const methode of manier ? [manier, null] : [null]) {
+      const o = stelVoor(kast, { ...c, vormen, methode, uitsluiten, anker: mee ? [i.id, mee.id] : [i.id] }, 1)[0];
       if (goed(o)) return { ...o, centraal: i };
       if (o && (!nood || o.score > nood.score)) nood = { ...o, centraal: i };
     }
   }
   return nood || stelVoor(kast, c, 8)[n % 8] || null;
+}
+
+// Welke stukken zijn pas in je kast, het nieuwste voorop? `sinds` staat erop
+// als je iets toevoegt of als iets binnen is. Oudere hebben dat niet: dan zegt
+// de id wanneer (nieuw-<tijd>), en anders het stuk dat er net voor kwam.
+const NIEUW_DAGEN = 21;
+export function pasNieuw(kast, toegevoegd, datum) {
+  const nu = dagNr(datum), wanneer = {};
+  let vorige = null;
+  for (const i of toegevoegd) {
+    const t = /^nieuw-(m[a-z0-9]{7})$/.exec(i.id);
+    if (t) vorige = Math.floor(parseInt(t[1], 36) / 864e5);
+    if (/^nieuw-/.test(i.id) && vorige != null) wanneer[i.id] = vorige;
+  }
+  const van = i => (i.sinds ? dagNr(i.sinds) : wanneer[i.id]);
+  const plek = Object.fromEntries(toegevoegd.map((i, k) => [i.id, k]));
+  return kast.filter(i => van(i) != null && nu - van(i) >= 0 && nu - van(i) <= NIEUW_DAGEN)
+    .sort((a, b) => van(b) - van(a) || (plek[b.id] ?? 0) - (plek[a.id] ?? 0)).map(i => i.id);
 }
 const DAG_VLOER = { koud: 25, fris: 24, mild: 21, warm: 20 };
 const DAG_VORM = [['jeans'], ['broek', 'pantalon'], ['rok', 'heel'], ['jeans'], ['broek', 'short'], ['pantalon', 'rok'], ['heel', 'short']];
