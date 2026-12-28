@@ -41,7 +41,14 @@ export function kenmerkenIn(o, recept, weer) {
   });
 }
 export const stijlPunten = (o, recept, weer) => kenmerkenIn(o, recept, weer).reduce((t, { kenmerk, item }) => t + (item ? (kenmerk.weeg ?? 1) * PER_STIJL : 0), 0);
-export const heeftKern = (o, recept, weer) => kenmerkenIn(o, recept, weer).every(x => x.item || !x.kenmerk.moet);
+// Wat jij zelf koos staat vast en hoeft niet aan het recept te voldoen: gaat een
+// kenmerk over die plek, dan is het geen eis meer maar een pluspunt, en vult de stijl de rest aan. Zonder
+// dit gaf je bloemenbroek bij Hortense niets, want zij draagt daar luipaard.
+const DICHT = { onder: ['onder', 'heel'], boven: ['boven', 'heel'], heel: ['heel', 'boven', 'onder'] };
+export function heeftKern(o, recept, weer, vast = []) {
+  const plek = new Set(Object.entries(o.slots).filter(([, i]) => [].concat(i || []).some(x => vast.includes(x.id))).flatMap(([s]) => DICHT[s] || [s]));
+  return kenmerkenIn(o, recept, weer).every(x => x.item || !x.kenmerk.moet || x.kenmerk.zoek.some(e => (e.slot || []).some(s => plek.has(s))));
+}
 // De looks met de meeste kenmerken eerst; bij gelijk de volgorde van de motor.
 export const opStijl = (looks, recept, weer) => looks.map((o, n) => [o, stijlPunten(o, recept, weer), n]).sort((a, b) => b[1] - a[1] || a[2] - b[2]).map(([o]) => o);
 const wil = soort => recept => recept.kenmerken.some(k => k.zoek.some(e => (e.soort || []).includes(soort)));

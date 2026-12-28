@@ -4,6 +4,8 @@
 import { strijdig, paar } from './leren.js';
 import { info, herken, hoofdkleur, toonBotst, METHODEN, ZWAAR, pastBij, pastBijPalet } from './kleur.js';
 import { keur as keurBroekSchoen, isHogeLaars } from './broek-schoen.js';
+import { STOPBAAR, instopbaar } from './vorm.js';
+import { geheel, geheelKost } from './geheel.js';
 import { stijlPunten, heeftKern, wilRiem, wilPet, nooitInStijl } from './stijlen.js';
 
 export const ROLLEN_KLEDING = ['boven', 'onder', 'heel', 'laag', 'jas'];
@@ -228,10 +230,7 @@ export function laagProbleem(laag, b) {
 }
 
 // ── RAPPORTREGELS ────────────────────────────────────────────────────────────
-const STOPBAAR = new Set(['blouse', 't-shirt', 'top', 'topje', 'longsleeve']);
-// Een dunne trui (fijn gebreid, sweatstof) kun je ook half instoppen; grof of
-// pluizig breisel niet, dat bolt op.
-export const instopbaar = b => STOPBAAR.has(b.soort) || (b.soort === 'trui' && !/grof|pluizig/.test(b.textuur || ''));
+export { instopbaar };
 
 // Kies je de stijl van iemand die je volgt, dan laat je je eigen stijlregels
 // los (Jets keuze, 27 dec 2026): prints mixen, wijd op wijd, hoge laarzen over
@@ -559,6 +558,10 @@ export function score(o, ctx) {
     else if (tk.neutraal) s += 0.4;
   }
 
+  // Past alles sámen: kleurverdeling, stijl, stof en vorm. In de stijl van een
+  // ander lichter, want die breekt zulke regels juist expres.
+  if (!ctx.sport) s -= geheelKost(o, ctx) * (vrij ? 0.4 : 1);
+
   // schoen past bij het niveau van de rest, tenzij hij juist het contrast is
   const gem = kleding.reduce((t, i) => t + i.formeel, 0) / Math.max(1, kleding.length);
   const tegen = contrast(o);
@@ -571,7 +574,7 @@ export function score(o, ctx) {
   const sferen = sfeerLijst(ctx.sfeer).map(k => SFEREN[k]).filter(Boolean);
   for (const sf of sferen) s += sfeerPunten(o, sf) / sferen.length * (ctx.sfeerKracht || 1);
   // een set die je zelf maakte (joggingpak, co-ord) hoort bij elkaar
-  if (o.slots.boven && o.slots.onder && o.slots.boven.set && o.slots.boven.set === o.slots.onder.set) s += 4;
+  if (o.slots.boven && o.slots.onder && o.slots.boven.set && o.slots.boven.set === o.slots.onder.set) s += 5;
   // de blazer bij zijn pantalon ook
   if (o.slots.laag && o.slots.onder && o.slots.laag.set && o.slots.laag.set === o.slots.onder.set) s += 3;
   // en de helft van een set zonder de andere helft liever niet
@@ -585,6 +588,8 @@ export function score(o, ctx) {
   if (!vrij && basis.size) {
     const w = o.items.filter(i => basis.has(i.id) && (ROLLEN_KLEDING.includes(i.rol) || i.rol === 'schoen')).length;
     s += Math.min(w, 3) * 0.5;
+    // een laagje uit die lijst maakt van twee losse stukken een look
+    if (o.slots.laag && basis.has(o.slots.laag.id)) s += 1.5;
   }
   // jouw smaak van nu, uit je inspiratie (na rapport en theorie: een plusje)
   if (ctx.smaak && !vrij) s += smaakPunten(o, ctx.smaak);
@@ -737,7 +742,7 @@ function voldoet(o, ctx) {
   }
   for (const w of ctx.wensen || []) if (WENSEN[w] && !WENSEN[w].test(o)) return false;
   for (const a of ctx.anker || []) if (!o.items.some(i => i.id === a)) return false;
-  if (ctx.stijl && !heeftKern(o, ctx.stijl, ctx.weer)) return false;
+  if (ctx.stijl && !heeftKern(o, ctx.stijl, ctx.weer, ctx.anker)) return false;
   return true;
 }
 
@@ -907,7 +912,10 @@ export function stelVoor(kast, ctx, aantal = 3) {
   }
   // Vrij aankleden maakt van bijna alles "neutraal met één accent": één
   // gekleurde muts is genoeg. Daarom de beste ook in hun eigen manier.
-  if (!ctx.methode) for (const o of kern.filter(o => o.kleur.methode !== 'accent').slice(0, 60)) {
+  // (In de stijl van een ander tellen kleurmanieren niet: daar zou dit alleen
+  // maar een rode pump afdwingen omdat er "een accent" moet zijn.)
+  const vrij = !!ctx.stijl && !ctx.methode;
+  if (!ctx.methode && !vrij) for (const o of kern.filter(o => o.kleur.methode !== 'accent').slice(0, 60)) {
     const vol = kleedAan(o.slots, p, { ...ctx, methode: o.kleur.methode });
     if (vol.check.ok && vol.kleur.methode === o.kleur.methode && voldoet(vol, ctx)) kandidaten.push(vol);
   }
@@ -918,8 +926,8 @@ export function stelVoor(kast, ctx, aantal = 3) {
   return gekozen.map(o => {
     const skelet = o.slots.heel ? { heel: o.slots.heel } : { boven: o.slots.boven, onder: o.slots.onder };
     // wel in dezelfde kleurmanier, anders wordt de variatie er weer uit gekleed
-    const n = kleedAan(skelet, p, { ...ctx, methode: o.kleur.methode }, gebruikt);
-    const uit = n.check.ok && n.kleur.methode === o.kleur.methode && voldoet(n, ctx) ? n : o;
+    const n = kleedAan(skelet, p, vrij ? ctx : { ...ctx, methode: o.kleur.methode }, gebruikt);
+    const uit = n.check.ok && (vrij || n.kleur.methode === o.kleur.methode) && voldoet(n, ctx) ? n : o;
     for (const i of uit.items) if (!['boven', 'onder', 'heel'].includes(i.rol)) gebruikt.set(i.id, (gebruikt.get(i.id) || 0) + 1);
     return uit;
   });
@@ -1628,7 +1636,7 @@ export function beoordeel(o, ctx, bron = []) {
     if (beste) richting.push({ ...beste, doel: `Naar ${naam}` });
   }
   return {
-    ok: !harde.length, harde: harde.map(p => p.tekst), zachte: zachte.map(p => p.tekst), tips: o.check.tips,
+    ok: !harde.length, harde: harde.map(p => p.tekst), zachte: zachte.map(p => p.tekst).concat(geheel(o, ctx).wringt.map(w => w.tekst)), tips: o.check.tips,
     kleur, vibe, niveau: NIVEAU(gem), contrast: tegen ? (tegen.basis === 'stoer' ? `stoer met een zachte pop (${tegen.pop.naam})` : `lief met een stoere twist (${tegen.pop.naam})`) : null,
     richting,
   };

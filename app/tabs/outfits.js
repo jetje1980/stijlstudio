@@ -2,9 +2,10 @@
 // als je dat niet wilt: dan krijg je drie voorstellen in drie verschillende
 // kleurmanieren, en stuur je daarna bij.
 import { planKaart, koppelPlan, planBlad, komendePlannen, heeftPlan, overHoeveel } from './plan.js';
-import { stelVoor, dagLook, pasNieuw, alternatieven, maakOutfit, slotVan, andereKleur, voegStukToe, beoordeel, SFEREN, WENSEN, weerKlasse, geschatteTemp, outfitPastBijWeer } from '../engine.js';
+import { stelVoor, dagLook, pasNieuw, alternatieven, maakOutfit, slotVan, andereKleur, voegStukToe, beoordeel, contrast, SFEREN, WENSEN, weerKlasse, geschatteTemp, outfitPastBijWeer } from '../engine.js';
 import { METHODEN, info, lijktOp, hoofdkleur, hex } from '../kleur.js';
 import { klopt } from '../vorm.js';
+import { samen, geheel } from '../geheel.js';
 import { redenenVoor, neeParen } from '../leren.js';
 import { netNiet, zegNee } from './reageer.js';
 import { esc, $, $$, collage, foto, blad, melding, chips, stip, tegel, verklein, extraFotos } from '../ui.js';
@@ -411,7 +412,7 @@ function vandaag(el, app, opnieuw) {
       <div class="rij">${knoppen}<button class="knop licht" id="spiegel" data-v="spiegel" type="button">Spiegelcheck</button></div></details>`;
   plek.innerHTML = (!o ? '<p class="klein">Ik vind nu niets passends. Kijk of je kast labels heeft.</p>' + meer('')
     : (ingang ? `<p class="klein" data-waaromdit><b>${esc(ingang.x.naam)}</b>${speelt() ? ` · ${esc(speelZin(app, ingang.speel))}` : ingang.x.sub ? ` · ${esc(ingang.x.sub)}` : ''}${ingang.looks.length > 1 && !speelt() ? '. Tik er nog eens op voor een andere.' : ''}${ingang.x.soort === 'stijl' ? ` <a href="#outfits/stijl/${encodeURIComponent(ingang.x.stijl.id)}">Meer ${esc(ingang.x.stijl.naam)} →</a>` : ''}</p>` : waaromDit(app, o))
-    + outfitHtml(o, { nieuw: nieuwInKast(app), stijl: (stijlNu() || {}).id }) + `
+    + outfitHtml(o, { nieuw: nieuwInKast(app), stijl: (stijlNu() || {}).id }) + samenHtml(o, { methode: speelt() ? ingang.speel.kleur : null, vrij: !!stijlNu() }) + `
     <div class="rij" style="margin-top:10px">
       <button class="knop" data-v="aan" type="button">Vandaag aan</button>
       <button class="knop licht" data-v="netniet" type="button">Net niet</button>
@@ -425,6 +426,8 @@ function vandaag(el, app, opnieuw) {
       <button class="knop licht" data-v="kaart" type="button">Kaart</button>
       <a class="knop licht" href="#outfits/maak">Bijsturen</a>`));
   $('.meer', plek).addEventListener('toggle', e => { meerOpen = e.target.open; });
+  const sm = $('[data-samen]', plek);
+  if (sm) sm.addEventListener('toggle', () => { samenOpen = sm.open; });
   const dragenOpnieuw = () => { const p = $('#dragen', el); if (p) p.innerHTML = dragenHtml(app); };
   koppelDragen($('#dragen', el), app, dragenOpnieuw);
   plek.onclick = e => {
@@ -647,7 +650,9 @@ export function outfitHtml(o, { notitie, waarom, tip, stijl, zo, nieuw = [] } = 
   const volgorde = ['boven', 'onder', 'heel', 'laag', 'jas', 'schoen', 'tas', 'muts', 'riem', 'sjaal', 'sieraad'];
   const stukken = volgorde.filter(s => o.slots[s]).map(s => [s, o.slots[s]]).concat((o.slots.extra || []).map(i => ['extra', i]));
   const fam = o.kleur.familie || (o.kleur.accent && o.kleur.accent[0]) || (o.kleur.families || []).join(' + ');
-  return `<span class="label-manier">${esc(o.kleur.naam)}${fam ? ' · ' + esc(fam) : ''}</span>
+  // Een roze broek is geen accent maar de hoofdkleur; een roze tasje wel.
+  const groot = o.kleur.methode === 'accent' && geheel(o).delen.find(([g, d]) => g[0] !== '-' && d >= 0.3);
+  return `<span class="label-manier">${esc(groot ? 'Kleur op een rustige basis' : o.kleur.naam)}${groot || fam ? ' · ' + esc(groot ? groot[0] : fam) : ''}</span>
     ${metMij(o.items, `<div class="stukken">${stukken.map(([s, i]) => `<button class="stuk" type="button" ${s !== 'extra' ? `data-slot="${s}"` : ''}>
       ${i.foto ? `<img src="${esc(foto(i.foto, 300))}" alt="" loading="lazy">` : `<span class="leeg" style="display:grid;place-items:center">${stip(i.kleur[0], 30)}</span>`}
       <span>${esc(i.naam)}</span>${nieuw.includes(i.id) ? '<b class="nieuw">nieuw</b>' : ''}${s !== 'extra' ? '<i>↻</i>' : ''}</button>`).join('')}</div>`, stijl, zo)}
@@ -894,6 +899,16 @@ function maker(el, app) {
   setTimeout(() => toonVoorstellen(el, app), 30);
 }
 
+// Onder je look: hoeveel je van elke kleur ziet, en of kleur, stijl, stof en
+// vorm samen kloppen. Dicht tot je hem opent; wringt er iets, dan zegt hij dat.
+let samenOpen = false;
+function samenHtml(o, ctx) {
+  const s = samen(o, ctx, contrast(o));
+  return `<details class="samen" data-samen${samenOpen ? ' open' : ''}><summary>${s.goed ? 'Waarom dit samen klopt' : 'Klopt dit samen? Bijna'}</summary>
+    <div class="samen-balk" role="img" aria-label="${esc(s.kleuren.map(k => `${k.kleur} ${k.deel}%`).join(', '))}">${s.kleuren.map(k => `<i style="flex:${k.deel};background:${esc(k.hex)}"></i>`).join('')}</div>
+    <p class="klein">Ongeveer ${s.kleuren.slice(0, 4).map(k => `${esc(k.kleur)} ${k.deel}%`).join(', ')}.</p>
+    ${s.regels.map(r => `<p class="klein"><b>${esc(r.k)}</b> ${esc(r.zin)}${r.wringt.map(w => `<br>⚠︎ ${esc(w)}`).join('')}</p>`).join('')}</details>`;
+}
 const kloptHtml = o => `<p class="klein" data-klopt>${klopt(o).map(([k, z]) => `<b>${k}</b> ${esc(z)}`).join('<br>')}</p>`;
 
 // Zoeken op een kleurmanier, of op precies de kleuren uit een voorbeeld. Dan
