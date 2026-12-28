@@ -68,7 +68,8 @@ export function geheel(o, ctx = {}) {
   const los = l.filter(i => { const w = weet(i); return !w.kleding && !w.k.neutraal && !inKleding.has(w.k.fam); });
   if (los.length) {
     const tel = {};
-    for (const i of los) { const f = weet(i).k.fam; tel[f] = (tel[f] || 0) + 1; }
+    // koraal en bordeaux heten allebei rood, maar zijn geen echo van elkaar
+    for (const i of los) { const { k } = weet(i), f = k.fam + (k.zwaar ? '-diep' : ''); tel[f] = (tel[f] || 0) + 1; }
     const fams = Object.values(tel), klein = delen.some(([g, d]) => g[0] !== '-' && inKleding.has(g) && d < 0.2);
     const eindjes = fams.reduce((t, n) => t + (n > 1 ? 0.5 : 1), 0) + (klein ? 0.5 : 0);
     if (eindjes > 1) min('kleur', 0.4 * (eindjes - 1), () => `${los.map(i => i.naam).join(' en ')}: ${fams.length > 1 ? 'losse kleuren die nergens terugkomen' : 'nog een kleurtje erbij, terwijl er al een accent is'}.`);

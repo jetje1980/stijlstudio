@@ -25,6 +25,8 @@ const drie = look({ ...rust, onder: broek('bruin'), schoen: schoen('roze'), tas:
 ok(geheel(drie).kleur < 0.5 && /nergens terugkomen/.test(geheel(drie).wringt[0].tekst), 'drie losse kleurtjes wringt');
 const echo = look({ boven: top('roze'), onder: broek('bruin'), schoen: schoen('roze'), tas: tas('bruin') });
 ok(geheel(echo).kleur === 1, 'een kleur die terugkomt klopt juist');
+const bijna = look({ ...rust, onder: broek('bruin'), schoen: schoen('oranje-rood'), sjaal: st('accessoire', 'sjaal', 'bordeaux') });
+ok(geheel(bijna).kleur < 1, 'koraal en bordeaux zijn geen echo van elkaar');
 ok(geheelKost(drie, {}) > geheelKost(metTas, {}) + 3, 'en dat scheelt in de score');
 // tweede kleur
 ok(tweedeDeel(top(['zwart', 'goud'])) <= 0.05, 'gouden knoopjes zijn bijna niets');
