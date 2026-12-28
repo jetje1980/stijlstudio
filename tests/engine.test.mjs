@@ -1,7 +1,8 @@
 // node tests/engine.test.mjs
 import fs from 'fs';
 import { zetHex, herken } from '../app/kleur.js';
-import { stelVoor, alternatieven, pakTas, meerVan, WENSEN, herkenActiviteit, andereKleur, uitSelectie, contrast, printMix, smaakVan, naMaken, mouwen, basisIds, maakOutfit, laagProbleem, voegStukToe, uitJeTas, stelSamen, beoordeel, lichter, laatThuis, verrasMe, slotVan } from '../app/engine.js';
+import { stelVoor, alternatieven, pakTas, meerVan, WENSEN, herkenActiviteit, andereKleur, uitSelectie, contrast, printMix, smaakVan, mouwen, basisIds, maakOutfit, laagProbleem, voegStukToe, uitJeTas, stelSamen, beoordeel, lichter, laatThuis, verrasMe, slotVan } from '../app/engine.js';
+import { naMaken } from '../app/namaak.js';
 import { info } from '../app/kleur.js';
 const kast = JSON.parse(fs.readFileSync('data/kast.json'));
 const rapport = JSON.parse(fs.readFileSync('data/rapport.json'));
@@ -197,7 +198,7 @@ ok(telSnit(street, ['barrel', 'ballon', 'cargo']) >= telSnit(paris, ['barrel', '
   ok(sneak(stelVoor(kast, { rapport, weer: 'fris', smaak: sm }, 8)) >= sneak(stelVoor(kast, { rapport, weer: 'fris' }, 8)), 'smaak: meer sneakers als je inspiratie sneakers heeft');
   const na = naMaken(kast, camo, { rapport, weer: 'fris' });
   ok(na.gevonden[0].item && /Sabbi/.test(na.gevonden[0].item.naam), 'maak na: de camo-jas uit je kast');
-  ok(na.outfits.length && na.outfits.every(o => o.check.ok), 'maak na: outfits binnen je rapport');
+  ok(na.exact && (na.exact.check.ok || (na.botst.length && (!na.rapport || na.rapport.check.ok))), 'maak na: binnen je rapport, of met de regel erbij');
 }
 // 20. kroeg of dansen: topje met een laag die uit kan, platte schoenen
 {

@@ -32,6 +32,7 @@ const JPG = Buffer.from('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP/////////////////////
     let t = '{}';
     if (/Beschrijf dit kledingstuk/.test(v)) t = '{"naam":"Rode wollen trui","soort":"trui","kleur":["rood"],"print":null,"textuur":"fijn gebreid","materiaal":"wol","pasvorm":"recht","warmte":3}';
     else if (/Geef als JSON: \{"naam"/.test(v)) t = 'Hier is het: {"naam":"Zondag in de stad","waarom":"De rustige basis laat het accent spreken.","tip":"Stop de trui half in."}';
+    else if (/zo exact mogelijk wil namaken/.test(v)) t = '{"keuze":{"A":2,"B":0},"anders":{"A":"iets korter"},"tips":["Stop de voorkant half in."],"mist":"een zonnebril"}';
     else if (/inspiratiebeeld/.test(v)) t = JSON.stringify({ samenvatting: 'Oversized camo-jas met paars shirt en wijde lichte jeans.',
       stukken: [{ wat: 'camo bomber', soort: 'jas', kleur: ['olijf/khaki'], print: 'camouflage', printGroot: 'groot', pasvorm: 'wijd' },
         { wat: 'paars grafisch shirt', soort: 't-shirt', kleur: ['paars'] }, { wat: 'lichte wide-leg jeans', soort: 'jeans', kleur: ['lichtblauw'], snit: 'wide leg', textuur: 'denim' },
@@ -90,13 +91,34 @@ const JPG = Buffer.from('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP/////////////////////
   ok(await p.$eval('#ck-sf .chip[data-w="street"]', x => x.classList.contains('aan')), 'check: sfeer staat voorgeselecteerd');
   await p.click('#ck-st .chip[data-n="3"]');
   const vi = vragen[vragen.length - 1];
-  ok(vi.model === 'claude-haiku-5-5' && vi.messages[0].content.some(c => c.type === 'image' && c.source.type === 'base64'), 'inspiratie: via Haiku 5.5, beeld gaat mee');
+  ok(vi.model === 'claude-sonnet-5' && vi.messages[0].content.some(c => c.type === 'image' && c.source.type === 'base64'), 'inspiratie: via Sonnet, beeld gaat mee');
   await p.click('#ck-ok'); await p.waitForTimeout(400);
   const st = await p.evaluate(() => JSON.parse(localStorage.getItem('stijlstudio-v2')).inspo);
   ok(st.length === 1 && st[0].status === 'bevestigd' && st[0].analyse.stukken.length === 3 && st[0].analyse.stukken[0].rol === 'jas', 'wat je wegtikt telt niet mee; de rest is bevestigd');
   ok(/jouw smaak nu/i.test(await p.textContent('#deel')) && /jas/.test(await p.textContent('#deel')), 'je smaak van nu staat erbij');
   await p.click('[data-na]'); await p.waitForTimeout(500);
   ok(/Sabbi/.test(await p.textContent('.blad')) && await p.$$eval('.blad .kaart .stukken', x => x.length) >= 1, 'maak na: je eigen camo-jas en outfits');
+  ok(await p.$$eval('.na-stuk[data-n]', x => x.length) === 3, 'maak na: elk stuk van de foto heeft een eigen regel');
+  ok(!await p.$('[data-doe="lees"]'), 'maak na: een net gelezen foto hoeft niet opnieuw');
+  // de stylist legt je kastfoto's naast het beeld
+  const inspoNu = () => p.evaluate(() => JSON.parse(localStorage.getItem('stijlstudio-v2')).inspo[0]);
+  await p.click('[data-doe="kijk"]'); await p.waitForFunction(() => /Bekeken/.test(document.querySelector('[data-stylist]').textContent));
+  const vk = vragen[vragen.length - 1];
+  ok(vk.messages[0].content.filter(c => c.type === 'image').length === 2, 'stylist kijkt: het beeld en één plaat met je stukken');
+  const na1 = (await inspoNu()).na;
+  ok(typeof na1.vast[0] === 'string' && na1.vast[1] === null && /half in/.test(await p.textContent('.blad')) && /iets korter/.test(await p.textContent('.blad')), 'de keuze, het verschil en de tip staan erbij');
+  // zelf iets anders kiezen gaat voor
+  await p.click('.na-stuk[data-n="2"]'); await p.waitForSelector('.blad-achter:last-of-type [data-item]');
+  const eigen = await p.$$eval('.blad-achter:last-of-type [data-item]', x => x[1].dataset.item);
+  await p.click(`.blad-achter:last-of-type [data-item="${eigen}"]`); await p.waitForTimeout(400);
+  await p.click('[data-doe="kijk"]'); await p.waitForFunction(() => /Bekeken/.test(document.querySelector('[data-stylist]').textContent));
+  ok((await inspoNu()).na.vast[2] === eigen, 'wat je zelf koos, blijft staan als de stylist nog eens kijkt');
+  // verkeerd gezien: kleur verbeteren
+  await p.click('.na-stuk[data-n="1"]'); await p.click('.blad-achter:last-of-type summary');
+  await p.selectOption('#na-kleur', 'felroze'); await p.click('[data-klopt]'); await p.waitForTimeout(400);
+  ok((await inspoNu()).analyse.stukken[1].kleur[0] === 'felroze', 'een verkeerd gelezen kleur kun je verbeteren');
+  await p.click('[data-look-na="exact"] [data-doe="bewaar"]');
+  ok(await p.evaluate(() => JSON.parse(localStorage.getItem('stijlstudio-v2')).outfits.some(o => /^Nagemaakt/.test(o.naam) && o.items.length >= 3)), 'de nagemaakte look is te bewaren');
 
   // tas met een eigen inspiratiebord
   await p.goto('http://127.0.0.1:8769/#tas'); await p.waitForSelector('#bord', { state: 'attached' });

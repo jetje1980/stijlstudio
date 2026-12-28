@@ -8,7 +8,7 @@
 // node tests/namaken-exact.test.mjs
 import { readFileSync } from 'node:fs';
 import { zetHex } from '../app/kleur.js';
-import { naMaken, zoekNa } from '../app/engine.js';
+import { naMaken, zoekNa } from '../app/namaak.js';
 
 const kast = JSON.parse(readFileSync(new URL('../data/kast.json', import.meta.url)));
 const rapport = JSON.parse(readFileSync(new URL('../data/rapport.json', import.meta.url)));
@@ -38,9 +38,9 @@ function proef(naam, namen) {
     samenvatting: naam, stukken: echt.map(alsBeeldStuk), methode: 'accent',
     sferen: [], ideeen: [], printMix: echt.filter(i => i.print).length > 1,
   };
-  const r = naMaken(kast, analyse, { rapport, weer: 'mild', geheugen: {} });
+  const r = naMaken(kast, analyse, { rapport });
   const gevondenIds = r.gevonden.filter(g => g.item).map(g => g.item.id);
-  const inVoorstel = r.outfits.length ? r.outfits[0].items.map(i => i.id) : [];
+  const inVoorstel = r.exact ? r.exact.items.map(i => i.id) : [];
   // Een tweeling mag: twee luipaardblouses met dezelfde labels zijn op een
   // foto niet te onderscheiden (2b laat zien dat een echte omschrijving dat
   // wél doet). Een ander stuk dat er níet op lijkt is een fout.
@@ -61,7 +61,7 @@ function proef(naam, namen) {
     gestreept.map(i => i.naam).join(' | '));
   for (const g of gestreept) {
     const uit = zoekNa(kast, [alsBeeldStuk(g)]);
-    const gekozen = uit[0].item || uit[0].bijna;
+    const gekozen = uit[0].opties[0]?.item;
     ok(gekozen && gekozen.id === g.id,
       `"${g.naam.slice(0, 34)}" levert zichzelf op`,
       'kreeg: ' + (gekozen ? gekozen.naam : 'niets'));
@@ -81,7 +81,7 @@ function proef(naam, namen) {
   const mis = [], gelijkspel = [];
   for (const i of kast) {
     const uit = zoekNa(kast, [alsBeeldStuk(i)]);
-    const g = uit[0].item || uit[0].bijna;
+    const g = uit[0].opties[0]?.item;
     if (!g) { mis.push(i.naam + ' → niets'); continue; }
     if (g.id === i.id) continue;
     if (zichtbaar(g) === zichtbaar(i)) gelijkspel.push(i.naam + ' ≈ ' + g.naam);
@@ -98,24 +98,22 @@ function proef(naam, namen) {
 {
   const hart = vind('blouse leopard / hart print');
   const met = zoekNa(kast, [{ ...alsBeeldStuk(hart), wat: 'luipaardblouse met hartjesprint' }]);
-  const gekozen = met[0].item || met[0].bijna;
+  const gekozen = met[0].opties[0]?.item;
   ok(gekozen && gekozen.id === hart.id,
     'een woord uit de omschrijving haalt twee luipaardblouses uit elkaar',
     gekozen ? gekozen.naam : 'niets');
   const pof = vind('Blouse pofmouw 3/4e H&M leopard');
   const met2 = zoekNa(kast, [{ ...alsBeeldStuk(pof), wat: 'luipaardblouse met pofmouwen' }]);
-  const g2 = met2[0].item || met2[0].bijna;
+  const g2 = met2[0].opties[0]?.item;
   ok(g2 && g2.id === pof.id, 'en andersom ook', g2 ? g2.naam : 'niets');
 }
 
 // ── 3. Twee stukken van dezelfde soort claimen niet hetzelfde item ──────────
 {
   const twee = [vind('mohair trui off white'), vind('trui sezane bruin')];
-  const uit = zoekNa(kast, twee.map(alsBeeldStuk));
+  const uit = naMaken(kast, { stukken: twee.map(alsBeeldStuk) }, { rapport }).gevonden;
   const ids = uit.map(u => u.item && u.item.id);
-  ok(ids[0] !== ids[1], 'twee truien in één beeld worden twee verschillende truien',
-    JSON.stringify(uit.map(u => u.item && u.item.naam)));
-  ok(ids.includes(twee[0].id) && ids.includes(twee[1].id), 'en wel de juiste twee',
+  ok(ids[0] !== ids[1] && ids.includes(twee[0].id) && ids.includes(twee[1].id), 'twee truien in één beeld worden de juiste twee truien',
     JSON.stringify(uit.map(u => u.item && u.item.naam)));
 }
 
@@ -128,25 +126,9 @@ for (const [naam, namen] of [
   const p = proef(naam, namen);
   ok(p.gemist.length === 0, `${naam}: elk stuk wordt in de kast gevonden`,
     'gemist: ' + p.gemist.map(i => i.naam).join(', '));
-  ok(p.r.outfits.length > 0, `${naam}: er komt een voorstel uit`);
-  // Gebruikt, óf eruit met een reden. Stil iets anders kiezen mag niet.
-  const uitMetReden = (p.r.uitgevallen || []).filter(u => u.waarom);
-  const onverklaard = p.nietGebruikt.filter(i => !uitMetReden.some(u => u.item.id === i.id));
-  ok(onverklaard.length === 0,
-    `${naam}: elk gevonden stuk zit in het voorstel, of valt eruit mét reden`,
-    'onverklaard: ' + onverklaard.map(i => i.naam).join(', ')
-      + ' | voorstel: ' + (p.r.outfits[0] ? p.r.outfits[0].items.map(i => i.naam.slice(0, 20)).join(' + ') : '-'));
-  if (uitMetReden.length) console.log('   (' + uitMetReden.map(u => u.item.naam.slice(0, 24) + ': ' + u.waarom.slice(0, 48)).join(' | ') + ')');
-}
-
-// ── 4b. En die reden moet een echte regel noemen ───────────────────────────
-{
-  const p = proef('wijd op wijd', ['Jeans barrel licht zara', 'mohair trui off white', 'laarsjes zwart']);
-  const u = (p.r.uitgevallen || [])[0];
-  ok(!!u, 'een stuk dat niet samen kan, komt bij "uitgevallen"',
-    JSON.stringify((p.r.uitgevallen || []).map(x => x.item.naam)));
-  ok(u && /wijd op wijd/i.test(u.waarom),
-    'met de rapportregel die het tegenhoudt als reden', u && u.waarom);
+  ok(p.nietGebruikt.length === 0 && p.r.exact, `${naam}: en elk stuk zit ook echt in de look`,
+    'ontbreekt: ' + p.nietGebruikt.map(i => i.naam).join(', '));
+  ok(p.r.gevonden.every(g => g.graad === 'zelfde'), `${naam}: alles heet "dit heb je"`, p.r.gevonden.map(g => g.stuk.wat + ': ' + g.graad).join(' | '));
 }
 
 // ── 5. Wat niet in de kast zit, wordt niet stilletjes vervangen ─────────────
@@ -156,11 +138,10 @@ for (const [naam, namen] of [
     stukken: [{ wat: 'geel satijnen maxi rok', soort: 'rok', kleur: ['botergeel'], textuur: 'glans', pasvorm: 'wijd', lengte: 'maxi' }],
     methode: 'accent', sferen: [], ideeen: [],
   };
-  const r = naMaken(kast, analyse, { rapport, weer: 'mild', geheugen: {} });
-  const g = r.gevonden[0];
-  ok(r.mist.length === 1 || !g.item,
-    'een stuk dat ze niet heeft komt bij "mist", niet als vondst',
-    JSON.stringify({ item: g.item && g.item.naam, bijna: g.bijna && g.bijna.naam }));
+  const g = naMaken(kast, analyse, { rapport }).gevonden[0];
+  ok(!g.item || (g.graad !== 'zelfde' && g.anders.length > 0),
+    'een stuk dat ze niet heeft heet nooit "dit heb je", en er staat wat er anders is',
+    JSON.stringify({ item: g.item && g.item.naam, graad: g.graad, anders: g.anders }));
 }
 
 console.log(fout ? '\n' + fout + ' fout' : '\nalles goed');

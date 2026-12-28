@@ -5,11 +5,15 @@
 import { opdracht as broekSchoenOpdracht } from './broek-schoen.js';
 import { kluisLink } from './kluis.js';
 import { verklein } from './ui.js';
+import { kleuren } from './namaak.js';
+import { kleurNamen } from './kleur.js';
+
+const KLEUREN = kleurNamen().filter(k => !['multi', 'denim', 'nude/huid'].includes(k)).join(', ');
 
 const EIND = 'https://osuqtfsxmquwqsbgzlqn.supabase.co/functions/v1/claude';
-// Wat de proxy toestaat (supabase/functions/claude/index.ts). Kijken (labels,
-// inspiratie) doet Haiku 5.5: ruim twintig keer goedkoper dan Sonnet, en jij
-// checkt het resultaat toch. Formuleren en de spiegelcheck doet Sonnet.
+// Wat de proxy toestaat (supabase/functions/claude/index.ts). Labels bij
+// een kledingfoto leest Haiku 5.5: veel goedkoper dan Sonnet, en jij checkt het
+// toch. Inspiratie lezen, formuleren en de spiegelcheck doet Sonnet.
 const OORDEEL = 'claude-sonnet-5';
 const LICHT = 'claude-haiku-5-5';
 
@@ -57,23 +61,23 @@ export function jsonUit(t) {
 
 // Een foto uit de afgesloten map gaat als beeld mee, niet als link: zo komt de
 // link nergens anders terecht.
-async function beeldblok(b) {
+async function beeldblok(b, groot = 1200) {
   const link = kluisLink(b, 1200);
   if (link) {
     const r = await fetch(link).catch(() => null);
     if (!r || !r.ok) throw new Error('De foto ophalen lukte niet. Open de app opnieuw en probeer het nog eens.');
-    b = await verklein(await r.blob(), 1200);
+    b = await verklein(await r.blob(), groot);
   }
   if (/^kluis:/.test(b)) throw new Error('Deze foto is nog niet geladen. Probeer het zo nog eens.');
   return b.startsWith('http')
-    ? { type: 'image', source: { type: 'url', url: klein(b) } }
+    ? { type: 'image', source: { type: 'url', url: klein(b).replace('w_1200,h_1200', `w_${groot},h_${groot}`) } }
     : { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: b.replace(/^data:[^,]+,/, '') } };
 }
 
-export async function vraag({ taak = 'oordeel', vraag, beelden = [], max = 3000 }) {
+export async function vraag({ taak = 'oordeel', vraag, beelden = [], max = 3000, groot }) {
   const model = taak === 'licht' ? LICHT : OORDEEL;
   const content = [
-    ...(await Promise.all(beelden.map(beeldblok))),
+    ...(await Promise.all(beelden.map(b => beeldblok(b, groot)))),
     { type: 'text', text: vraag },
   ];
   const body = {
@@ -202,50 +206,80 @@ Antwoord als JSON:
   return r;
 }
 
-// Een inspiratiebeeld één keer lezen: wat zit erin, en welke vibe. Jij
-// bevestigt daarna wat klopt; alleen dat telt mee.
+// Een inspiratiebeeld één keer lezen: wat zit erin, hoe wordt het gedragen, en welke
+// vibe. Jij bevestigt daarna wat klopt; alleen dat telt mee. Dit doet Sonnet, niet
+// Haiku: "maak na" kan niet preciezer zijn dan wat hier gelezen wordt.
+export const LEES_VERSIE = 2;
 export async function inspoAnalyse(beeld) {
-  const t = await vraag({ taak: 'licht', beelden: [beeld], max: 2500, vraag:
-`Dit is een inspiratiebeeld dat Griette mooi vindt (screenshot van Pinterest of Instagram). Analyseer de look(s) als stylist. Antwoord als JSON, niets anders:
+  const t = await vraag({ beelden: [beeld], groot: 1568, max: 6000, vraag:
+`Dit is een inspiratiebeeld dat Griette mooi vindt (screenshot van Pinterest, Instagram of een webshop). Ze wil deze look stuk voor stuk nabouwen uit haar eigen kast. Lees hem als stylist, zo precies dat iemand die de foto niet ziet hem kan namaken.
+
+Kijk alleen naar de look zelf: niet naar knoppen, tekst en andere foto's van de app of webshop eromheen. Staat dezelfde look er twee keer op (gedragen én als losse stukken), dan is dat één look: gebruik de losse stukken voor kleur en stof, en de gedragen foto voor hoe het zit.
+Loop van boven naar beneden: hoofd, hals, oren, buitenste laag, wat eronder zit (ook als je alleen een kraag, zoom of manchet ziet), taille, onderstuk, schoenen, tas, handen. Zet elk stuk er precies één keer in. Verzin niets: staan de schoenen er niet op, dan staan ze er niet in.
+
+Antwoord als JSON, niets anders:
 {"samenvatting":"één zin: wat is de look",
  "account":null|"de Instagram-naam van wie dit plaatste, letterlijk zoals hij in beeld staat; niet in beeld is null, nooit raden",
- "stukken":[{"wat":"korte omschrijving in het Nederlands","soort":"t-shirt|top|topje|longsleeve|blouse|trui|vest|gilet|blazer|teddy|jas|trenchcoat|jeans|broek|pantalon|rok|short|legging|jurk|sneakers|loafers|hakken|laarzen|sandalen|tas|riem|sjaal|pet|muts|sieraad|zonnebril",
+ "stukken":[{"wat":"korte omschrijving in het Nederlands, met wat dit stuk herkenbaar maakt","soort":"t-shirt|top|topje|longsleeve|blouse|trui|vest|gilet|blazer|teddy|jas|trenchcoat|jeans|broek|pantalon|rok|short|legging|jurk|co-ord|jumpsuit|sneakers|loafers|hakken|laarzen|sandalen|tas|riem|sjaal|pet|muts|sieraad|zonnebril",
    "kleur":["hoofdkleur","eventueel tweede"],"print":null|"streep"|"stip"|"ruit"|"luipaard"|"bloem"|"camouflage","printGroot":null|"klein"|"groot",
-   "snit":null|"recht"|"wide leg"|"flared"|"barrel"|"ballon"|"cargo"|"A-lijn"|"plissé","textuur":"glad|glans|fijn gebreid|grof gebreid|pluizig|denim|leer|suède|kant|structuur","pasvorm":"aansluitend|recht|wijd|kort","detail":null|"zijstreep"}],
+   "textuur":"glad|glans|fijn gebreid|grof gebreid|pluizig|denim|linnen|leer|suède|kant|structuur|metaal","pasvorm":"aansluitend|recht|wijd|kort",
+   "snit":null|"recht"|"slim"|"wide leg"|"flared"|"bootcut"|"barrel"|"ballon"|"cargo"|"culotte"|"mom"|"A-lijn"|"plissé"|"wikkel"|"potlood",
+   "taille":null|"hoog"|"midden"|"laag","lengte":null|"mini"|"midi"|"maxi"|"cropped"|"volle lengte","mouw":null|"geen"|"kort"|"lang","hals":null|"rond"|"V-hals"|"col"|"kraag"|"half-zip"|"vierkant"|"off shoulder",
+   "hoogte":null|"enkel"|"hoog","laag":null|"basis"|"midden"|"buiten","zichtbaar":"helemaal"|"half"|"randje","detail":null|"opvallend detail, bv. zijstreep, gouden knopen, pofmouw",
+   "gedragen":null|"hoe het zit, bv. voorkant half ingestopt, open, mouwen opgestroopt, zoom komt onder de trui uit, over de schouders","zeker":true|false}],
  "methode":"mono|tonsurton|analoog|accent|split|colorblock|neutraal",
  "silhouet":{"volume":"boven|onder|beide|geen","taille":true|false,"lijn":"A|V|X|O|recht","kort":true|false,"uitleg":"1 korte zin over de verhoudingen"},
  "stof":{"contrast":"soepel tegen stevig|alles soepel|alles stevig|gemengd|niet te zien","families":["welke texturen je ziet"],"uitleg":"1 korte zin"},
- "kleurverdeling":[{"kleur":"kleurnaam uit de lijst","deel":percentage van het beeld dat deze kleur vult}],
  "kleurNotities":"alleen als een kleur moeilijk te zien is: welk stuk, en waarom je twijfelt",
  "sferen":["cosy|parisienne|street|klassiek|vrouwelijk"],
  "stoerLief":null|"stoer"|"lief"|"contrast",
  "printMix":true|false,
- "ideeen":["max 4 korte stylingideeën die je eruit haalt, bv. 'gouden kettingen gelaagd over een shirt'"]}
-DE KLEUR PER STUK IS HET BELANGRIJKSTE. Geef voor ELK stuk dat je ziet de kleur, ook voor een pet,
-een tas, een riem, een sjaal en de schoenen. Eén kleur als het stuk één kleur is; twee als er echt
-een tweede kleur in zit, met de kleur die het meest voert als eerste. Kijk naar de kleur van het
-stuk zelf, niet naar wat het licht ervan maakt. Weet je een kleur echt niet, laat "kleur" dan leeg
-en zeg in "kleurNotities" bij welk stuk en waarom — dat is beter dan een kleur die er niet is.
-Uit die kleuren per stuk reken ik zelf de verhouding en de kleurfamilies uit; daar hoef jij niets
-voor te schatten.
+ "sleutel":["de 1 tot 3 dingen die deze look maken: haal je er één weg, dan is het een andere look"],
+ "ideeen":["max 4 korte stylingideeën die je uit déze foto haalt; geen verbeteringen, en niets dat er niet op staat"]}
 
-Kijk voor silhouet en stof naar het TOTAALBEELD, niet naar losse stukken:
-- silhouet: waar zit het volume, blijft de taille zichtbaar, en welke lijn geeft dat samen.
-- stof: staat er iets soepels tegenover iets stevigs, of is alles van dezelfde soort.
-"kleurverdeling" is optioneel en alleen een tweede mening: welk deel van het beeld vult elke kleur,
-alleen kleding en accessoires, niet de achtergrond, het haar of de huid. Laat het weg als je het
-niet goed kunt schatten; verzin geen percentages.
-Kun je iets niet zien, zet dan "niet te zien" of laat het veld weg.
-Zie je meerdere looks met hetzelfde stuk, neem dan de stukken van alle looks één keer op.
-Kleuren uit: zwart, antraciet, lichtgrijs, wit, ecru, beige, zand, taupe, camel, bruin, chocolade, cognac, donkerblauw, marine, denimblauw, lichtblauw, ijsblauw, kobaltblauw, turquoise, groen, olijf/khaki, salie, mintgroen, geel, botergeel, mosterd, oranje, koraal, rood, oranje-rood, bordeaux, roze, felroze, oudroze, paars, lila/paars, goud, zilver.` });
+Per stuk:
+- soort: kijk naar de vorm, niet naar de sfeer. Een satijnen rok is een rok, een jumpsuit is één stuk (nooit een broek), een blouse heeft een kraag en knopen, clogs en mocassins zijn loafers.
+- kleur: DE KLEUR PER STUK IS HET BELANGRIJKSTE. Geef die voor elk stuk, ook voor pet, tas en schoenen. Eén kleur als het stuk één kleur is; bij twee de kleur die het meest voert eerst. De kleur van het stuk zelf, niet wat het licht ervan maakt. Denk aan het verschil tussen ecru en wit, taupe en bruin, donkerblauw en zwart. Weet je het echt niet, laat "kleur" dan leeg en zeg het in "kleurNotities".
+- snit, taille: alleen broeken, shorts en rokken. lengte: rokken, jurken, broeken, en bovenstukken als ze cropped zijn. mouw en hals: alleen boven. hoogte: alleen laarzen (enkel, of tot kuit of knie).
+- laag: basis draag je op je huid, midden eroverheen, buiten als jas (ook een blazer).
+- gedragen: alleen wat je ziet. Juist dit maakt de styling, dus kijk naar instoppen, openstaan, mouwen, kraag, zoom en hoe de broek op de schoen valt.
+- zeker: false als het stuk deels weg is of je de soort gokt.
+
+Uit de kleur per stuk reken ik zelf de verhouding en de kleurfamilies uit; percentages hoeven niet.
+Kijk voor silhouet en stof naar het totaalbeeld: waar zit het volume, blijft de taille zichtbaar, en staat er iets soepels tegenover iets stevigs. Kun je iets niet zien, zet dan "niet te zien" of laat het veld weg.
+Kijk aan het eind nog één keer naar de foto: mis je een stuk, en klopt elke kleur?
+Kleuren uit: ${KLEUREN}.` });
   const a = jsonUit(t);
-  a.stukken = Array.isArray(a.stukken) ? a.stukken : [];
-  a.sferen = Array.isArray(a.sferen) ? a.sferen : [];
-  a.ideeen = Array.isArray(a.ideeen) ? a.ideeen : [];
+  a.versie = LEES_VERSIE;
+  for (const v of ['stukken', 'sferen', 'ideeen', 'sleutel']) a[v] = Array.isArray(a[v]) ? a[v] : [];
+  a.stukken = a.stukken.filter(s => s && s.soort).map(s => ({ ...s, kleur: kleuren(s) }));
   a.kleurverdeling = Array.isArray(a.kleurverdeling) ? a.kleurverdeling.filter(d => d && d.kleur && d.deel > 0) : [];
   // Een analyse van een ouder beeld heeft deze velden niet. Dan is het niet
   // bekend, en daar hoort de app ook niets over te beweren.
   if (!a.silhouet || typeof a.silhouet !== 'object') a.silhouet = null;
   if (!a.stof || typeof a.stof !== 'object') a.stof = null;
   return a;
+}
+
+// "Maak na", met ogen: de foto naast jouw eigen kastfoto's. De app zocht per stuk al
+// wat erop lijkt; op labels zijn twee bruine tassen gelijk, op een foto niet. De
+// stylist kiest alleen uit wat op de platen staat, dus altijd iets uit je kast.
+// `rijen`: [{ letter, wat, opties: [item] }], `platen`: dezelfde stukken als beeld.
+export async function kiesOpBeeld(beeld, platen, rijen) {
+  const lijst = rijen.map(r => `${r.letter}. ${r.wat}\n${r.opties.map((i, n) => `   ${r.letter}${n + 1}: ${i.naam} (${i.soort}, ${i.kleur.join('/')}${i.print ? ', ' + i.print : ''}, ${i.textuur}, ${i.pasvorm})`).join('\n')}`).join('\n');
+  const d = jsonUit(await vraag({ beelden: [beeld, ...platen], groot: 1568, max: 5000, vraag:
+`Foto 1 is een look die Griette zo exact mogelijk wil namaken. ${platen.length > 1 ? 'De foto\'s daarna zijn platen' : 'Foto 2 is een plaat'} met stukken uit haar eigen kast. Elke rij is één stuk van de look, met een letter; de vakken zijn genummerd.
+${lijst}
+
+Kies per letter het vak dat op het oog het dichtst bij foto 1 komt. Vergelijk in deze volgorde: vorm en lengte, kleur en tint, stof, print, details. Ga af op wat je ziet, niet op de naam. Let ook op het geheel: samen moeten de stukken dezelfde verhouding en sfeer geven als foto 1. Ze koos dit beeld zelf, dus haar stijlrapport beslist hier niet mee.
+Lijkt geen enkel vak erop, kies dan 0.
+Geef als JSON, niets anders: {"keuze":{"A":1},"anders":{"A":"alleen als er iets duidelijk anders is: wat, in max 8 woorden"},"tips":["max 3 concrete dingen die ze met deze stukken doet om dichter bij de foto te komen: instoppen, mouwen, open of dicht"],"mist":null|"het ene stuk dat het verschil maakt en dat ze niet heeft"}` }));
+  const vast = {}, anders = {};
+  for (const r of rijen) {
+    const n = Number(d.keuze?.[r.letter]);
+    if (n === 0) vast[r.n] = null; else if (r.opties[n - 1]) vast[r.n] = r.opties[n - 1].id;
+    if (d.anders?.[r.letter]) anders[r.n] = String(d.anders[r.letter]).slice(0, 120);
+  }
+  if (!Object.keys(vast).length) throw new Error('de stylist koos niets. Probeer het nog eens.');
+  return { vast, anders, tips: (Array.isArray(d.tips) ? d.tips : []).map(String).slice(0, 3), mist: d.mist ? String(d.mist) : '' };
 }

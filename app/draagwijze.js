@@ -32,10 +32,12 @@ const GEWOON = {
 const overLaars = s => s.schoen && s.onder && isHogeLaars(s.schoen) && (LANGE_BROEK(s.onder) || s.onder.soort === 'legging')
   ? (s.onder.pasvorm === 'strak' ? 'in de laarzen gestopt' : 'de pijpen vallen over de schacht van de laarzen') : '';
 
-export function draagwijze(slots, recept) {
+// `zo` ({id: zin}): hoe het op een nagemaakte foto gedragen wordt (namaak.js); gaat voor.
+export function draagwijze(slots, recept, zo = {}) {
+  const extra = (slots.extra || []).filter(i => zo[i.id]).map(i => `${i.naam}: ${zo[i.id]}`);
   return VOLGORDE.filter(s => slots[s]).map(s => {
     const i = slots[s], eigen = !(s === 'boven' && kort(i)) && (recept?.draag || []).find(d => d.zoek.some(e => klopt(i, s, e)));
-    const hoe = (s === 'onder' && overLaars(slots)) || (eigen ? eigen.hoe : GEWOON[s]?.(i, slots));
+    const hoe = zo[i.id] || (s === 'onder' && overLaars(slots)) || (eigen ? eigen.hoe : GEWOON[s]?.(i, slots));
     return hoe ? `${i.naam}: ${hoe}` : '';
-  }).filter(Boolean);
+  }).filter(Boolean).concat(extra);
 }
