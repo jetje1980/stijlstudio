@@ -87,7 +87,7 @@ let fout = 0; const ok = (c, t, x) => { console.log((c ? '✓ ' : '✗ ') + t + 
   });
   await z.goto('http://127.0.0.1:8797/'); await z.click('#vandaag [data-mij="chatgpt"]');
   await z.waitForFunction(() => /laadt traag/.test(document.querySelector('.blad [role="status"]')?.textContent), null, { timeout: 9000 });
-  ok(/\d van \d foto's binnen/.test(await z.textContent('.blad [role="status"]')), 'duurt het lang, dan zie je hoever het is');
+  ok(/\d+ van \d+ foto's binnen/.test(await z.textContent('.blad [role="status"]')), 'duurt het lang, dan zie je hoever het is');
   await z.waitForSelector('.gpt-mist', { timeout: 25000 });
   if (process.env.FOTO) { await z.setViewportSize({ width: 390, height: 844 }); await z.waitForTimeout(400); await z.screenshot({ path: process.env.FOTO + '/mist.png' }); }
   const mist = await z.$$eval('.gpt-mist b', l => l.map(x => x.textContent));
