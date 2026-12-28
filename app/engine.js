@@ -278,9 +278,10 @@ export function controleer(o, rapport, ctx = {}) {
   const lp = laagProbleem(laag, boven || heel);
   if (lp) problemen.push({ regel: 'laagjes', tekst: lp });
   // Twee dikke lagen op elkaar wordt te veel: over een trui alleen een gilet,
-  // blazer of jas, geen gebreid vest of teddy.
+  // blazer of jas, geen gebreid vest of teddy. Een vest dat je als jasje draagt
+  // (laagje "buiten", zoals het rode van Guts & Gusto) mag wel (Jet, 28 dec 2026).
   const onder_ = boven || heel;
-  if (laag && onder_ && (
+  if (laag && onder_ && laagVan(laag) !== 'buiten' && (
       (onder_.soort === 'trui' && ['vest', 'teddy'].includes(laag.soort)) ||
       (onder_.warmte >= 3 && laag.warmte >= 3 && !['gilet', 'blazer'].includes(laag.soort))))
     problemen.push({ regel: 'laagjes', tekst: `Twee dikke lagen (${onder_.soort} en ${laag.soort}) wordt te veel.` });
@@ -1213,6 +1214,14 @@ export function rondom(kast, ctx, aantal = 3) {
     for (const k of wissel) {
       const o = maakOutfit({ ...b.slots, [rol]: k }, ctx);
       if (!nieuweFout(b, o)) ruw.push([o, rol]);
+    }
+    // Over een trui kan ook een vest of blazer je jas zijn, zonder jas eroverheen.
+    if (b.slots.jas && !vast.has(b.slots.jas.id) && !(b.slots.laag && vast.has(b.slots.laag.id)) && b.slots.boven && laagVan(b.slots.boven) === 'midden') {
+      const { jas, ...zonder } = b.slots;
+      for (const k of p.laag) if (laagVan(k) === 'buiten' && k.warmte >= 2 && !b.items.includes(k)) {
+        const o = maakOutfit({ ...zonder, laag: k }, ctx);
+        if (!nieuweFout(b, o)) ruw.push([o, 'laag']);
+      }
     }
   }
   // De kansrijkste helemaal uitwerken; de rest haalt het verschil niet meer in.

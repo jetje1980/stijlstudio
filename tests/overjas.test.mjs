@@ -37,6 +37,13 @@ ok(!look(met, blazer).check.ok, 'over een blazer: nog steeds nooit twee jassen')
 const gevuld = lees('kast').map(i => i.id === MD ? { ...i, materiaal: 'katoen, gewatteerd' } : i), katoen = lees('kast').map(i => i.id === MD ? { ...i, materiaal: 'katoen' } : i);
 ok(gelijk(look(gevuld).score - look(katoen).score, 2.5), 'een gewatteerde katoenen jas is wel een winterjas');
 
+// Een vest dat je als jasje draagt (laagje: buiten) mag over een trui; een gebreid vest niet.
+const trui = met.find(i => i.soort === 'trui' && i.rol === 'boven' && i.pasvorm === 'recht'), basisVest = { id: 'v', naam: 'Rood vest', soort: 'vest', rol: 'laag', kleur: ['rood'], print: null, textuur: 'glad', pasvorm: 'wijd', warmte: 2, formeel: 3, comfort: 3, seizoen: 'altijd' };
+const overTrui = (laag, jas) => maakOutfit({ boven: trui, onder: met.find(i => i.naam === 'Jean Agolde'), schoen: met.find(i => i.naam === 'laarsjes zwart'), laag, ...(jas ? { jas } : {}) }, { ...ctx, weer: 'fris' }).check.problemen.filter(p => p.regel === 'laagjes').length;
+ok(!overTrui({ ...basisVest, laagje: 'buiten' }), 'een vest dat je als jasje draagt mag over een trui');
+ok(overTrui(basisVest) > 0, 'een gewoon vest over een trui niet');
+ok(overTrui({ ...basisVest, laagje: 'buiten' }, met.find(i => i.id === MD)) > 0, 'en ook niet onder een jas');
+
 let twee = 0, drie = 0, keerMet = 0, keerZonder = 0;
 for (let seed = 0; seed < 12; seed++) {
   for (const o of stelVoor(met, { ...ctx, seed, geheugen: {}, anker: [MD] })) {
