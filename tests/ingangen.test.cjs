@@ -1,0 +1,61 @@
+// "Of liever…" op Vandaag: een stijl, een stuk of een kleur aantikken geeft een
+// look in die richting. node tests/ingangen.test.cjs
+const http = require('http'), fs = require('fs'), path = require('path');
+const root = path.resolve(__dirname, '..');
+const typen = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml' };
+const server = http.createServer((q, r) => {
+  const f = path.join(root, decodeURIComponent(q.url.split('?')[0]).replace(/\/$/, '/index.html'));
+  fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end(); } else { r.writeHead(200, { 'content-type': typen[path.extname(f)] || 'application/octet-stream' }); r.end(d); } });
+}).listen(8802, '127.0.0.1');
+const { chromium } = require('playwright');
+let fout = 0;
+const ok = (w, t, extra = '') => { console.log(w ? 'ok  ' : 'FOUT', t, w ? '' : extra); if (!w) fout++; };
+(async () => {
+  const b = await chromium.launch();
+  const c = await b.newContext({ viewport: { width: 390, height: 844 }, timezoneId: 'Europe/Amsterdam' });
+  const p = await c.newPage(); p.setDefaultTimeout(8000);
+  p.on('pageerror', e => ok(false, 'paginafout: ' + e.message));
+  await p.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
+  await p.clock.setFixedTime(new Date('2027-01-11T09:00:00+01:00'));
+  await p.goto('http://127.0.0.1:8802/'); await p.waitForSelector('#vandaag .stuk');
+  await p.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('stijlstudio-v2'));
+    s.influencers = [{ id: 'proef', recept: { naam: 'Proef', kern: 'k', kenmerken: [
+      { naam: 'Jeans', moet: true, zoek: [{ slot: ['onder'], soort: ['jeans'] }] }, { naam: 'Shirt', zoek: [{ slot: ['boven'], soort: ['t-shirt', 'longsleeve'] }] }] } }];
+    localStorage.setItem('stijlstudio-v2', JSON.stringify(s));
+  });
+  await p.reload(); await p.waitForSelector('#liever [data-in="2"]');
+  const staat = () => p.evaluate(() => JSON.parse(localStorage.getItem('stijlstudio-v2')));
+  const look = () => p.$$eval('#vandaag .stuk > span', x => x.map(e => e.textContent).join('|'));
+  const drie = () => p.$$eval('.liever button span', x => x.map(e => e.textContent));
+  const tik = async n => { await p.click(`#liever [data-in="${n}"]`); await p.waitForFunction(k => document.querySelector(`#liever [data-in="${k}"]`)?.getAttribute('aria-pressed') === 'true', n); };
+
+  await p.waitForTimeout(4000);   // een kleur die niets oplevert is dan al vervangen
+  const eerste = await look(), d1 = await drie();
+  ok(d1.length === 3 && /^Zoals Proef/.test(d1[0]) && /^Met je /.test(d1[1]), 'een stijl, een stuk en een kleur', JSON.stringify(d1));
+  ok(!(await p.$('#vandaag [data-v="andere"]')) && !/Zin in/.test(await p.textContent('#vandaag')), 'de oude links zijn weg');
+  if (process.env.FOTO) await p.screenshot({ path: process.env.FOTO, fullPage: true });
+
+  const stuk = await p.$eval('.liever [data-in="1"] span', x => x.firstChild.textContent.replace('Met je ', '').replace('…', '').slice(0, 14));
+  await tik(1);
+  const l1 = await look();
+  ok(l1 !== eerste && l1.includes(stuk), 'met je stuk: het zit erin', stuk + ' / ' + l1);
+  await p.click('#liever [data-in="1"]'); await p.waitForTimeout(200);
+  ok(await look() !== l1 && (await look()).includes(stuk), 'nog eens tikken: een andere look met dat stuk');
+  ok(JSON.stringify(await drie()) === JSON.stringify(d1), 'de drie blijven staan terwijl je kijkt');
+  const voorNee = await look();
+  await p.click('#vandaag [data-v="nee"]'); await p.waitForTimeout(200);
+  ok(await look() !== voorNee && (await look()).includes(stuk), 'nee: de volgende in dezelfde richting');
+
+  await tik(0);
+  ok(/Zoals Proef/.test(await p.textContent('[data-waaromdit]')), 'in een stijl: dat staat erboven');
+  await p.waitForTimeout(4000);   // de kleur wordt op de achtergrond geprobeerd
+  await tik(2);
+  ok((await staat()).ingangen.stuk === 1 && (await staat()).ingangen['stijl:proef'] === 1, 'hij onthoudt wat je aantikt', JSON.stringify((await staat()).ingangen));
+  await p.click('#liever [data-in="terug"]'); await p.waitForTimeout(200);
+  ok(await look() === eerste, 'terug naar je eerste look');
+  await p.click('#liever [data-in="ronde"]'); await p.waitForTimeout(200);
+  const d2 = await drie();
+  ok(d2[1] !== d1[1] && d2[2] !== d1[2] && await look() === eerste, 'andere drie: nieuwe ingangen, je look blijft', JSON.stringify(d2));
+  await b.close(); server.close(); process.exit(fout ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

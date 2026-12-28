@@ -46,7 +46,7 @@ const ok = (w, t, extra = '') => { console.log(w ? 'ok  ' : 'FOUT', t, w ? '' : 
   ok(dagen.some(d => /Gisteren begon ik met .+, vandaag met /.test(d.regel)), 'en hij zegt welke kleur het gisteren was');
   ok(!(await staat()).getoond['2026-09-01'], 'wat langer dan honderd dagen terug is, wordt opgeruimd');
   const voor = (await staat()).getoond['2027-01-15'].length;
-  await p.click('#vandaag [data-v="andere"]'); await p.waitForTimeout(300);
+  await p.click('#liever [data-in="0"]'); await p.waitForSelector('#liever [data-in="terug"]');
   ok((await staat()).getoond['2027-01-15'].length > voor, 'wat je doortikt telt ook als gezien');
   await b.close(); server.close(); process.exit(fout ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

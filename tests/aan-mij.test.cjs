@@ -44,7 +44,7 @@ let fout = 0; const ok = (c, t, x) => { console.log((c ? '✓ ' : '✗ ') + t + 
   ok(vragen.length === 1 && /^griette-inspo\/griette_mij-gezicht/.test(v.gezicht) && /mij-lijf/.test(v.lijf) && v.stukken.length > 1 && v.stukken.every(x => x.wat), 'jouw foto\'s en alle stukken gaan mee', v);
   ok(s.beelden.length === 1 && /^kluis:griette-kaarten\/griette_aan-mij/.test(s.beelden[0].url), 'het beeld staat in je eigen fotomap', s.beelden);
 
-  await p.click('[data-v="andere"]'); await p.waitForTimeout(500);
+  await p.click('#liever [data-in="0"]'); await p.waitForSelector('#liever [data-in="terug"]');
   ok(await p.$('#vandaag [data-mij="maak"]') && !await p.$('#vandaag .look-rij.met'), 'een andere look heeft nog geen beeld');
   await p.reload(); await p.waitForSelector('#vandaag .look-rij.met');
   ok(vragen.length === 1, 'opnieuw openen: het beeld staat er nog en kost niets');
