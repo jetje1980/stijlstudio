@@ -62,6 +62,7 @@ export function printMix(a, b) {
   if (!kleur && !zwartwit && !NEUTRALE_PRINT.has(a.print) && !NEUTRALE_PRINT.has(b.print)) return nee(samen.length ? 'De prints delen alleen zwart of wit, geen echte kleur.' : 'De prints delen geen kleur.');
   if ([a, b].some(i => kracht(i) === 'helder') && [a, b].some(i => kracht(i) === 'gedempt')) return nee('De ene print is fel, de andere gedempt: dat vloekt.');
   if (sterk(a) && sterk(b)) return nee('Twee prints die allebei de ster willen zijn.');
+  if (zelfde && !EENVOUDIG.has(a.print)) return nee(`Twee keer ${a.print} uit verschillende sets: dat is net niet hetzelfde.`);
   if (!effen && ga === gb) {
     if (zelfde) return nee(`Twee keer ${a.print} van dezelfde grootte: dat lijkt een mislukte set.`);
     if (a.print !== 'streep' && b.print !== 'streep') return nee('Twee prints even groot vechten om aandacht.');

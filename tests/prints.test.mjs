@@ -24,6 +24,7 @@ ok(printMix(p('streep', ['blauw', 'donkerblauw'], { printGroot: 'klein' }), p('s
 ok(!printMix(p('streep', ['donkerblauw']), p('streep', ['donkerblauw'])).ok, 'twee gelijke strepen niet');
 m = printMix(p('luipaard', ['camel', 'zwart']), p('streep', ['chocolade', 'ecru']));
 ok(m.ok && !m.rustig, 'luipaard met streep: kan, maar gedurfd');
+ok(!printMix(p('luipaard', ['camel'], { printGroot: 'klein' }), p('luipaard', ['taupe'])).ok, 'twee verschillende luipaarden niet');
 ok(!printMix(jas, p('patroon', ['ecru', 'rood'], { printGroot: 'groot', ...t('#dfcaae', '#c8322f', { opvallend: 3 }) })).ok, 'bruine ruitjas met rood-wit patroon niet');
 ok(!printMix(p('ruit', ['bordeaux', 'wit'], { printGroot: 'klein' }), p('bloem', ['wit', 'oranje'])).ok, 'alleen wit delen is te weinig');
 ok(!printMix(p('streep', ['groen'], t('#1f9a62', '#1a2350', { kracht: 'helder' })), p('ruit', ['groen'], t('#6c5f42', '#223c40'))).ok, 'fel met gedempt niet');
