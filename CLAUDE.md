@@ -1,6 +1,6 @@
 # Stijl Studio
 
-Persoonlijke stijlapp van Griette op stijlstudio.app (GitHub Pages, geen build-stap).
+Persoonlijke stijlapp van Griette op stijlstudio.app (Cloudflare, geen build-stap; een push naar main gaat vanzelf live).
 Taal in code, commentaar en UI: Nederlands, informeel (je/jij).
 
 ## Opbouw
