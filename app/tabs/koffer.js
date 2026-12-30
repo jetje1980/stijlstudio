@@ -78,21 +78,19 @@ export function combinaties(stukken, vast, ctx, aantal = 6) {
   return uit.filter((x, n) => !uit.slice(0, n).some(u => zelfde(u.look, x.look)));
 }
 
-// Eerst looks om mee naar buiten te gaan. Zijn dat er weinig (een print die met
-// geen jas samengaat, een T-shirt bij kou), dan ook wijd op wijd: een ruime trui
-// met alleen ruime broeken mee gaf anders niets, terwijl hij met je jeans en een
-// wit T-shirt gewoon kan (Jet, 30 dec 2026). Daarna ook voor binnen: zonder jas en
-// muts, en anders gekleed op een warme kamer.
+// Eerst looks om mee naar buiten te gaan. Is het wijd op wijd, dan met een wit
+// T-shirt onder je trui als dat mee is, en hoe je het draagt (Jet, 30 dec 2026).
+// Zijn het er weinig (een print die met geen jas samengaat, een T-shirt bij kou),
+// dan ook voor binnen: zonder jas en muts, en anders gekleed op een warme kamer.
 const zelfde = (a, b) => a.items.length === b.items.length && a.items.every(i => b.items.includes(i));
 function zoek(stukken, vast, ctx, aantal) {
   const c = { ...ctx, anker: [...vast] };
   const bron = stukken.filter(i => vast.has(i.id) || (!i.verkleed && i.rol !== 'zwem'));
-  const uit = stelVoor(bron, c, aantal).map(look => ({ look }));
-  if (uit.length < 3) for (const o of stelVoor(bron, { ...c, wijdMag: true }, aantal)) {
-    if (uit.length >= aantal || !o.check.problemen.some(p => p.regel === 'silhouet')) continue;
-    const look = metShirt(o, bron.filter(isShirt), bron, vast, c);
-    if (look && uit.some(u => zelfde(u.look, look))) continue;
-    uit.push(look ? { look, hoe: SHIRT_TIP } : { look: o, hoe: WIJD_TIP });
+  const uit = [];
+  for (const o of stelVoor(bron, c, aantal)) {
+    const wijd = o.slots.onder && o.check.problemen.some(p => p.regel === 'silhouet' && /^Wijd op wijd/.test(p.tekst));
+    const look = wijd && metShirt(o, bron.filter(isShirt), bron, vast, c);
+    if (!uit.some(u => zelfde(u.look, look || o))) uit.push(look ? { look, hoe: SHIRT_TIP } : wijd ? { look: o, hoe: WIJD_TIP } : { look: o });
   }
   if (uit.length >= 3 || !['koud', 'fris'].includes(ctx.weer) || bron.some(i => vast.has(i.id) && i.rol === 'jas')) return uit;
   const binnen = bron.filter(i => vast.has(i.id) || !['jas', 'muts', 'sjaal'].includes(slotVan(i)));

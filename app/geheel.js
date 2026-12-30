@@ -10,7 +10,7 @@
 // verbiedt nooit iets. Rekenen, geen AI.
 import { stofMix } from './stof.js';
 import { info, hex, hoofdkleur, buren } from './kleur.js';
-import { instopbaar, vlakVan, tweedeDeel, silhouetVan, verhouding, klopt } from './vorm.js';
+import { instopbaar, isKort, vlakVan, tweedeDeel, silhouetVan, verhouding, klopt } from './vorm.js';
 
 const KLEDING = new Set(['boven', 'onder', 'heel', 'laag', 'jas']);
 const METAAL = new Set(['goud', 'zilver']);
@@ -117,7 +117,7 @@ export function geheel(o, ctx = {}) {
   const vorm = silhouetVan(s), wijd = kl.filter(i => i.pasvorm === 'wijd' && i.rol !== 'jas').length;
   // half ingestopt laat je taille ook zien, behalve op een lage broek
   const stop = s.boven && s.onder && instopbaar(s.boven) && s.onder.taille !== 'laag';
-  if (vorm.volume === 'beide' && !vorm.taille && !stop && !set) min('vorm', 0.4, () => 'Boven en onder ruim, en je taille verdwijnt.');
+  if (vorm.volume === 'beide' && !vorm.taille && !stop && !set && !(s.onder && isKort(s.onder))) min('vorm', 0.2, () => 'Boven en onder ruim, en je taille verdwijnt.');
   if (wijd > 2 && !set) min('vorm', 0.3 * (wijd - 2), () => `${wijd} wijde stukken op elkaar.`);
   return uit;
 }

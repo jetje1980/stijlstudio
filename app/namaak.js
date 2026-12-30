@@ -241,7 +241,9 @@ function bouw(rijen, erbij, ctx) {
   if (extra.length) slots.extra = extra;
   return maakOutfit(slots, ctx);
 }
-const hard = o => o.check.problemen.filter(p => !p.zacht);
+// Wat je rapport liever niet heeft telt hier ook, al is het in de app geen verbod
+// meer (`rapport`): dan zie je de waarschuwing en de versie die er wel bij past.
+const hard = o => o.check.problemen.filter(p => !p.zacht || p.rapport);
 
 // Alle stukken samen kiezen. Eén stuk uit je kast kan maar één keer, dus niet per
 // stuk de beste pakken maar de beste combinatie. `streng`: alleen looks die binnen

@@ -44,7 +44,13 @@ ok(o.check.problemen.some(x => x.regel === 'prints'), 'drie prints nooit');
 const set = [heel(p('luipaard', ['bruin'], { rol: 'boven', soort: 'trui', set: 's' })), { ...leo, set: 's' }];
 ok(printsIn(set).length === 1 && !prob({ boven: set[0], onder: set[1] }).check.problemen.some(x => x.regel === 'prints'), 'een set in dezelfde print telt als één print');
 
+// Een kleine print in je tas, sjaal of pet mag, met een kanttekening (Jet, 30 dec 2026).
+o = prob({ boven: heel(streep), onder: broek, tas: heel(p('luipaard', ['camel', 'zwart'], { rol: 'tas', soort: 'tas', tint: { hex: '#b08850', hex2: '#111111', opvallend: 3, kracht: 'zacht' } })) });
+ok(o.check.ok && o.check.problemen.some(x => x.regel === 'prints' && x.zacht) && !o.printMix, 'een print in je tas naast een print in je kleding mag, en kost punten');
+ok(!prob({ onder: leo, tas: heel(p('luipaard', ['camel', 'zwart'], { rol: 'tas', soort: 'tas' })) }).check.ok, 'luipaardbroek met luipaardtas blijft net niet');
+ok(!prob({ boven: heel(streep), onder: leo }).check.ok, 'twee gedurfde prints in je kleding niet');
+
 const los = stelVoor(kast, { rapport, weer: 'mild' }, 12);
-ok(los.every(x => printsIn(x.items).length < 2 || x.printMix === 'rustig'), 'voorstellen zonder knop: hooguit rustig');
+ok(los.every(x => printsIn(x.items).length < 2 || x.printMix === 'rustig' || x.check.problemen.some(p => p.regel === 'prints' && p.zacht)), 'voorstellen zonder knop: hooguit rustig, of een kleine print in een accessoire');
 console.log(`${goed} goed, ${fout} fout`);
 process.exit(fout ? 1 : 0);
