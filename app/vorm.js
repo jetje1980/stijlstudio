@@ -30,7 +30,7 @@ export const ROL_VLAK = {
 const JAS_DEKT = { boven: 0.45, laag: 0.5, heel: 0.35 };
 
 // Een short of minirokje laat veel minder kleur zien dan een lange broek.
-const isKort = i => i.soort === 'short' || (i.soort === 'rok' && (i.lengte === 'mini' || (!i.lengte && /rokje|mini/i.test(i.naam || ''))));
+export const isKort = i => i.soort === 'short' || (i.soort === 'rok' && (i.lengte === 'mini' || (!i.lengte && /rokje|mini/i.test(i.naam || ''))));
 export const vlakVan = i => i.rol === 'accessoire' ? (ROL_VLAK[i.soort] || 3) : (ROL_VLAK[i.rol] || 3) * (isKort(i) ? 0.6 : 1);
 
 // Een stuk met twee kleuren: de eerste is de hoofdkleur van dat stuk, de

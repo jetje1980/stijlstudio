@@ -4,7 +4,7 @@
 import { strijdig, paar } from './leren.js';
 import { info, herken, hoofdkleur, toonBotst, METHODEN, ZWAAR, pastBij, pastBijPalet } from './kleur.js';
 import { keur as keurBroekSchoen, isHogeLaars } from './broek-schoen.js';
-import { STOPBAAR, instopbaar } from './vorm.js';
+import { STOPBAAR, instopbaar, isKort } from './vorm.js';
 import { printMix, printsIn, printGrootte } from './prints.js';
 import { geheel, geheelKost } from './geheel.js';
 import { stofDuw, stofMix, hogeHals } from './stof.js';
@@ -173,7 +173,7 @@ export function mouwen(i) {
 // Een minirokje of short met een mouwloos topje: twee keer bloot, en zodra je
 // jas of vest uitgaat voelt het niet af. Bij fris en koud weer nooit; bij mild
 // weer liever niet. Een set mag: die is zo bedoeld.
-export const kortOnder = i => !!i && (i.soort === 'short' || (i.soort === 'rok' && (i.lengte === 'mini' || (!i.lengte && /rokje|mini/i.test(i.naam || '')))));
+export const kortOnder = i => !!i && isKort(i);
 function teBloot(o) {
   const { boven, onder } = o.slots;
   return !!boven && kortOnder(onder) && mouwen(boven) === 'geen' && !(boven.set && boven.set === onder.set);
@@ -212,8 +212,9 @@ export function laagProbleem(laag, b) {
   if (!laag || !b) return null;
   const s = laag.soort;
   if (s === 'gilet') {
-    if (mouwen(b) !== 'lang') return 'Een gilet hoort over lange mouwen, niet over een T-shirt of topje.';
-    if (b.pasvorm === 'wijd') return 'Een gilet over een wijd shirt wordt een blok.';
+    // over een T-shirt mag: Robins eigen tip bij het paarse gilet (en Jet, 30 dec
+    // 2026). Is het shirt ruim, dan zegt `controleer` dat je het instopt.
+    if (b.pasvorm === 'wijd' && b.soort !== 't-shirt') return 'Een gilet over een wijd shirt wordt een blok.';
     // in principe geen trui eronder; wel als de stof echt anders is (grof
     // gebreide wol onder pluizig mohair, of een sweater onder breisel)
     if (b.soort === 'trui') return b.textuur === laag.textuur || (b.materiaal && b.materiaal === laag.materiaal) ? 'Een trui onder een gilet alleen als de stof echt anders is.' : null;
@@ -258,17 +259,19 @@ export function controleer(o, rapport, ctx = {}) {
   const { boven, onder, heel, laag } = o.slots;
   const kleding = o.items.filter(i => ROLLEN_KLEDING.includes(i.rol));
 
-  // Nooit wijd op wijd, tenzij bewust gestyled (rapport: "instoppen, mouwen
-  // oprollen, riem, hoge taille"): half ingestopt, met een riem of op een
-  // broek die niet laag zit. Op een lage taille laat instoppen niets zien.
+  // Wijd op wijd liever niet, tenzij bewust gestyled (rapport: "instoppen,
+  // mouwen oprollen, riem, hoge taille"): half ingestopt, met een riem of op een
+  // broek die niet laag zit. Lukt dat niet, dan kost het punten en staat erbij
+  // hoe je het draagt, maar het is geen verbod: haar influencers dragen het
+  // gewoon (Jet, 30 dec 2026). Een ruime trui op een short of rokje is prima,
+  // daar geven je benen de vorm.
   const isSet = boven && onder && boven.set && boven.set === onder.set;
   if (isSet) tips.push('Een set: draag hem als geheel, en geef hem vorm met je schoenen, een tas of een laagje.');
-  if (boven && onder && boven.pasvorm === 'wijd' && onder.pasvorm === 'wijd' && !isSet) {
+  if (boven && onder && boven.pasvorm === 'wijd' && onder.pasvorm === 'wijd' && !isSet && !kortOnder(onder)) {
     const riem = o.items.some(i => i.soort === 'riem');
     if (instopbaar(boven) && (riem || onder.taille !== 'laag'))
       tips.push(riem ? 'Stop het bovenstuk in en draag de riem: zo blijft je taille zichtbaar.' : `Stop de voorkant van je ${boven.soort} half in (French tuck): zo blijft je taille zichtbaar.`);
-    // `wijdMag`: je koos dit stuk zelf en je hebt niets anders mee. Dan een kanttekening, geen verbod.
-    else problemen.push({ regel: 'silhouet', zacht: !!ctx.wijdMag, tekst: instopbaar(boven) ? 'Wijd op wijd op een lage taille: instoppen laat dan niets zien.' : ctx.wijdMag ? 'Wijd op wijd, dus bewust gedragen: rol je mouwen op en laat je taille zien.' : 'Wijd op wijd: je silhouet verdwijnt.' });
+    else problemen.push({ regel: 'silhouet', zacht: true, rapport: true, weeg: 1, tekst: instopbaar(boven) ? 'Wijd op wijd op een lage taille, dus bewust gedragen: doe er een riem om of kies een kort jasje.' : 'Wijd op wijd, dus bewust gedragen: rol je mouwen op en laat je taille zien.' });
   }
   if (heel && heel.pasvorm === 'wijd' && laag && laag.pasvorm === 'wijd') problemen.push({ regel: 'silhouet', tekst: 'Wijde set met een wijde laag erover.' });
 
@@ -290,6 +293,9 @@ export function controleer(o, rapport, ctx = {}) {
   // Oversized laag alleen met iets strakkers eronder (rapport, blazers: zie laagProbleem)
   if (laag && boven && laag.pasvorm === 'wijd' && boven.pasvorm === 'wijd' && ['vest', 'gilet'].includes(laag.soort))
     problemen.push({ regel: 'silhouet', zacht: true, tekst: `Oversized ${laag.soort} over een wijd bovenstuk: neem er iets strakkers onder.` });
+
+  if (laag && laag.soort === 'gilet' && boven && boven.soort === 't-shirt' && boven.pasvorm === 'wijd')
+    problemen.push({ regel: 'silhouet', zacht: true, weeg: 1, tekst: `Een ruim T-shirt onder ${laag.naam}: stop het in, anders wordt het een blok.` });
 
   // Drie lagen kan: shirt, vest of trui, jas. Nooit twee jassen (een blazer
   // telt als jas), en onder je jas geen trui én nog een vest of gilet.
@@ -323,6 +329,8 @@ export function controleer(o, rapport, ctx = {}) {
 
   // Je rapport: liefst één print, en mix je, dan rustig en in één kleurfamilie.
   // Zo'n rustige mix mag altijd; de gedurfde alleen als je het aanzet. Nooit drie.
+  // Zit een van de twee in je tas, sjaal of pet, dan is hij te klein om de look
+  // over te nemen: dat mag, en kost punten (Jet, 30 dec 2026).
   const prints = printsIn(o.items);
   if (prints.length > 1) {
     const mix = prints.length === 2 ? printMix(prints[0], prints[1]) : null;
@@ -330,6 +338,11 @@ export function controleer(o, rapport, ctx = {}) {
       o.printMix = mix.rustig ? 'rustig' : 'gedurfd';
       o.printWaarom = mix.waarom;
       tips.push(`Print op print (${mix.rustig ? 'rustig, zoals in je rapport' : 'trend, gedurfder dan je rapport'}): ${mix.waarom}`);
+    }
+    // (twee keer camouflage of luipaard is net niet hetzelfde: dat blijft nee)
+    else if (mix && (mix.ok || prints[0].print !== prints[1].print) && prints.some(i => ['tas', 'sjaal', 'muts'].includes(slotVan(i)))) {
+      const klein = prints.find(i => ['tas', 'sjaal', 'muts'].includes(slotVan(i)));
+      problemen.push({ regel: 'prints', zacht: true, rapport: true, weeg: mix.ok ? 1.5 : 3, tekst: `Twee prints, waarvan een kleine: ${klein.naam}. Houd de rest effen.` });
     }
     else problemen.push({ regel: 'prints', tekst: 'Meer dan één print (' + prints.map(i => i.print).join(' + ') + ').' + (!mix ? ' Twee is het maximum.' : mix.ok ? ' Dit is een gedurfde mix: zet "Print op print" aan als je hem wilt.' : ' ' + mix.waarom) });
   }
@@ -528,7 +541,7 @@ export function score(o, ctx) {
   if (ond && ond.taille === 'laag' && o.slots.boven && o.slots.boven.pasvorm === 'kort') s -= 1.5;
 
   // ingestopt wijd op wijd mag, maar een duidelijk silhouet heeft de voorkeur
-  if (o.slots.boven && o.slots.onder && o.slots.boven.pasvorm === 'wijd' && o.slots.onder.pasvorm === 'wijd' && !(o.slots.boven.set && o.slots.boven.set === o.slots.onder.set)) s -= 0.8;
+  if (o.slots.boven && o.slots.onder && o.slots.boven.pasvorm === 'wijd' && o.slots.onder.pasvorm === 'wijd' && !kortOnder(o.slots.onder) && !(o.slots.boven.set && o.slots.boven.set === o.slots.onder.set)) s -= 0.8;
   // Silhouet (rapport): wijd onder met aansluitend boven, of andersom
   const bv = o.slots.boven;
   if (bv && ond && ((ond.pasvorm === 'wijd' && ['aansluitend', 'kort'].includes(bv.pasvorm)) || (bv.pasvorm === 'wijd' && ond.pasvorm === 'aansluitend'))) s += 0.5;
@@ -846,10 +859,13 @@ function kleedAan(basis, p, ctx, gebruikt = new Map()) {
   // een tas hoort bij elke outfit (behalve bij het sporten); bij kou een muts
   if (!ctx.sport) probeer('tas', p.tas, true);
   // hoofd: bij kou een muts (verplicht); anders een muts of pet als hij iets toevoegt
-  // (een pet hoort bij streetstyle of een sportieve dag, niet bij een blouse en pantalon)
-  const petOk = (ctx.stijl && wilPet(ctx.stijl)) || sfeerLijst(ctx.sfeer).includes('street') || ['wandelen', 'strand', 'chillen'].includes(ctx.activiteit);
+  // (een pet mag bij elke gewone daglook, ook met een wollen jas: zo dragen haar
+  // influencers hem; niet 's avonds, op hakken of bij iets nets. Jet, 30 dec 2026)
+  const netjes = () => (o.slots.schoen || {}).soort === 'hakken' || (ctx.sjiek ?? 0) > 0.5 || ['dinner', 'feest'].includes(ctx.activiteit)
+    || o.items.filter(i => ROLLEN_KLEDING.includes(i.rol)).reduce((t, i, _, l) => t + i.formeel / l.length, 0) >= 3.4;
+  const petOk = ctx.stijl ? wilPet(ctx.stijl) : sfeerLijst(ctx.sfeer).includes('street') || ['wandelen', 'strand', 'chillen'].includes(ctx.activiteit) || (!sfeerLijst(ctx.sfeer).includes('klassiek') && !netjes());
   const hoofd = p.muts.filter(i => i.soort === 'muts' ? ctx.weer === 'koud' || ctx.weer === 'fris' : petOk && !ctx.avond);
-  if (!ctx.sport) probeer('muts', ctx.weer === 'koud' && hoofd.some(i => i.soort === 'muts') ? hoofd.filter(i => i.soort === 'muts') : hoofd, ctx.weer === 'koud');
+  if (!ctx.sport) probeer('muts', hoofd, ctx.weer === 'koud');
   // hoort een riem bij de stijl die je koos, dan ook zonder dat hij iets moet redden
   if (!ctx.sport && ctx.stijl && wilRiem(ctx.stijl) && o.slots.onder && !metRiem(o)) probeer('riem', p.riem, false);
   if (ctx.sport) { /* geen riem of sjaal bij het sporten */ }

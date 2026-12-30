@@ -1,7 +1,7 @@
 // node tests/engine.test.mjs
 import fs from 'fs';
 import { zetHex, herken } from '../app/kleur.js';
-import { stelVoor, alternatieven, pakTas, meerVan, WENSEN, herkenActiviteit, andereKleur, uitSelectie, contrast, printMix, smaakVan, mouwen, basisIds, maakOutfit, laagProbleem, voegStukToe, uitJeTas, stelSamen, beoordeel, lichter, laatThuis, verrasMe, slotVan } from '../app/engine.js';
+import { kortOnder, stelVoor, alternatieven, pakTas, meerVan, WENSEN, herkenActiviteit, andereKleur, uitSelectie, contrast, printMix, smaakVan, mouwen, basisIds, maakOutfit, laagProbleem, voegStukToe, uitJeTas, stelSamen, beoordeel, lichter, laatThuis, verrasMe, slotVan } from '../app/engine.js';
 import { naMaken } from '../app/namaak.js';
 import { info } from '../app/kleur.js';
 const kast = JSON.parse(fs.readFileSync('data/kast.json'));
@@ -42,9 +42,10 @@ const anker = kast.find(i => i.naam.startsWith('Felroze maxi')).id;
 r = stelVoor(kast, { rapport, weer: 'mild', anker: [anker] });
 ok(r.length && r.every(o => o.items.some(i => i.id === anker)), 'anker felroze rok');
 r.forEach(o => console.log('   anker |', o.kleur.naam, '|', naam(o)));
-// 6. nooit wijd op wijd
+// 6. wijd op wijd zonder riem mag, maar is de uitzondering en altijd met uitleg
 const alle = stelVoor(kast, { rapport, weer: 'mild' }, 30);
-ok(alle.every(o => !(o.slots.boven && o.slots.onder && o.slots.boven.pasvorm === 'wijd' && o.slots.onder.pasvorm === 'wijd' && !o.items.some(i => i.soort === 'riem'))), 'geen wijd op wijd');
+const wijdZonder = alle.filter(o => o.slots.boven && o.slots.onder && o.slots.boven.pasvorm === 'wijd' && o.slots.onder.pasvorm === 'wijd' && !o.items.some(i => i.soort === 'riem') && !kortOnder(o.slots.onder));
+ok(wijdZonder.length <= alle.length * 0.2 && wijdZonder.every(o => o.check.problemen.some(p => p.regel === 'silhouet') || o.check.tips.some(t => /instop|half in/i.test(t))), `wijd op wijd is de uitzondering, met uitleg (${wijdZonder.length} van ${alle.length})`);
 ok(alle.every(o => o.items.filter(i => i.print).length <= 1 || o.printMix === 'rustig'), 'max één print, of een rustige mix');
 // 7. wisselen houdt de manier
 const alt = alternatieven(kast, v[0], v[0].slots.onder ? 'onder' : 'heel', { rapport, weer: 'fris' });
@@ -167,12 +168,15 @@ ok(telSnit(street, ['barrel', 'ballon', 'cargo']) >= telSnit(paris, ['barrel', '
 {
   const alle = [[], ['street'], ['parisienne'], ['klassiek']].flatMap(sf => stelVoor(kast, { rapport, weer: 'mild', sfeer: sf }, 12));
   const ww = alle.filter(o => o.slots.boven && o.slots.onder && o.slots.boven.pasvorm === 'wijd' && o.slots.onder.pasvorm === 'wijd');
-  ok(ww.every(o => !/grof|pluizig/.test(o.slots.boven.textuur) && (o.slots.riem || o.slots.onder.taille !== 'laag') && o.check.tips.some(t => /instop|riem/i.test(t))), `wijd op wijd alleen ingestopt, met tip (${ww.length} keer)`);
+  ok(ww.every(o => kortOnder(o.slots.onder) || o.check.tips.some(t => /instop|half in|riem/i.test(t)) || o.check.problemen.some(p => p.regel === 'silhouet' && p.zacht)), `wijd op wijd altijd met hoe je het draagt (${ww.length} keer)`);
   const v = n => kast.find(i => i.naam.startsWith(n));
   const amiel = { ...v('Trui Amiel'), pasvorm: 'wijd', textuur: 'fijn gebreid' };
   ok(maakOutfit({ boven: amiel, onder: v('Zara cargo broek khaki') }, { rapport, weer: 'fris' }).check.ok, 'fijn gebreide oversized trui op een wijde broek: half instoppen mag');
-  ok(!maakOutfit({ boven: amiel, onder: { ...v('Jeans barrel licht'), taille: 'laag' } }, { rapport, weer: 'fris' }).check.ok, 'maar niet op een lage taille');
-  ok(!maakOutfit({ boven: v('oversized trui mohair'), onder: v('Zara cargo broek khaki') }, { rapport, weer: 'fris' }).check.ok, 'een pluizige oversized trui op een wijde broek niet');
+  const kanttekening = o => o.check.ok && o.check.problemen.some(p => p.regel === 'silhouet' && p.zacht);
+  ok(kanttekening(maakOutfit({ boven: amiel, onder: { ...v('Jeans barrel licht'), taille: 'laag' } }, { rapport, weer: 'fris' })), 'op een lage taille: mag, met een kanttekening');
+  ok(kanttekening(maakOutfit({ boven: v('oversized trui mohair'), onder: v('Zara cargo broek khaki') }, { rapport, weer: 'fris' })), 'een pluizige oversized trui op een wijde broek: mag, met een kanttekening');
+  const kort = { ...v('Zara cargo broek khaki'), soort: 'short' };
+  ok(!maakOutfit({ boven: v('oversized trui mohair'), onder: kort }, { rapport, weer: 'fris' }).check.problemen.some(p => p.regel === 'silhouet'), 'een ruime trui op een wijde short is gewoon goed');
 }
 // 18. print op print: alleen als je het aanzet, en dan zoals stylisten het doen
 {
@@ -229,11 +233,11 @@ ok(telSnit(street, ['barrel', 'ballon', 'cargo']) >= telSnit(paris, ['barrel', '
   const rood = kast.find(i => i.naam === 'tshirt rood sezane'), jeans = kast.find(i => /Pull&Bear ballon/.test(i.naam));
   const o = maakOutfit({ boven: rood, onder: jeans, laag: g }, { rapport, weer: 'mild' });
   ok(o.kleur.methode === 'accent', 'rood met paars op denim: neutraal met accenten, geen colorblock (' + o.kleur.methode + ')');
-  ok(!o.check.ok, 'maar een gilet niet over een T-shirt');
+  ok(o.check.ok, 'een gilet over een rood T-shirt mag (Robins eigen tip)');
   const bl = kast.find(i => i.id === 'bruin-longsleeve'), worker = kast.find(i => i.naam === 'kaki worker');
   ok(maakOutfit({ boven: bl, onder: worker, laag: g }, { rapport, weer: 'mild' }).check.ok, 'gilet over bruine longsleeve met khaki worker mag');
   const metG = ['koud', 'fris', 'mild'].flatMap(weer => stelVoor(kast, { rapport, weer }, 8).concat(stelVoor(kast, { rapport, weer, anker: [g.id] }, 6))).filter(x => x.slots.laag && x.slots.laag.soort === 'gilet');
-  ok(metG.length && metG.every(x => mouwen(x.slots.boven || x.slots.heel) === 'lang' && (x.slots.boven || x.slots.heel).pasvorm !== 'wijd'), `gilet alleen over lange mouwen die aansluiten (${metG.length} keer)`);
+  ok(metG.length && metG.every(x => { const b = x.slots.boven || x.slots.heel; return b.soort === 't-shirt' || b.pasvorm !== 'wijd'; }), `gilet niet over een wijde blouse of trui (${metG.length} keer)`);
   const a = stelVoor(kast, { rapport, weer: 'mild', anker: [g.id] }, 6);
   ok(new Set(a.map(x => x.slots.boven && x.slots.boven.id)).size >= 5, 'met het gilet vast: steeds een ander bovenstuk');
 }
@@ -241,7 +245,7 @@ ok(telSnit(street, ['barrel', 'ballon', 'cargo']) >= telSnit(paris, ['barrel', '
 {
   const vind = n => kast.find(i => i.naam.startsWith(n));
   const g = vind('american vintage gilet paars');
-  ok(!laagProbleem(g, vind('Donkerbruin longsleeve')) && laagProbleem(g, vind('Wit basic t-shirt')) && laagProbleem(g, vind('Lichtblauwe oversized blouse')), 'gilet: wel over longsleeve, niet over T-shirt of wijde blouse');
+  ok(!laagProbleem(g, vind('Donkerbruin longsleeve')) && !laagProbleem(g, vind('Wit basic t-shirt')) && laagProbleem(g, vind('Lichtblauwe oversized blouse')), 'gilet: wel over longsleeve en T-shirt, niet over een wijde blouse');
   ok(!laagProbleem(g, vind('Second Female crop sweater grijs')) && laagProbleem(g, vind('mohair trui off white')), 'gilet: grijze katoenen sweater mag (andere stof), mohair onder mohair niet');
   ok(laagProbleem(vind('oversized blazer zwart zara'), vind('Lichtblauwe oversized blouse')) && !laagProbleem(vind('oversized blazer zwart zara'), vind('Wit basic t-shirt')), 'oversized blazer alleen met iets strakkers eronder');
   ok(laagProbleem(vind('mohair vest lichtblauw'), vind('Trui Amiel')), 'geen dik vest over een dikke trui');
@@ -250,6 +254,10 @@ ok(telSnit(street, ['barrel', 'ballon', 'cargo']) >= telSnit(paris, ['barrel', '
   ok(alle.filter(o => o.slots.laag && o.slots.laag.soort === 'gilet' && o.slots.boven && o.slots.boven.soort === 'trui').length <= 2, 'trui onder gilet is de uitzondering');
   ok(stelVoor(kast, { rapport, weer: 'mild', sfeer: ['street'] }, 6).some(o => o.slots.muts && o.slots.muts.soort === 'pet'), 'streetstyle: soms een pet');
   ok(stelVoor(kast, { rapport, weer: 'mild', sfeer: ['klassiek'] }, 6).every(o => !o.slots.muts), 'klassiek bij mild weer: geen pet');
+  const pet = o => o.slots.muts && o.slots.muts.soort === 'pet';
+  const gewoon = Array.from({ length: 12 }, (_, dag) => stelVoor(kast, { rapport, weer: 'mild', dag }, 5)).flat();
+  ok(gewoon.some(pet) && gewoon.filter(pet).length < gewoon.length * 0.6, `op een gewone dag soms een pet (${gewoon.filter(pet).length} van ${gewoon.length})`);
+  ok(gewoon.filter(pet).every(o => o.slots.schoen.soort !== 'hakken') && !stelVoor(kast, { rapport, weer: 'mild', avond: true }, 8).some(pet), 'geen pet op hakken of in de avond');
 }
 // 24. een stuk erbij, en andere kleur met opties uit je hele kast
 {
@@ -285,7 +293,7 @@ ok(telSnit(street, ['barrel', 'ballon', 'cargo']) >= telSnit(paris, ['barrel', '
   ok(b.vibe.length >= 1 && b.niveau, 'oordeel: vibe en niveau (' + b.vibe.join(' × ') + ', ' + b.niveau + ')');
   ok(b.richting.some(r => /streetstyle/i.test(r.doel)) && b.richting.every(r => r.outfit.check.ok), 'oordeel: een wissel per richting, allemaal binnen de regels');
   const fout = beoordeel(maakOutfit({ boven: v('oversized trui mohair'), onder: v('Pull&Bear ballon') }, { rapport, weer: 'mild' }), { rapport, weer: 'mild' }, kast);
-  ok(!fout.ok && fout.harde.length, 'oordeel: wijd op wijd botst, met de reden');
+  ok(fout.ok && fout.zachte.some(t => /wijd op wijd/i.test(t)), 'oordeel: wijd op wijd kan, met een kanttekening');
 }
 // 27. tas lichter maken en "verras me"
 {
