@@ -18,6 +18,7 @@ import { detail as itemDetail } from './kast.js';
 import { soortLabel } from './fotos.js';
 import { metMij, beeldVan, mijTab, aantalBeelden } from '../aanmij.js';
 import { afstylenHtml, koppelAfstylen } from './afstylen.js';
+import { kofferVan, kofferHtml, koppelKoffer } from './koffer.js';
 import { afstylTip } from '../afstyltip.js';
 import { dag, draag, dragenHtml, koppelDragen, onthoudLook } from './dragen.js';
 
@@ -48,7 +49,7 @@ export default function outfitsTab(el, app, [sub, arg]) {
   if (sub === 'aanmij') return mijTab(el);
   deel = 'outfits';
   // #outfits/plan/<id>: meteen dat plan open (vanaf Vandaag)
-  if (sub === 'plan' && arg) { mapFilter = arg; zoek = ''; zichtbaar = 12; }
+  if (sub === 'plan' && arg) { if (mapFilter !== arg) losse = false; mapFilter = arg; zoek = ''; zichtbaar = 12; }
   lijst(el, app);
 }
 
@@ -72,6 +73,8 @@ let mapFilter = '';
 // je archiveert staan apart, en zijn met één tik terug te halen.
 // Kies je een map (een reis), dan zie je die helemaal: die koos je bewust.
 let weergave = null, zichtbaar = 12, zoek = '';
+// In een plan of gelegenheid: je looks, of de losse stukken die je mee hebt.
+let losse = false;
 // Zoeken op woord: de naam van de outfit, de map (gelegenheid of reis), de
 // stukken erin (naam, soort, kleur, print, stof) en wat de stylist erbij zei.
 // Zo vind je "stippenjurk", "kerst", "bruin" of "cosy" terug.
@@ -109,7 +112,7 @@ function lijst(el, app) {
     : w === 'ster' ? sterren : w === 'weer' ? actief.filter(past) : actief;
   const alles = bron.slice().reverse();
   const planMap = mapFilter ? alleMappen.find(m => m.id === mapFilter && heeftPlan(m)) : null;
-  const zicht = alles.slice(0, zichtbaar);
+  const zicht = alles.slice(0, zichtbaar), toonLosse = losse && !!mapFilter && !zoek.trim();
   const mapNu = mappen.find(m => m.id === mapFilter);
   const kies = (k, t) => `<button class="chip${!mapFilter && !zoek && w === k ? ' aan' : ''}" data-w="${k}" type="button">${t}</button>`;
   const teGaan = actief.filter(o => !o.ster).length;
@@ -138,15 +141,16 @@ function lijst(el, app) {
     ${aantalBeelden() ? `<p style="margin:8px 0 14px"><a class="chip" href="#outfits/aanmij">Zo staat het mij (${aantalBeelden()}) →</a></p>` : ''}
     ${w === 'archief' && !mapFilter ? alleMappen.filter(m => m.archief).map(m => `<div class="rij" style="align-items:center;margin:4px 0"><span class="klein" style="flex:1">${esc(`${m.emoji || ''} ${m.naam}`)}</span><button class="chip" data-terug-map="${esc(m.id)}" type="button">Haal terug</button></div>`).join('') : ''}
     ${planMap && !zoek.trim() ? planKaart(planMap, bron.length) : ''}
-    <div class="outfit-lijst">${zicht.map(o => {
+    ${mapFilter && !zoek.trim() ? `<div class="chips" data-deel>${[[false, `Looks (${bron.length})`], [true, `Losse stukken (${[...kofferVan(app, mapFilter).ids].filter(id => perId[id]).length})`]].map(([k, t]) => `<button class="chip${losse === k ? ' aan' : ''}" data-losse="${k ? 1 : ''}" aria-pressed="${losse === k}" type="button">${t}</button>`).join('')}</div>` : ''}
+    ${toonLosse ? kofferHtml(app, mapFilter) : `<div class="outfit-lijst">${zicht.map(o => {
       const its = o.items.map(id => perId[id]).filter(Boolean);
       return `<button class="outfit-tegel" data-o="${esc(o.id)}" type="button">
         ${o.afbeelding ? `<img src="${esc(foto(o.afbeelding, 400))}" alt="" style="border-radius:10px;aspect-ratio:4/5;object-fit:cover;width:100%">` : collage(its)}
         <b>${o.ster ? '⭐ ' : ''}${zoek && inArchief(o, alleMappen) ? '🗄 ' : ''}${esc(o.naam)}</b>${o.methode ? `<span class="label-manier">${esc(METHODEN[o.methode]?.naam || '')}</span>` : ''}</button>`;
     }).join('') || `<div class="leeg-melding" style="grid-column:1/-1"><p>${leeg}</p>${w === 'ster' && !mapFilter && !zoek.trim() && teGaan ? '<button class="knop" id="rondje" type="button">Kies in rondjes van 10</button>' : ''}</div>`}</div>
-    ${alles.length > zicht.length ? `<button class="knop licht vol" id="meer-outfits" type="button" style="margin-top:12px">Laat er meer zien (nog ${alles.length - zicht.length})</button>` : ''}`;
+    ${alles.length > zicht.length ? `<button class="knop licht vol" id="meer-outfits" type="button" style="margin-top:12px">Laat er meer zien (nog ${alles.length - zicht.length})</button>` : ''}`}`;
   const opnieuw = () => lijst(el, app);
-  const naarMap = id => { mapFilter = id; zoek = ''; zichtbaar = 12; opnieuw(); };
+  const naarMap = id => { losse = false; mapFilter = id; zoek = ''; zichtbaar = 12; opnieuw(); };
   if (deel === 'vandaag') {
     if (!weerInfo) haalWeer().then(() => { if ($('#vandaag', el)) { vandaagOutfit = null; lijst(el, app); } });
     setTimeout(() => vandaag(el, app), 30);
@@ -174,6 +178,8 @@ function lijst(el, app) {
   if (nee) nee.addEventListener('click', () => { app.bij(s => { s.reizenGevraagd = true; }); opnieuw(); });
   $$('[data-o]', el).forEach(b => b.addEventListener('click', () => toonBewaard(app, b.dataset.o, opnieuw)));
   if (planMap) koppelPlan(el, app, planMap, opnieuw);
+  $$('[data-losse]', el).forEach(b => b.addEventListener('click', () => { const y = window.scrollY; losse = !!b.dataset.losse; opnieuw(); window.scrollTo(0, y); }));
+  if (toonLosse) koppelKoffer(el, app, mapFilter, opnieuw);
   // Het echte weer binnen: de lijst opnieuw, want wat past kan veranderen.
   if (!weerInfo) haalWeer().then(() => { if ($('#zoek-outfit', el)) lijst(el, app); });
 }
@@ -763,22 +769,23 @@ export function andereKleurBlad(app, o, ctx, voorkeur, klaar) {
   });
 }
 
-// `bron`: alleen uit deze stukken (je tas), met een knop om toch je hele kast te zien.
-export function wissel(app, o, slot, klaar, ctxIn, bron = null) {
+// `bron`: eerst uit deze stukken (je tas), en daaronder uit je hele kast. Met
+// `alleen` blijft het bij wat je mee hebt: op reis heb je aan je kast niets.
+export function wissel(app, o, slot, klaar, ctxIn, bron = null, alleen = false) {
   const ctx = ctxIn || context(app);
   const actx = { ...ctx, methode: null, kleur: null, anker: [] };
   // uit je tas eerst, en daaronder uit je hele kast: anders zie je alleen wat je zelf al bedacht
   const uitTas = bron ? alternatieven(bron, o, slot, actx, 18) : [];
   const tasIds = new Set((bron || []).map(i => i.id));
-  const alt = uitTas.concat(alternatieven(app.draagbaar(o.items.map(i => i.id)), o, slot, actx, 18).filter(a => !tasIds.has(a.item.id)));
+  const alt = uitTas.concat(alleen ? [] : alternatieven(app.draagbaar(o.items.map(i => i.id)), o, slot, actx, 18).filter(a => !tasIds.has(a.item.id)));
   const kastAlt = alt.filter(a => !tasIds.has(a.item.id));
   const zelfde = kastAlt.filter(a => a.zelfde), anders = kastAlt.filter(a => !a.zelfde);
   const huidig = o.slots[slot];
   const b = blad(`<h2>Ander${slot === 'schoen' ? 'e schoenen' : ' stuk'} (${esc(SLOT_NAAM[slot] || slot)})</h2>
-    ${bron ? `<h3>Uit je tas</h3>${uitTas.length ? `<div class="raster">${uitTas.map(a => tegel(a.item)).join('')}</div>` : '<p class="klein">Niets anders in je tas dat hierbij past.</p>'}<h2 style="margin-top:14px">Uit je kast</h2>` : ''}
+    ${bron ? `<h3>${alleen ? 'Uit wat je mee hebt' : 'Uit je tas'}</h3>${uitTas.length ? `<div class="raster">${uitTas.map(a => tegel(a.item)).join('')}</div>` : '<p class="klein">Niets anders in je tas dat hierbij past.</p>'}${alleen ? '' : '<h2 style="margin-top:14px">Uit je kast</h2>'}` : ''}
     ${zelfde.length ? `<h3>Blijft ${esc(o.kleur.naam.toLowerCase())}</h3><div class="raster">${zelfde.map(a => tegel(a.item)).join('')}</div>` : ''}
     ${anders.length ? `<h3>Wordt een andere manier</h3><div class="raster">${anders.map(a => tegel(a.item, `<span class="label">${esc(a.outfit.kleur.kort)}</span>`)).join('')}</div>` : ''}
-    ${!kastAlt.length && !uitTas.length ? '<p class="leeg-melding">Niets anders dat met deze outfit werkt.</p>' : ''}
+    ${!alleen && !kastAlt.length && !uitTas.length ? '<p class="leeg-melding">Niets anders dat met deze outfit werkt.</p>' : ''}
     ${huidig && !['boven', 'onder', 'heel', 'schoen'].includes(slot) ? '<button class="knop licht vol" id="zonder" type="button" style="margin-top:12px">Zonder</button>' : ''}
 `);
   b.addEventListener('click', e => {
@@ -798,17 +805,20 @@ export function wissel(app, o, slot, klaar, ctxIn, bron = null) {
 
 // Een stuk erbij, bijvoorbeeld een wit T-shirt onder je trui: uit je tas
 // (als je die meegeeft) of uit je hele kast, met zoeken.
-export function stukErbij(app, o, ctx, voorkeur, klaar) {
+// `alleen`: alleen uit wat je meegeeft, zonder je hele kast eronder.
+export function stukErbij(app, o, ctx, voorkeur, klaar, alleen = false) {
   // Bij een verkleedlook mag er ook iets uit je verkleedkast bij.
   const kast = o.items.some(i => i.verkleed) ? app.metVerkleed() : app.kast();
   const tas = (voorkeur || []).map(id => app.item(id)).filter(i => i && !o.items.includes(i));
   const b = blad(`<h2>Stuk erbij</h2><p class="sub">Komt erbij (een T-shirt gaat onder wat je aanhad), of in de plaats van wat er op die plek zit.</p>
-    ${tas.length ? `<h3>Uit je tas</h3><div class="raster">${tas.map(i => tegel(i)).join('')}</div>` : ''}
-    <h3>Uit je kast</h3><input class="veld" id="se-z" placeholder="Zoek, bijv. wit t-shirt">
-    <div class="raster" id="se-r" style="margin-top:10px"></div>`);
+    ${tas.length ? `<h3>${alleen ? 'Uit wat je mee hebt' : 'Uit je tas'}</h3><div class="raster">${tas.map(i => tegel(i)).join('')}</div>` : ''}
+    ${alleen ? '' : `<h3>Uit je kast</h3><input class="veld" id="se-z" placeholder="Zoek, bijv. wit t-shirt">
+    <div class="raster" id="se-r" style="margin-top:10px"></div>`}`);
   const teken = z => { $('#se-r', b).innerHTML = kast.filter(i => !o.items.includes(i) && !tas.includes(i) && (!z || [i.naam, i.soort, ...i.kleur].join(' ').toLowerCase().includes(z))).slice(0, 60).map(i => tegel(i)).join(''); };
-  teken('');
-  $('#se-z', b).addEventListener('input', e => teken(e.target.value.toLowerCase().trim()));
+  if (!alleen) {
+    teken('');
+    $('#se-z', b).addEventListener('input', e => teken(e.target.value.toLowerCase().trim()));
+  }
   b.addEventListener('click', e => {
     const t = e.target.closest('[data-item]'); if (!t) return;
     const n = voegStukToe(o, app.item(t.dataset.item), ctx);

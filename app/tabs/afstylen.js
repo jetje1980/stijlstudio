@@ -4,25 +4,13 @@
 // jouw look, want dan veranderen alleen de details (Jet, 28 dec 2026).
 // Je eigen outfit verandert nooit; bewaren maakt er een extra look van.
 // Rekenen (`rondom()` in engine.js), geen AI.
-import { rondom, weerKlasse, outfitPastBijWeer } from '../engine.js';
+import { rondom, outfitPastBijWeer } from '../engine.js';
 import { stijlen, patronenIn, mistIn } from '../stijlen.js';
 import { draagwijze } from '../draagwijze.js';
 import { heeftPlan } from './plan.js';
+import { kofferVan } from './koffer.js';
 import { outfitHtml, wissel } from './outfits.js';
 import { esc, $, $$, melding } from '../ui.js';
-
-// Hoort de look bij een reis, dan kies je uit wat er meegaat: wat je in je tas
-// zette (als die over dezelfde dagen gaat) en wat in de andere looks zit.
-export function kofferVan(app, o) {
-  const map = app.mappen().find(m => m.id === o.map);
-  if (!map || !heeftPlan(map) || !map.plan.datum) return null;
-  const tas = app.staat().tasConcept || {};
-  const dag = (tas.dagen || []).find(d => d.datum === map.plan.datum);
-  const uitLooks = app.outfits().filter(x => x.map === o.map && !x.archief).flatMap(x => x.items);
-  const thuis = dag ? tas.thuis || [] : [];
-  const ids = uitLooks.concat(dag ? tas.moetMee || [] : []).filter(id => !thuis.includes(id));
-  return { weer: weerKlasse(dag ? dag.temp : null, map.plan.datum), ids: new Set(ids) };
-}
 
 const WEER = ['koud', 'fris', 'mild', 'warm'];
 const KLEDING = ['boven', 'onder', 'heel', 'laag', 'jas'], KERN = ['boven', 'onder', 'heel'];
@@ -40,7 +28,9 @@ export function afstylenHtml(app, items) {
 
 // `look()`: je outfit zoals hij nu in het venster staat.
 export function koppelAfstylen(b, app, o, look, ctx) {
-  const koffer = kofferVan(app, o);
+  // Hoort de look bij een reis, dan kun je kiezen uit wat er meegaat.
+  const reis = app.mappen().find(m => m.id === o.map && heeftPlan(m) && m.plan.datum);
+  const koffer = reis ? kofferVan(app, o.map) : null;
   let wie = null, heleKast = true, nu = null, vast = null;
 
   const reken = () => {
