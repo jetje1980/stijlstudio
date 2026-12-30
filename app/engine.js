@@ -267,7 +267,8 @@ export function controleer(o, rapport, ctx = {}) {
     const riem = o.items.some(i => i.soort === 'riem');
     if (instopbaar(boven) && (riem || onder.taille !== 'laag'))
       tips.push(riem ? 'Stop het bovenstuk in en draag de riem: zo blijft je taille zichtbaar.' : `Stop de voorkant van je ${boven.soort} half in (French tuck): zo blijft je taille zichtbaar.`);
-    else problemen.push({ regel: 'silhouet', tekst: instopbaar(boven) ? 'Wijd op wijd op een lage taille: instoppen laat dan niets zien.' : 'Wijd op wijd: je silhouet verdwijnt.' });
+    // `wijdMag`: je koos dit stuk zelf en je hebt niets anders mee. Dan een kanttekening, geen verbod.
+    else problemen.push({ regel: 'silhouet', zacht: !!ctx.wijdMag, tekst: instopbaar(boven) ? 'Wijd op wijd op een lage taille: instoppen laat dan niets zien.' : ctx.wijdMag ? 'Wijd op wijd, dus bewust gedragen: rol je mouwen op en laat je taille zien.' : 'Wijd op wijd: je silhouet verdwijnt.' });
   }
   if (heel && heel.pasvorm === 'wijd' && laag && laag.pasvorm === 'wijd') problemen.push({ regel: 'silhouet', tekst: 'Wijde set met een wijde laag erover.' });
 
