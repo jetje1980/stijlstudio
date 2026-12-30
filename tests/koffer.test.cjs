@@ -85,5 +85,20 @@ const magMee = new Set(looks.concat(mee).filter(i => i !== thuis));
   ok(eet.slice().sort().join() === looks.slice().sort().join(), 'een gewone gelegenheid: de stukken uit de looks daar', eet.join());
   await p.click(`#koffer [data-item="${jeans}"]`);
   ok(!!(await p.$('[data-al="o-eten"]')), 'en je ziet in welke look een stuk al zit');
+  // Een pluizige wijde trui met alleen wijde broeken mee: toch looks, ook met je T-shirt eronder.
+  await p.evaluate(({ jas, schoen }) => {
+    const s = JSON.parse(localStorage.getItem('stijlstudio-v2')), st = (id, o) => ({ id, print: null, warmte: 2, comfort: 4, formeel: 2, seizoen: 'altijd', nagekeken: true, ...o });
+    s.nieuw.push(st('w-trui', { naam: 'Wijde trui', rol: 'boven', soort: 'trui', kleur: ['crème'], pasvorm: 'wijd', textuur: 'pluizig', warmte: 3 }),
+      st('w-jeans', { naam: 'Wijde jeans', rol: 'onder', soort: 'jeans', kleur: ['lichtblauw'], pasvorm: 'wijd', taille: 'hoog', textuur: 'denim' }),
+      st('w-shirt', { naam: 'Wit shirt', rol: 'boven', soort: 't-shirt', kleur: ['wit'], pasvorm: 'recht', textuur: 'glad', warmte: 1 }));
+    s.mappen.push({ id: 'wijd', naam: 'Wijd', plan: { datum: '2027-01-05' } });
+    s.outfits.push({ id: 'o-wijd', naam: 'Wijdlook', items: ['w-trui', 'w-jeans', 'w-shirt', schoen, jas], map: 'wijd', ster: true });
+    localStorage.setItem('stijlstudio-v2', JSON.stringify(s));
+  }, { jas: kast.find(i => i.rol === 'jas' && i.warmte >= 3 && i.pasvorm === 'wijd' && i.textuur !== 'pluizig' && !i.print).id, schoen: schoenen[0] });
+  await p.goto('http://127.0.0.1:8817/?x=3#outfits/plan/wijd'); await p.click('[data-losse="1"]');
+  await p.click('#koffer [data-item="w-trui"]'); await p.waitForSelector('[data-combi] .stuk');
+  const wijd = await stukken();
+  ok(['Wijde trui', 'Wijde jeans', 'Wit shirt'].every(n => wijd.includes(n)), 'wijde trui, wijde jeans en een wit T-shirt eronder kan gewoon', wijd.join());
+  ok(/Wijd op wijd/.test(await p.textContent('[data-combi]')), 'met erbij hoe je hem draagt');
   await b.close(); server.close(); console.log(fout ? `${fout} fout` : 'alles goed'); process.exit(fout ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
